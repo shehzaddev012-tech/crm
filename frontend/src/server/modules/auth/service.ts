@@ -78,21 +78,25 @@ export async function login(db: Db, email: string, password: string, ip: string 
   }
   if (user.status !== "active") throw new HttpError(403, "This account is deactivated");
 
-  if (!settings.MFA_ENFORCED) {
-    const token = await startSession(db, user, ip, agent);
-    return { status: "ok", access_token: token, user: meOut(user) };
-  }
+  // TEMPORARILY DISABLED: 2FA (MFA) on login. Uncomment this block (and remove the direct session below) to re-enable.
+  // if (!settings.MFA_ENFORCED) {
+  //   const token = await startSession(db, user, ip, agent);
+  //   return { status: "ok", access_token: token, user: meOut(user) };
+  // }
+  //
+  // const mfaToken = createToken(user.id, "mfa", settings.MFA_TOKEN_MINUTES);
+  // if (user.mfa_enabled) return { status: "mfa_required", mfa_token: mfaToken };
+  //
+  // let secret = user.mfa_secret;
+  // if (!secret) {
+  //   secret = newTotpSecret();
+  //   await db.update(users).set({ mfa_secret: secret }).where(eq(users.id, user.id));
+  //   await db.commit();
+  // }
+  // return { status: "mfa_setup", mfa_token: mfaToken, mfa_secret: secret, otpauth_url: totpUri(secret, user.email) };
 
-  const mfaToken = createToken(user.id, "mfa", settings.MFA_TOKEN_MINUTES);
-  if (user.mfa_enabled) return { status: "mfa_required", mfa_token: mfaToken };
-
-  let secret = user.mfa_secret;
-  if (!secret) {
-    secret = newTotpSecret();
-    await db.update(users).set({ mfa_secret: secret }).where(eq(users.id, user.id));
-    await db.commit();
-  }
-  return { status: "mfa_setup", mfa_token: mfaToken, mfa_secret: secret, otpauth_url: totpUri(secret, user.email) };
+  const token = await startSession(db, user, ip, agent);
+  return { status: "ok", access_token: token, user: meOut(user) };
 }
 
 export async function verifyMfa(db: Db, mfaToken: string, code: string, ip: string | null, agent: string | null) {
