@@ -24,15 +24,11 @@ import { ROLE_LABELS, STRENGTH_TONE, usePerson, type Person } from "@/features/c
 import { ContactPointsCard } from "@/features/contacts/contact-points";
 import { ContextPanel } from "@/features/contacts/context-panel";
 import { CompareDialog, MergeHistory } from "@/features/contacts/duplicate-review";
-import { EnrichmentsCard } from "@/features/contacts/enrichments";
 import { PersonFormSheet } from "@/features/contacts/person-form";
 import { PersonPicker } from "@/features/contacts/pickers";
 import { RelationshipCard } from "@/features/contacts/relationship-card";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
-import { OwnerSignals } from "@/features/signals/owner-signals";
-import { TalkingPoints } from "@/features/platform/talking-points";
 import { RecordDocuments } from "@/features/documents/record-documents";
-import { OwnerProfileView } from "@/features/ownership/owner-profile";
 
 function Profile({ p }: { p: Person }) {
   const prefs = Object.entries(p.contact_preferences ?? {}).filter(([, v]) => v !== null && v !== "" && v !== undefined);
@@ -175,8 +171,6 @@ function PersonDetail({ id }: { id: string }) {
             { value: "overview", label: "Overview" },
             { value: "context", label: "Portfolio & deals" },
             ...(can("outreach") ? [{ value: "interactions", label: "Interactions" }] : []),
-            ...(can("ownership", "view") ? [{ value: "ownership", label: "Ownership intelligence" }] : []),
-            { value: "enrichment", label: "Enrichment" },
             { value: "activity", label: "Activity" },
             { value: "merges", label: "Merge history" },
           ]}
@@ -187,25 +181,11 @@ function PersonDetail({ id }: { id: string }) {
         <TabPanel value="context">
           <div className="space-y-5">
             <ContextPanel kind="person" id={id} />
-            {can("signals") && <OwnerSignals kind="person" ownerId={id} />}
             {can("documents") && <RecordDocuments entityType="person" entityId={id} />}
           </div>
         </TabPanel>
         <TabPanel value="interactions">
-          <div className="grid gap-5 lg:grid-cols-3">
-            <div className="lg:col-span-2">
-              <RecordInteractions filter={{ person_id: id }} />
-            </div>
-            <TalkingPoints personId={id} />
-          </div>
-        </TabPanel>
-        {can("ownership", "view") && (
-          <TabPanel value="ownership">
-            <OwnerProfileView kind="person" id={id} />
-          </TabPanel>
-        )}
-        <TabPanel value="enrichment">
-          <EnrichmentsCard kind="person" id={id} />
+          <RecordInteractions filter={{ person_id: id }} />
         </TabPanel>
         <TabPanel value="activity">
           <Card>

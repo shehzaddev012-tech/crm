@@ -1,26 +1,161 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { Check } from "lucide-react";
 import Link from "next/link";
-import { Bar, BarChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
+import { useState } from "react";
 
-import { EmptyState, PageHeader, StatCard } from "@/components/data/page";
-import { StatusBadge } from "@/components/ui/badge";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/data/page";
 import { Skeleton } from "@/components/ui/misc";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatDateTime, formatNumber, titleCase } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
-interface Metric { label: string; value: number; href: string | null; hint: string | null; tone: "negative" | "caution" | "positive" | null }
-interface Bucket { key: string; label: string; value: number; href: string | null }
-interface Overview {
-  generated_at: string;
-  headline: Metric[];
-  pipeline_by_stage: Bucket[];
-  properties_by_status: Bucket[];
-  interactions_by_day: Bucket[];
-  buybox_results: Bucket[];
+import type { CriticalDate } from "@/features/contracts/api";
+import { useTaskAction, type Task } from "@/features/tasks/api";
+
+interface Page<T> {
+  items: T[];
+  total: number;
+}
+
+const DAY = 86_400_000;
+
+const RELATED_BASE: Record<string, string> = {
+  property: "/properties",
+  person: "/people",
+  organization: "/organizations",
+  opportunity: "/pipeline",
+};
+
+function relatedHref(t: Task): string | null {
+  const base = RELATED_BASE[t.related_type ?? ""];
+  return base && t.related_id ? `${base}/${t.related_id}` : null;
+}
+
+/** Plain-language due label plus whether it needs attention. */
+function dueInfo(iso: string | null): { text: string; late: boolean; soon: boolean } {
+  if (!iso) return { text: "No date", late: false, soon: false };
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const due = new Date(iso);
+  due.setHours(0, 0, 0, 0);
+  const days = Math.round((due.getTime() - start.getTime()) / DAY);
+  if (days < 0) return { text: `${-days}d overdue`, late: true, soon: false };
+  if (days === 0) return { text: "Today", late: false, soon: true };
+  if (days === 1) return { text: "Tomorrow", late: false, soon: true };
+  return { text: formatDate(iso, "MMM d"), late: false, soon: days <= 7 };
+}
+
+function NextSteps({ scope }: { scope: "mine" | "team" }) {
+  const action = useTaskAction();
+  const { data, isLoading } = useQuery({
+    queryKey: ["home", "tasks", scope],
+    queryFn: () =>
+      api.get<Page<Task>>("/tasks", {
+        status: ["open", "in_progress"],
+        ...(scope === "mine" ? { assignee: "me" } : {}),
+        sort: "due_at",
+        page_size: 25,
+      }),
+    refetchInterval: 60_000,
+  });
+  const items = data?.items ?? [];
+
+  if (isLoading) {
+    return (
+      <div className="space-y-2">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Skeleton key={i} className="h-12" />
+        ))}
+      </div>
+    );
+  }
+  if (items.length === 0) {
+    return <EmptyState title={scope === "mine" ? "Nothing is waiting on you" : "No open steps on the team"} description="New steps show up here as deals move." />;
+  }
+
+  return (
+    <ul className="divide-y divide-line border-y border-line">
+      {items.map((t) => {
+        const due = dueInfo(t.due_at);
+        const href = relatedHref(t);
+        return (
+          <li key={t.id} className="flex items-center gap-3 py-3">
+            <button
+              onClick={() => action.mutate({ id: t.id, action: "complete" })}
+              aria-label={`Mark "${t.title}" done`}
+              className="flex size-5 shrink-0 items-center justify-center rounded-sm border border-line-strong text-transparent transition-colors hover:border-accent hover:bg-accent hover:text-white"
+            >
+              <Check className="size-3.5" strokeWidth={3} />
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[15px] text-ink">{t.title}</p>
+              <p className="mt-0.5 truncate text-xs text-ink-3">
+                {href ? (
+                  <Link href={href} className="hover:text-accent hover:underline">
+                    {t.related_label ?? "Open record"}
+                  </Link>
+                ) : (
+                  (t.related_label ?? "General")
+                )}
+                {scope === "team" && t.assignee_name ? <> · {t.assignee_name}</> : null}
+              </p>
+            </div>
+            <span className={cn("shrink-0 text-xs tabular", due.late ? "font-semibold text-negative" : due.soon ? "font-medium text-caution" : "text-ink-3")}>
+              {due.text}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function KeyDates() {
+  const { can } = useAuth();
+  const allowed = can("contracts");
+  const { data, isLoading } = useQuery({
+    queryKey: ["home", "dates"],
+    queryFn: () => api.get<Page<CriticalDate>>("/critical-dates", { page_size: 7 }),
+    enabled: allowed,
+  });
+  if (!allowed) return null;
+  const items = data?.items ?? [];
+  return (
+    <section>
+      <div className="mb-3 flex items-baseline justify-between">
+        <h2 className="font-display text-xl text-ink">Coming up</h2>
+        <Link href="/critical-dates" className="text-xs text-accent hover:underline">
+          All key dates
+        </Link>
+      </div>
+      {isLoading ? (
+        <Skeleton className="h-40" />
+      ) : items.length === 0 ? (
+        <p className="border-y border-line py-6 text-sm text-ink-3">No key dates on the calendar.</p>
+      ) : (
+        <ul className="divide-y divide-line border-y border-line">
+          {items.map((d) => {
+            const due = dueInfo(d.due_on);
+            return (
+              <li key={d.id} className="flex items-start gap-3 py-2.5">
+                <div className="w-11 shrink-0 text-center leading-none">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-3">{formatDate(d.due_on, "MMM")}</p>
+                  <p className="mt-0.5 font-display text-xl text-ink">{formatDate(d.due_on, "d")}</p>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-ink">{d.label}</p>
+                  <p className="truncate text-xs text-ink-3">{d.property_label ?? d.related_label}</p>
+                </div>
+                {due.late && <span className="text-xs font-semibold text-negative">{due.text}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 function greeting() {
@@ -28,122 +163,43 @@ function greeting() {
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-/** Horizontal magnitude bars; every row drills to its records. */
-function BarList({ buckets, status }: { buckets: Bucket[]; status?: boolean }) {
-  const max = Math.max(1, ...buckets.map((b) => b.value));
-  if (buckets.every((b) => b.value === 0)) return <p className="py-6 text-center text-sm text-ink-3">No records yet</p>;
-  return (
-    <ul className="space-y-1">
-      {buckets.map((b) => (
-        <li key={b.key}>
-          <Link href={b.href ?? "#"} className="group grid grid-cols-[140px_1fr_48px] items-center gap-3 rounded-md px-2 py-1.5 hover:bg-subtle">
-            <span className="truncate text-sm text-ink-2 group-hover:text-ink">{status ? <StatusBadge status={b.key} /> : titleCase(b.label)}</span>
-            <span className="h-2 overflow-hidden rounded-full bg-muted">
-              <span className="block h-full rounded-full bg-accent transition-all" style={{ width: `${(b.value / max) * 100}%` }} />
-            </span>
-            <span className="text-right text-sm font-medium tabular">{formatNumber(b.value)}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function ActivityChart({ data }: { data: Bucket[] }) {
-  if (data.every((d) => d.value === 0)) return <p className="py-10 text-center text-sm text-ink-3">No interactions logged in the last 14 days</p>;
-  return (
-    <div className="h-48">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -24 }} barCategoryGap={4}>
-          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "rgb(var(--ink-3))" }} interval={1} />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "rgb(var(--ink-3))" }} />
-          <ChartTooltip
-            cursor={{ fill: "rgb(var(--muted))" }}
-            content={({ active, payload }) =>
-              active && payload?.length ? (
-                <div className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs shadow-pop">
-                  <p className="text-ink-3">{(payload[0].payload as Bucket).label}</p>
-                  <p className="font-medium text-ink tabular">{formatNumber(payload[0].value as number)} interactions</p>
-                </div>
-              ) : null
-            }
-          />
-          <Bar dataKey="value" fill="rgb(var(--accent))" radius={[4, 4, 0, 0]} maxBarSize={28} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
-
-export default function DashboardPage() {
+export default function HomePage() {
   const { user, can } = useAuth();
-  const { data, isLoading } = useQuery({
-    queryKey: ["dashboard", "overview"],
-    queryFn: () => api.get<Overview>("/dashboard/overview"),
-    enabled: can("dashboard"),
-    refetchInterval: 120_000,
-  });
+  const [scope, setScope] = useState<"mine" | "team">("mine");
 
-  if (!can("dashboard")) {
-    return <EmptyState title="No dashboard access" description="Ask an administrator for dashboard permission." />;
-  }
+  if (!can("dashboard")) return <EmptyState title="No access to Home" description="Ask an administrator for dashboard permission." />;
 
   return (
-    <>
-      <PageHeader
-        title={`${greeting()}, ${user?.full_name.split(" ")[0] ?? ""}`}
-        description={data ? `Command center · updated ${formatDateTime(data.generated_at)}` : "Command center"}
-      />
+    <div>
+      <header className="mb-8 border-b border-line-strong pb-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">{formatDate(new Date(), "EEEE, MMMM d")}</p>
+        <h1 className="mt-1 font-display text-[34px] leading-tight text-ink">
+          {greeting()}, {user?.full_name.split(" ")[0]}.
+        </h1>
+      </header>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-7">
-        {isLoading
-          ? Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-[92px] rounded-lg" />)
-          : data?.headline.map((m) => (
-              <StatCard
-                key={m.label}
-                label={m.label}
-                value={m.label.includes("completeness") ? `${formatNumber(m.value, 1)}%` : formatNumber(m.value)}
-                hint={m.hint ?? undefined}
-                href={m.href ?? undefined}
-                tone={m.tone ?? "default"}
-              />
-            ))}
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section>
+          <div className="mb-3 flex items-end justify-between gap-3">
+            <h2 className="font-display text-xl text-ink">Next steps</h2>
+            <div className="flex gap-5 text-sm" role="tablist">
+              {(["mine", "team"] as const).map((s) => (
+                <button
+                  key={s}
+                  role="tab"
+                  aria-selected={scope === s}
+                  onClick={() => setScope(s)}
+                  className={cn("border-b-2 pb-1 transition-colors", scope === s ? "border-accent font-medium text-ink" : "border-transparent text-ink-3 hover:text-ink")}
+                >
+                  {s === "mine" ? "My work" : "Team"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <NextSteps scope={scope} />
+        </section>
+        <KeyDates />
       </div>
-
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        {data && data.pipeline_by_stage.length > 0 && (
-          <Card className="lg:col-span-2">
-            <CardHeader title="Pipeline by stage" description="Active opportunities — click a stage to open the list" actions={<Link href="/pipeline" className="text-xs font-medium text-accent hover:underline">Open pipeline</Link>} />
-            <CardBody>
-              <BarList buckets={data.pipeline_by_stage} />
-            </CardBody>
-          </Card>
-        )}
-        {data && data.properties_by_status.length > 0 && (
-          <Card>
-            <CardHeader title="Properties by status" />
-            <CardBody>
-              <BarList buckets={data.properties_by_status} status />
-            </CardBody>
-          </Card>
-        )}
-        {data && data.interactions_by_day.length > 0 && (
-          <Card className="lg:col-span-2">
-            <CardHeader title="Outreach activity" description="Interactions logged per day, last 14 days" />
-            <CardBody>
-              <ActivityChart data={data.interactions_by_day} />
-            </CardBody>
-          </Card>
-        )}
-        {data && data.buybox_results.length > 0 && (
-          <Card>
-            <CardHeader title="Buy Box fit" description="Properties by current evaluation result" />
-            <CardBody>
-              <BarList buckets={data.buybox_results} status />
-            </CardBody>
-          </Card>
-        )}
-      </div>
-    </>
+    </div>
   );
 }

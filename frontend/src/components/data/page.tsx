@@ -21,7 +21,7 @@ export function PageHeader({
   meta?: ReactNode;
 }) {
   return (
-    <div className="mb-5">
+    <div className="mb-6 border-b border-line-strong pb-4">
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav className="mb-2 flex flex-wrap items-center gap-1 text-xs text-ink-3">
           {breadcrumbs.map((b, i) => (
@@ -40,7 +40,7 @@ export function PageHeader({
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold tracking-tight text-ink">{title}</h1>
+          <h1 className="truncate font-display text-[28px] font-medium leading-tight text-ink">{title}</h1>
           {description && <p className="mt-1 text-sm text-ink-2">{description}</p>}
           {meta && <div className="mt-2 flex flex-wrap items-center gap-2">{meta}</div>}
         </div>

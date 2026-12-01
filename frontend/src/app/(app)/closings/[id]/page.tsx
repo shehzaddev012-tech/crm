@@ -196,7 +196,6 @@ function Overview({ c, onTab }: { c: Closing; onTab: (t: string) => void }) {
               <FieldItem label="Completed">{c.completed_at ? formatDateTime(c.completed_at) : null}</FieldItem>
               <FieldItem label="Accepted offer">{c.offer_id ? <Link href={`/offers/${c.offer_id}`} className="text-accent hover:underline">Open offer</Link> : null}</FieldItem>
               <FieldItem label="Approved underwriting">{c.uw_model_id ? <Link href={`/underwriting/${c.uw_model_id}`} className="text-accent hover:underline">Open model</Link> : null}</FieldItem>
-              <FieldItem label="Asset">{c.asset_id ? <Link href={`/assets/${c.asset_id}`} className="text-accent hover:underline">Open asset</Link> : c.asset_pending ? "Pending" : null}</FieldItem>
             </FieldGrid>
           </CardBody>
         </Card>

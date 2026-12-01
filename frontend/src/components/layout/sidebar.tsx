@@ -12,11 +12,11 @@ import { useAuth } from "@/lib/auth";
 import { NAV } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
-export function Logo({ compact }: { compact?: boolean }) {
+export function Logo({ compact, dark }: { compact?: boolean; dark?: boolean }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="flex size-6 items-center justify-center rounded-md bg-ink text-[11px] font-bold tracking-tight text-white">EQ</span>
-      {!compact && <span className="text-[15px] font-semibold tracking-tight text-ink">EquitiFy</span>}
+      <span className="flex size-7 items-center justify-center rounded-sm border border-brass text-[15px] font-medium italic text-brass font-display">Eq</span>
+      {!compact && <span className={cn("font-display text-[19px] font-medium tracking-tight", dark ? "text-[rgb(244,239,228)]" : "text-ink")}>EquitiFy</span>}
     </div>
   );
 }
@@ -40,17 +40,17 @@ function SidebarBody({
 
   return (
     <>
-      <div className={cn("flex h-12 shrink-0 items-center border-b border-line", collapsed ? "justify-center px-0" : "justify-between px-3")}>
+      <div className={cn("flex h-12 shrink-0 items-center border-b border-white/10", collapsed ? "justify-center px-0" : "justify-between px-3")}>
         <Link href="/" onClick={onClose}>
-          <Logo compact={collapsed} />
+          <Logo compact={collapsed} dark />
         </Link>
         {onToggle && !collapsed && (
-          <button onClick={onToggle} className="rounded p-1 text-ink-3 hover:bg-muted hover:text-ink" aria-label="Collapse sidebar">
+          <button onClick={onToggle} className="rounded p-1 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Collapse sidebar">
             <PanelLeftClose className="size-4" />
           </button>
         )}
         {onClose && (
-          <button onClick={onClose} className="-mr-1 rounded p-2 text-ink-3 hover:bg-muted hover:text-ink" aria-label="Close menu">
+          <button onClick={onClose} className="-mr-1 rounded p-2 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Close menu">
             <X className="size-4" />
           </button>
         )}
@@ -58,7 +58,7 @@ function SidebarBody({
 
       <nav className="flex-1 overflow-y-auto overscroll-contain px-2 py-3 scrollbar-thin">
         {onToggle && collapsed && (
-          <button onClick={onToggle} className="mb-2 flex h-8 w-full items-center justify-center rounded-md text-ink-3 hover:bg-muted hover:text-ink" aria-label="Expand sidebar">
+          <button onClick={onToggle} className="mb-2 flex h-8 w-full items-center justify-center rounded-md text-white/50 hover:bg-white/10 hover:text-white" aria-label="Expand sidebar">
             <PanelLeftOpen className="size-4" />
           </button>
         )}
@@ -67,7 +67,7 @@ function SidebarBody({
           if (items.length === 0) return null;
           return (
             <div key={group.label} className="mb-4">
-              {!collapsed && <p className="mb-1 px-2 text-2xs font-medium uppercase tracking-wider text-ink-3">{group.label}</p>}
+              {!collapsed && <p className="mb-1.5 px-2 text-2xs font-semibold uppercase tracking-[0.14em] text-brass/90">{group.label}</p>}
               <ul className="space-y-px">
                 {items.map((item) => {
                   const active = isActive(item.href);
@@ -77,13 +77,13 @@ function SidebarBody({
                       onClick={onClose}
                       className={cn(
                         // Taller tap targets in the touch drawer, compact on desktop.
-                        "flex items-center gap-2.5 rounded-md px-2 text-sm transition-colors",
+                        "flex items-center gap-2.5 rounded-sm border-l-2 px-2 text-sm transition-colors",
                         onClose ? "h-10" : "h-8",
                         collapsed && "justify-center px-0",
-                        active ? "bg-surface font-medium text-ink shadow-card ring-1 ring-line" : "text-ink-2 hover:bg-muted hover:text-ink",
+                        active ? "border-brass bg-white/10 font-medium text-white" : "border-transparent text-white/65 hover:bg-white/5 hover:text-white",
                       )}
                     >
-                      <item.icon className={cn("size-4 shrink-0", active ? "text-ink" : "text-ink-3")} />
+                      <item.icon className={cn("size-4 shrink-0", active ? "text-brass" : "text-white/40")} />
                       {!collapsed && <span className="truncate">{item.label}</span>}
                     </Link>
                   );
@@ -95,18 +95,18 @@ function SidebarBody({
         })}
       </nav>
 
-      <div className="shrink-0 border-t border-line p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <div className="shrink-0 border-t border-white/10 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <Menu>
           <MenuTrigger asChild>
-            <button className={cn("flex w-full items-center gap-2 rounded-md p-1.5 text-left hover:bg-muted", collapsed && "justify-center")}>
+            <button className={cn("flex w-full items-center gap-2 rounded-md p-1.5 text-left hover:bg-white/5", collapsed && "justify-center")}>
               <Avatar name={user?.full_name} size={26} />
               {!collapsed && (
                 <>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-ink">{user?.full_name}</p>
-                    <p className="truncate text-2xs text-ink-3">{user?.role.name}</p>
+                    <p className="truncate text-sm font-medium text-white">{user?.full_name}</p>
+                    <p className="truncate text-2xs text-white/50">{user?.role.name}</p>
                   </div>
-                  <ChevronsUpDown className="size-3.5 text-ink-3" />
+                  <ChevronsUpDown className="size-3.5 text-white/40" />
                 </>
               )}
             </button>
@@ -132,7 +132,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   return (
     <aside
       className={cn(
-        "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-subtle/70 transition-[width] duration-200 lg:flex",
+        "sticky top-0 hidden h-screen shrink-0 flex-col bg-side text-white transition-[width] duration-200 lg:flex",
         collapsed ? "w-[56px]" : "w-[232px]",
       )}
     >
@@ -156,7 +156,7 @@ export function MobileSidebar({ open, onOpenChange }: { open: boolean; onOpenCha
         <D.Overlay className="fixed inset-0 z-50 bg-ink/30 animate-fade-in lg:hidden" />
         <D.Content
           aria-describedby={undefined}
-          className="fixed inset-y-0 left-0 z-50 flex w-[min(280px,85vw)] flex-col border-r border-line bg-canvas shadow-sheet focus:outline-none lg:hidden"
+          className="fixed inset-y-0 left-0 z-50 flex w-[min(280px,85vw)] flex-col bg-side text-white shadow-sheet focus:outline-none lg:hidden"
         >
           <D.Title className="sr-only">Navigation</D.Title>
           <SidebarBody collapsed={false} onClose={() => onOpenChange(false)} />

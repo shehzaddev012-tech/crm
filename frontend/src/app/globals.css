@@ -4,26 +4,28 @@
 
 @layer base {
   :root {
-    --canvas: 250 250 249;
-    --surface: 255 255 255;
-    --subtle: 245 245 243;
-    --muted: 238 238 235;
-    --line: 231 231 227;
-    --line-strong: 212 212 207;
-    --ink: 24 24 27;
-    --ink-2: 82 82 91;
-    --ink-3: 138 138 147;
-    --accent: 37 87 214;
-    --accent-soft: 237 242 253;
-    --accent-ink: 29 69 171;
-    --positive: 21 128 61;
-    --positive-soft: 236 247 240;
-    --caution: 180 83 9;
-    --caution-soft: 254 245 231;
-    --negative: 200 40 40;
-    --negative-soft: 253 238 237;
-    --info: 3 105 161;
-    --info-soft: 235 245 251;
+    --canvas: 246 243 236;
+    --surface: 252 251 248;
+    --subtle: 240 236 227;
+    --muted: 232 227 216;
+    --line: 221 215 202;
+    --line-strong: 196 188 171;
+    --ink: 28 35 31;
+    --ink-2: 75 82 76;
+    --ink-3: 120 124 114;
+    --accent: 31 84 72;
+    --accent-soft: 225 237 232;
+    --accent-ink: 22 62 53;
+    --brass: 168 120 42;
+    --side: 24 42 37;
+    --positive: 46 107 60;
+    --positive-soft: 230 240 230;
+    --caution: 160 98 14;
+    --caution-soft: 249 240 221;
+    --negative: 160 40 35;
+    --negative-soft: 247 228 225;
+    --info: 40 90 120;
+    --info-soft: 227 238 245;
   }
 
   html {
@@ -34,11 +36,10 @@
 
   body {
     @apply bg-canvas text-ink text-sm;
-    font-feature-settings: "cv11", "ss01";
-  }
+    }
 
   ::selection {
-    background: rgb(var(--accent) / 0.16);
+    background: rgb(var(--brass) / 0.25);
   }
 
   *:focus-visible {

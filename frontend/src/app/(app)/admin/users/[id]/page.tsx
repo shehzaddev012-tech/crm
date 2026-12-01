@@ -64,9 +64,7 @@ function AccessCard({ user }: { user: AdminUser }) {
         title="Access"
         description={role?.description ?? undefined}
         actions={
-          <Link href={`/admin/roles?role=${user.role.id}`} className="text-xs font-medium text-accent hover:underline">
-            {user.role.name}
-          </Link>
+          <span className="text-xs font-medium text-ink-2">{user.role.name}</span>
         }
       />
       <CardBody className="space-y-4">

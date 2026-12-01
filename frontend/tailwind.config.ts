@@ -6,6 +6,7 @@ const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      borderRadius: { sm: "2px", DEFAULT: "3px", md: "4px", lg: "6px", xl: "8px", "2xl": "10px" },
       colors: {
         canvas: v("canvas"),
         surface: v("surface"),
@@ -20,10 +21,13 @@ const config: Config = {
         positive: { DEFAULT: v("positive"), soft: v("positive-soft") },
         caution: { DEFAULT: v("caution"), soft: v("caution-soft") },
         negative: { DEFAULT: v("negative"), soft: v("negative-soft") },
+        brass: v("brass"),
+        side: v("side"),
         info: { DEFAULT: v("info"), soft: v("info-soft") },
       },
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "Georgia", "serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       fontSize: {
@@ -33,7 +37,7 @@ const config: Config = {
         base: ["14px", "22px"],
       },
       boxShadow: {
-        card: "0 1px 2px rgb(16 24 40 / 0.04)",
+        card: "none",
         pop: "0 8px 24px -6px rgb(16 24 40 / 0.16), 0 2px 6px -2px rgb(16 24 40 / 0.08)",
         sheet: "-12px 0 32px -12px rgb(16 24 40 / 0.18)",
       },

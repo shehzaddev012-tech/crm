@@ -24,15 +24,11 @@ import { ORG_TYPE_LABELS, STRENGTH_TONE, useOrganization, type Organization } fr
 import { ContactPointsCard } from "@/features/contacts/contact-points";
 import { ContextPanel } from "@/features/contacts/context-panel";
 import { CompareDialog, MergeHistory } from "@/features/contacts/duplicate-review";
-import { EnrichmentsCard } from "@/features/contacts/enrichments";
 import { OrganizationFormSheet } from "@/features/contacts/organization-form";
 import { OrganizationPicker } from "@/features/contacts/pickers";
 import { RelationshipCard } from "@/features/contacts/relationship-card";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
-import { OwnerSignals } from "@/features/signals/owner-signals";
 import { RecordDocuments } from "@/features/documents/record-documents";
-import { OwnerProfileView } from "@/features/ownership/owner-profile";
-import { RelatedEntitiesCard } from "@/features/ownership/related-entities";
 
 function Profile({ o }: { o: Organization }) {
   const { can } = useAuth();
@@ -74,7 +70,6 @@ function Profile({ o }: { o: Organization }) {
       </div>
       <div className="space-y-5">
         <RelationshipCard kind="organization" id={o.id} record={o} />
-        {can("ownership", "view") && <RelatedEntitiesCard id={o.id} />}
         {o.tags.length > 0 && (
           <Card>
             <CardHeader title="Tags" />
@@ -171,8 +166,6 @@ function OrganizationDetail({ id }: { id: string }) {
             { value: "overview", label: "Overview" },
             { value: "context", label: "Portfolio & deals" },
             ...(can("outreach") ? [{ value: "interactions", label: "Interactions" }] : []),
-            ...(can("ownership", "view") ? [{ value: "ownership", label: "Ownership intelligence" }] : []),
-            { value: "enrichment", label: "Enrichment" },
             { value: "activity", label: "Activity" },
             { value: "merges", label: "Merge history" },
           ]}
@@ -183,20 +176,11 @@ function OrganizationDetail({ id }: { id: string }) {
         <TabPanel value="context">
           <div className="space-y-5">
             <ContextPanel kind="organization" id={id} />
-            {can("signals") && <OwnerSignals kind="organization" ownerId={id} />}
             {can("documents") && <RecordDocuments entityType="organization" entityId={id} />}
           </div>
         </TabPanel>
         <TabPanel value="interactions">
           <RecordInteractions filter={{ organization_id: id }} />
-        </TabPanel>
-        {can("ownership", "view") && (
-          <TabPanel value="ownership">
-            <OwnerProfileView kind="organization" id={id} />
-          </TabPanel>
-        )}
-        <TabPanel value="enrichment">
-          <EnrichmentsCard kind="organization" id={id} />
         </TabPanel>
         <TabPanel value="activity">
           <Card>

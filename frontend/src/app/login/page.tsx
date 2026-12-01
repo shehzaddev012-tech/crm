@@ -69,16 +69,29 @@ function LoginForm() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4">
+    <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <aside className="relative hidden flex-col justify-between bg-side p-12 text-[rgb(244,239,228)] lg:flex">
+        <Logo dark />
+        <div>
+          <p className="font-display text-[40px] font-medium leading-[1.15]">
+            One file for every
+            <br />
+            property we touch.
+          </p>
+          <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/60">Terms, people, files and email history in one place, with the next step always in front of the person who owns it.</p>
+        </div>
+        <p className="text-xs text-white/40">EquitiFy Assets · Private workspace</p>
+      </aside>
+      <main className="flex flex-col items-center justify-center bg-canvas px-4 py-10">
       <div className="w-full max-w-[380px]">
-        <div className="mb-8 flex justify-center">
+        <div className="mb-8 flex justify-center lg:hidden">
           <Logo />
         </div>
-        <div className="rounded-xl border border-line bg-surface p-6 shadow-card">
+        <div className="border-t-2 border-ink bg-surface p-6">
           {!step ? (
             <form onSubmit={submitCredentials} className="space-y-4">
               <div>
-                <h1 className="text-lg font-semibold tracking-tight">Sign in</h1>
+                <h1 className="font-display text-2xl font-medium">Sign in</h1>
                 <p className="mt-1 text-sm text-ink-2">Use your company account to continue.</p>
               </div>
               <Field label="Email" htmlFor="email">
@@ -143,6 +156,7 @@ function LoginForm() {
         </div>
         <p className="mt-6 text-center text-xs text-ink-3">Access is monitored and audited.</p>
       </div>
+      </main>
     </div>
   );
 }

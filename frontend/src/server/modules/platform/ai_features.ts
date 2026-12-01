@@ -487,22 +487,6 @@ async function talkingContext(db: Db, person: any, user: CurrentUser) {
         id: String(p.id), label, relationship: relation.get(p.id), property_type: p.property_type, status: p.status,
         city: p.city, state: p.state, asking_price: p.asking_price, opportunity_stage: oppStage.get(p.id) ?? null,
       });
-      if (user.can("signals", "view")) {
-        let mod: any = null;
-        try {
-          mod = await import("../signals/service");
-        } catch {
-          mod = null; // module not installed (Python ImportError)
-        }
-        if (mod) {
-          for (const s of ((await mod.outboundSignals(db, p.id)) as any[]).slice(0, 5)) { // never sensitive signals
-            signals.push({
-              property_id: String(p.id), property: label, title: s.title || String(s.signal_type).replace(/_/g, " "),
-              category: s.category, observed_on: isoDate(s.observed_on), severity: s.severity, source: s.source,
-            });
-          }
-        }
-      }
       if (user.can("comps", "view")) {
         let mod: any = null;
         try {

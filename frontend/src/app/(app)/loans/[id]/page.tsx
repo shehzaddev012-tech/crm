@@ -1103,11 +1103,6 @@ function LoanDetail({ id }: { id: string }) {
                   {loan.property_label ?? "Property"}
                 </Link>
               )}
-              {loan.asset_id && (
-                <Link href={`/assets/${loan.asset_id}`} className="text-ink-3 hover:text-ink hover:underline">
-                  View asset
-                </Link>
-              )}
             </span>
           ) : undefined
         }

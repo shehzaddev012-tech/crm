@@ -72,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Sidebar collapsed={collapsed} onToggle={toggle} />
       <MobileSidebar open={navOpen} onOpenChange={setNavOpen} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-line bg-canvas/85 px-3 backdrop-blur sm:gap-4 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-line bg-canvas/90 px-3 backdrop-blur sm:gap-4 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
               onClick={() => setNavOpen(true)}
@@ -86,10 +86,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
             <button
               onClick={() => setSearchOpen(true)}
-              className="flex h-8 w-full max-w-md items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-sm text-ink-3 shadow-card transition-colors hover:border-line-strong"
+              className="flex h-8 w-full max-w-md items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 text-sm text-ink-3 transition-colors hover:border-line-strong"
             >
               <Search className="size-4 shrink-0" />
-              <span className="flex-1 truncate text-left">Search records…</span>
+              <span className="flex-1 truncate text-left">Search properties, deals, people…</span>
               <Kbd className="hidden sm:inline-flex">Ctrl K</Kbd>
             </button>
           </div>

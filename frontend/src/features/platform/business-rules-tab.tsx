@@ -1,15 +1,10 @@
-import { ArrowUpRight, CalendarDays, Filter, Gauge, Map as MapIcon, Radar, ShieldCheck, Users } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Gauge } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 const RULES: { title: string; description: string; href: string; icon: ReactNode }[] = [
-  { title: "Roles & permissions", description: "Role profiles, module actions and approval limits.", href: "/admin/roles", icon: <Users /> },
-  { title: "Territories", description: "Geographic and rule-based territories, ownership and visibility.", href: "/territories", icon: <MapIcon /> },
-  { title: "Buy Boxes", description: "Versioned investment criteria and exception rules.", href: "/buy-boxes", icon: <Filter /> },
   { title: "Automation thresholds & alert rules", description: "Enable, disable and tune each automation and alert rule.", href: "/tasks?tab=automation", icon: <Gauge /> },
   { title: "Holiday calendars", description: "Business-day calendars used by the critical-date engine.", href: "/critical-dates", icon: <CalendarDays /> },
-  { title: "Signal decay", description: "Signal types, half-lives, expiry and severity weighting.", href: "/signals?tab=types", icon: <Radar /> },
-  { title: "Compliance rules", description: "Quiet hours, frequency and channel caps, consent and suppression settings.", href: "/compliance?tab=settings", icon: <ShieldCheck /> },
 ];
 
 export function BusinessRulesTab() {

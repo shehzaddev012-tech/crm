@@ -33,25 +33,13 @@ import {
   type Property,
 } from "@/features/properties/api";
 import { PropertyFormSheet } from "@/features/properties/property-form";
-import { PropertyAssetsTab } from "@/features/assets/property-assets-tab";
-import { PropertyBrokerageTab } from "@/features/brokerage/property-brokerage-tab";
-import { PropertyBuyboxTab } from "@/features/buybox/property-buybox-tab";
-import { PropertyCompsTab } from "@/features/comps/property-comps-tab";
 import { PropertyContractsTab } from "@/features/contracts/property-contracts-tab";
 import { PropertyDebtTab } from "@/features/debt/property-debt-tab";
 import { PropertyDocumentsTab } from "@/features/documents/property-documents-tab";
-import { PropertyLeasesTab } from "@/features/leases/property-leases-tab";
-import { PropertyMaintenanceTab } from "@/features/maintenance/property-maintenance-tab";
 import { PropertyOffersTab } from "@/features/offers/property-offers-tab";
-import { PropertyOperationsTab } from "@/features/operations/property-operations-tab";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
-import { PropertyOwnershipTab } from "@/features/ownership/property-ownership-tab";
-import { PropertyParcelsTab } from "@/features/parcels/property-parcels-tab";
-import { PropertyOpportunitiesTab } from "@/features/pipeline/property-opportunities-tab";
-import { PropertyReceivablesTab } from "@/features/receivables/property-receivables-tab";
-import { PropertyScoringTab } from "@/features/scoring/property-scoring-tab";
-import { PropertySignalsTab } from "@/features/signals/property-signals-tab";
 import { PropertyUnderwritingTab } from "@/features/underwriting/property-underwriting-tab";
+import { PropertyOpportunitiesTab } from "@/features/pipeline/property-opportunities-tab";
 
 function Overview({ p }: { p: Property }) {
   const prov = (field: string) => <ProvenanceDot obs={p.provenance[field]} />;
@@ -290,47 +278,22 @@ function PropertySections({ p, id, tab, onTab }: { p: Property; id: string; tab:
       sections: [{ value: "overview", label: "Overview", render: () => <Overview p={p} /> }],
     },
     {
-      value: "intelligence",
-      label: "Intelligence",
-      sections: [
-        { value: "ownership", label: "Ownership", module: "ownership", render: () => <PropertyOwnershipTab propertyId={id} /> },
-        { value: "signals", label: "Signals", module: "signals", render: () => <PropertySignalsTab propertyId={id} /> },
-        { value: "scoring", label: "Score", module: "scoring", render: () => <PropertyScoringTab propertyId={id} /> },
-        { value: "buybox", label: "Buy Box", module: "buybox", render: () => <PropertyBuyboxTab propertyId={id} /> },
-        { value: "comps", label: "Comps & value", module: "comps", render: () => <PropertyCompsTab propertyId={id} /> },
-      ],
-    },
-    {
       value: "deals",
-      label: "Deals",
+      label: "Deals & loans",
       sections: [
-        { value: "opportunities", label: "Opportunities", module: "pipeline", render: () => <PropertyOpportunitiesTab propertyId={id} /> },
-        { value: "underwriting", label: "Underwriting", module: "underwriting", render: () => <PropertyUnderwritingTab propertyId={id} /> },
-        { value: "offers", label: "Offers", module: "offers", render: () => <PropertyOffersTab propertyId={id} /> },
-        { value: "contracts", label: "Contracts & DD", module: "contracts", render: () => <PropertyContractsTab propertyId={id} /> },
-        { value: "brokerage", label: "Brokerage", module: "brokerage", render: () => <PropertyBrokerageTab propertyId={id} /> },
-      ],
-    },
-    {
-      value: "operations",
-      label: "Operations",
-      sections: [
-        { value: "assets", label: "Asset", module: "assets", render: () => <PropertyAssetsTab propertyId={id} /> },
-        { value: "leases", label: "Leases", module: "leases", render: () => <PropertyLeasesTab propertyId={id} /> },
-        { value: "receivables", label: "Receivables", module: "receivables", render: () => <PropertyReceivablesTab propertyId={id} /> },
-        { value: "debt", label: "Debt", module: "debt", render: () => <PropertyDebtTab propertyId={id} /> },
-        { value: "maintenance", label: "Maintenance", module: "maintenance", render: () => <PropertyMaintenanceTab propertyId={id} /> },
-        { value: "operations-costs", label: "Insurance, tax & CapEx", module: "operations", render: () => <PropertyOperationsTab propertyId={id} /> },
+        { value: "opportunities", label: "Deals", module: "pipeline", render: () => <PropertyOpportunitiesTab propertyId={id} /> },
+        { value: "underwriting", label: "Pricing model", module: "underwriting", render: () => <PropertyUnderwritingTab propertyId={id} /> },
+        { value: "offers", label: "Offers & LOIs", module: "offers", render: () => <PropertyOffersTab propertyId={id} /> },
+        { value: "contracts", label: "Checklist", module: "contracts", render: () => <PropertyContractsTab propertyId={id} /> },
+        { value: "debt", label: "Financing", module: "debt", render: () => <PropertyDebtTab propertyId={id} /> },
       ],
     },
     {
       value: "records",
-      label: "Records",
+      label: "Files & mail",
       sections: [
-        { value: "parcels", label: "Parcels & spaces", module: "parcels", render: () => <PropertyParcelsTab propertyId={id} /> },
         { value: "documents", label: "Documents", module: "documents", render: () => <PropertyDocumentsTab propertyId={id} /> },
-        { value: "interactions", label: "Interactions", module: "outreach", render: () => <RecordInteractions filter={{ property_id: id }} /> },
-        { value: "history", label: "Sourced facts", render: () => <FieldHistory id={id} /> },
+        { value: "interactions", label: "Email & calls", module: "outreach", render: () => <RecordInteractions filter={{ property_id: id }} /> },
         {
           value: "activity",
           label: "Activity",

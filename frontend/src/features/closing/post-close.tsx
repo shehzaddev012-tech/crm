@@ -81,12 +81,10 @@ export function HandoffPanel({ closing }: { closing: Closing }) {
         />
         <CardBody>
           <FieldGrid cols={3}>
-            <FieldItem label="Asset">{pkg.asset_id ? <Link href={`/assets/${pkg.asset_id}`} className="text-accent hover:underline">Open asset</Link> : "Pending"}</FieldItem>
             <FieldItem label="Basis">{formatCurrency(cf.basis as number | null)}</FieldItem>
             <FieldItem label="Closed on">{formatDate(cf.closed_on as string | null)}</FieldItem>
             <FieldItem label="Equity / debt">{`${formatCurrency(capital.equity ?? null, { compact: true })} / ${formatCurrency(capital.debt ?? null, { compact: true })}`}</FieldItem>
             <FieldItem label="LTV">{formatPercent(capital.ltv_pct ?? null, 1)}</FieldItem>
-            <FieldItem label="Approved underwriting">{cf.uw_model_id ? <Link href={`/underwriting/${String(cf.uw_model_id)}`} className="text-accent hover:underline">Open model</Link> : null}</FieldItem>
             <FieldItem label="Hold thesis" className="col-span-2 lg:col-span-3">{(cf.hold_thesis as string) || null}</FieldItem>
           </FieldGrid>
           <div className="mt-4 max-w-sm">

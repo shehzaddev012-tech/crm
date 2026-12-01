@@ -31,7 +31,6 @@ function jobs(): Job[] {
     { key: "offers.expire", everyMinutes: 15, run: async (db, a) => (await import("../modules/offers/service")).expireDue(db, a) },
     { key: "tasks.escalation", everyMinutes: 60, run: async (db, a) => (await import("../modules/tasks/service")).runEscalations(db, a) },
     { key: "contracts.critical_dates", everyMinutes: 60, run: async (db, a) => (await import("../modules/contracts/service")).scanCriticalDates(db, a) },
-    { key: "reactivation.scan", everyMinutes: 360, run: async (db, a) => (await import("../modules/reactivation/service")).scan(db, a) },
     { key: "debt.scan", everyMinutes: 720, run: async (db, a) => (await import("../modules/debt/service")).scan(db, a) },
     { key: "assets.watchlist", everyMinutes: 720, run: async (db, a) => (await import("../modules/assets/service")).scanWatchlist(db, a) },
     { key: "operations.scan", everyMinutes: 720, run: async (db, a) => (await import("../modules/operations/service")).runScan(db, a) },
@@ -50,8 +49,6 @@ function jobs(): Job[] {
     { key: "investors.report_schedules", everyMinutes: 1440, run: async (db, a) => (await import("../modules/investors/service")).runDueSchedules(db, today(), a) },
     { key: "brokerage.seller_reports", everyMinutes: 1440, run: async (db, a) => (await import("../modules/brokerage/service")).runDueReports(db, a) },
     { key: "webhooks.deliver", everyMinutes: 5, run: async (db, a) => (await import("../modules/platform/service")).deliverPending(db, a) },
-    { key: "reports.schedules", everyMinutes: 60, run: async (db, a) => (await import("../modules/reports/service")).runDue(db, a) },
-    { key: "reports.snapshots", everyMinutes: 1440, run: async (db, a) => (await import("../modules/reports/service")).runSnapshots(db, a) },
   ];
 }
 

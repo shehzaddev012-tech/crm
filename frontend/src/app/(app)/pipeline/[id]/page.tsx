@@ -221,7 +221,7 @@ function OpportunityDetail({ id }: { id: string }) {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Pipeline", href: "/pipeline" }, { label: o.title }]}
+        breadcrumbs={[{ label: "Deals", href: "/pipeline" }, { label: o.title }]}
         title={o.title}
         description={
           o.property_id ? (
@@ -262,7 +262,7 @@ function OpportunityDetail({ id }: { id: string }) {
                   </Button>
                 </MenuTrigger>
                 <MenuContent width={220}>
-                  <MenuLabel>Move to stage</MenuLabel>
+                  <MenuLabel>{o.stage === "dead" ? "Resume deal at stage" : "Move to stage"}</MenuLabel>
                   {STAGES.filter((s) => s !== o.stage && s !== "dead" && s !== "nurture").map((s) => (
                     <MenuItem key={s} onSelect={() => setMoveTo(s)}>
                       {stageLabel(s)}
@@ -272,7 +272,7 @@ function OpportunityDetail({ id }: { id: string }) {
                   {o.stage !== "nurture" && <MenuItem onSelect={() => setMoveTo("nurture")}>Move to nurture…</MenuItem>}
                   {o.stage !== "dead" && (
                     <MenuItem destructive onSelect={() => setMoveTo("dead")}>
-                      Mark as dead…
+                      Mark not pursuing…
                     </MenuItem>
                   )}
                   {can("pipeline", "delete") && o.stage !== "dead" && (
@@ -299,7 +299,7 @@ function OpportunityDetail({ id }: { id: string }) {
       {o.stage === "dead" && (
         <div className="mb-5 rounded-lg border border-negative/30 bg-negative-soft px-4 py-3 text-sm">
           <p className="font-medium text-negative">
-            Dead · {o.dead_reason ? DEAD_REASON_LABELS[o.dead_reason] : "No reason"}
+            Not pursuing · {o.dead_reason ? DEAD_REASON_LABELS[o.dead_reason] : "No reason"}
             {o.price_gap != null && ` · price gap ${formatCurrency(o.price_gap)}`}
             {o.dead_at && <span className="font-normal text-ink-3"> · {formatDate(o.dead_at)}</span>}
           </p>
@@ -307,7 +307,7 @@ function OpportunityDetail({ id }: { id: string }) {
           <p className="mt-1 text-ink-2">
             <span className="text-ink-3">Reactivation rule:</span> {describeRule(o.reactivation_rule, types)}
           </p>
-          <p className="mt-1 text-xs text-ink-3">Dead opportunities are retained and return with this context when the rule fires.</p>
+          <p className="mt-1 text-xs text-ink-3">Deals marked not pursuing are kept and can be resumed from the menu. They also return with this context when the rule fires.</p>
         </div>
       )}
       {o.stage === "nurture" && (
