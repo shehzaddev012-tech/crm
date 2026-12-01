@@ -4,8 +4,8 @@ import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { Bell, LogOut, Menu as MenuIcon, Search, X } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { CommandMenu } from "@/components/layout/command-menu";
 import { Logo } from "@/components/layout/logo";
@@ -13,7 +13,7 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } fr
 import { Kbd, Spinner } from "@/components/ui/misc";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { ADMIN_ITEMS, SECTIONS, isActivePath, sectionFor } from "@/lib/nav";
+import { ADMIN_ITEMS, SECTIONS, isActivePath, sectionFor, type NavItem } from "@/lib/nav";
 import { cn, initials } from "@/lib/utils";
 
 function AlertBell() {
@@ -65,6 +65,29 @@ function AccountMenu() {
         </MenuItem>
       </MenuContent>
     </Menu>
+  );
+}
+
+function SubNav({ label, items, pathname }: { label: string; items: NavItem[]; pathname: string }) {
+  const search = useSearchParams().toString();
+  return (
+    <div className="border-t border-[#27221e] bg-[#1b1916]">
+      <nav aria-label={`${label} sections`} className="mx-auto flex w-full max-w-[1512px] gap-1 overflow-x-auto px-3 sm:px-5 lg:px-9 scrollbar-thin">
+        {items.map((i) => {
+          const active = isActivePath(pathname, i.href, search);
+          return (
+            <Link
+              key={i.href}
+              href={i.href}
+              aria-current={active ? "page" : undefined}
+              className={cn("whitespace-nowrap px-2.5 py-2.5 text-[13px] transition-colors", active ? "font-medium text-white" : "text-[#a8a29e] hover:text-white")}
+            >
+              {i.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }
 
@@ -135,26 +158,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         {subItems.length > 1 && (
-          <div className="border-t border-[#27221e] bg-[#1b1916]">
-            <nav aria-label={`${current?.label} sections`} className="mx-auto flex w-full max-w-[1512px] gap-1 overflow-x-auto px-3 sm:px-5 lg:px-9 scrollbar-thin">
-              {subItems.map((i) => {
-                const active = isActivePath(pathname, i.href);
-                return (
-                  <Link
-                    key={i.href}
-                    href={i.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "whitespace-nowrap px-2.5 py-2.5 text-[13px] transition-colors",
-                      active ? "font-medium text-white" : "text-[#a8a29e] hover:text-white",
-                    )}
-                  >
-                    {i.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+          <Suspense fallback={null}>
+            <SubNav label={current?.label ?? ""} items={subItems} pathname={pathname} />
+          </Suspense>
         )}
       </header>
 

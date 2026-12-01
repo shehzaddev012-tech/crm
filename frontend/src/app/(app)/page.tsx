@@ -75,40 +75,72 @@ function NextSteps({ scope }: { scope: "mine" | "team" }) {
     return <EmptyState title={scope === "mine" ? "Nothing is waiting on you" : "No open steps on the team"} description="New steps show up here as deals move." />;
   }
 
+  const [first, ...rest] = items;
+  const firstDue = dueInfo(first.due_at);
+  const firstHref = relatedHref(first);
   return (
-    <ul className="divide-y divide-line border-y border-line">
-      {items.map((t) => {
-        const due = dueInfo(t.due_at);
-        const href = relatedHref(t);
-        return (
-          <li key={t.id} className="flex items-center gap-3 py-3">
-            <button
-              onClick={() => action.mutate({ id: t.id, action: "complete" })}
-              aria-label={`Mark "${t.title}" done`}
-              className="flex size-5 shrink-0 items-center justify-center rounded-sm border border-line-strong text-transparent transition-colors hover:border-accent hover:bg-accent hover:text-white"
-            >
-              <Check className="size-3.5" strokeWidth={3} />
-            </button>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[15px] text-ink">{t.title}</p>
-              <p className="mt-0.5 truncate text-xs text-ink-3">
-                {href ? (
-                  <Link href={href} className="hover:text-accent hover:underline">
-                    {t.related_label ?? "Open record"}
-                  </Link>
-                ) : (
-                  (t.related_label ?? "General")
-                )}
-                {scope === "team" && t.assignee_name ? <> · {t.assignee_name}</> : null}
-              </p>
-            </div>
-            <span className={cn("shrink-0 text-xs tabular", due.late ? "font-semibold text-negative" : due.soon ? "font-medium text-caution" : "text-ink-3")}>
-              {due.text}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-6">
+      <section className="border-l-[3px] border-accent bg-surface px-5 py-4 shadow-[0_0_0_1px_rgb(var(--line))]">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
+          <span className="size-2 rounded-full bg-accent" /> Priority
+        </p>
+        <h3 className="mt-1.5 text-xl font-semibold leading-snug text-ink">{first.title}</h3>
+        <p className="mt-1 text-sm text-ink-2">
+          {[first.related_label, scope === "team" ? first.assignee_name : null].filter(Boolean).join(" · ") || "General"}
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {firstHref && (
+            <Link href={firstHref} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-ink">
+              Open
+            </Link>
+          )}
+          <button
+            onClick={() => action.mutate({ id: first.id, action: "complete" })}
+            className="rounded-md border border-line-strong px-4 py-2 text-sm font-medium text-ink hover:bg-subtle"
+          >
+            Mark done
+          </button>
+          <span className={cn("text-sm", firstDue.late ? "font-semibold text-negative" : "text-ink-2")}>{firstDue.text}</span>
+        </div>
+      </section>
+
+      {rest.length > 0 && (
+        <section>
+          <h3 className="mb-2 text-sm font-semibold text-ink">Also needs attention</h3>
+          <ul className="divide-y divide-line border-y border-line">
+            {rest.map((t) => {
+              const due = dueInfo(t.due_at);
+              const href = relatedHref(t);
+              return (
+                <li key={t.id} className="flex items-center gap-3 py-3">
+                  <button
+                    onClick={() => action.mutate({ id: t.id, action: "complete" })}
+                    aria-label={`Mark "${t.title}" done`}
+                    className="flex size-5 shrink-0 items-center justify-center rounded-sm border border-line-strong text-transparent transition-colors hover:border-accent hover:bg-accent hover:text-white"
+                  >
+                    <Check className="size-3.5" strokeWidth={3} />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] text-ink">{t.title}</p>
+                    <p className="mt-0.5 truncate text-xs text-ink-3">
+                      {href ? (
+                        <Link href={href} className="hover:text-accent hover:underline">
+                          {t.related_label ?? "Open record"}
+                        </Link>
+                      ) : (
+                        (t.related_label ?? "General")
+                      )}
+                      {scope === "team" && t.assignee_name ? <> · {t.assignee_name}</> : null}
+                    </p>
+                  </div>
+                  <span className={cn("shrink-0 text-xs tabular", due.late ? "font-semibold text-negative" : due.soon ? "font-medium text-caution" : "text-ink-3")}>{due.text}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -125,7 +157,7 @@ function KeyDates() {
   return (
     <section>
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="font-display text-xl text-ink">Coming up</h2>
+        <h2 className="text-lg font-semibold text-ink">Upcoming dates</h2>
         <Link href="/critical-dates" className="text-xs text-accent hover:underline">
           All key dates
         </Link>
@@ -142,7 +174,7 @@ function KeyDates() {
               <li key={d.id} className="flex items-start gap-3 py-2.5">
                 <div className="w-11 shrink-0 text-center leading-none">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-3">{formatDate(d.due_on, "MMM")}</p>
-                  <p className="mt-0.5 font-display text-xl text-ink">{formatDate(d.due_on, "d")}</p>
+                  <p className="mt-0.5 text-xl font-semibold text-ink">{formatDate(d.due_on, "d")}</p>
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-ink">{d.label}</p>
@@ -173,7 +205,7 @@ export default function HomePage() {
     <div>
       <header className="mb-8 border-b border-line-strong pb-5">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">{formatDate(new Date(), "EEEE, MMMM d")}</p>
-        <h1 className="mt-1 font-display text-[34px] leading-tight text-ink">
+        <h1 className="mt-1 text-[32px] font-semibold leading-tight tracking-tight text-ink">
           {greeting()}, {user?.full_name.split(" ")[0]}.
         </h1>
       </header>
@@ -181,7 +213,7 @@ export default function HomePage() {
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section>
           <div className="mb-3 flex items-end justify-between gap-3">
-            <h2 className="font-display text-xl text-ink">Next steps</h2>
+            <h2 className="text-lg font-semibold text-ink">Needs attention</h2>
             <div className="flex gap-5 text-sm" role="tablist">
               {(["mine", "team"] as const).map((s) => (
                 <button

@@ -77,6 +77,7 @@ export const SECTIONS: NavSection[] = [
     items: [
       { label: "People", href: "/people", icon: BookUser, module: "contacts" },
       { label: "Companies", href: "/organizations", icon: Users, module: "contacts" },
+      { label: "Lenders", href: "/organizations?org_type=lender", icon: Landmark, module: "contacts" },
       { label: "Email & calls", href: "/interactions", icon: Activity, module: "outreach" },
       { label: "Documents", href: "/documents", icon: FileText, module: "documents" },
     ],
@@ -114,6 +115,11 @@ export function sectionFor(path: string): NavSection | undefined {
   return SECTIONS.find((s) => s.prefixes.some((p) => matches(path, p)));
 }
 
-export function isActivePath(path: string, href: string): boolean {
-  return matches(path, href);
+/** A link with a query string (like the lender list) is active only when that query is present. */
+export function isActivePath(path: string, href: string, search = ""): boolean {
+  const [base, query] = href.split("?");
+  if (!matches(path, base)) return false;
+  if (query) return search.includes(query);
+  // Plain "/organizations" must not light up while the lender list is open.
+  return !(path === "/organizations" && search.includes("org_type=lender"));
 }

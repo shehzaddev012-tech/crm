@@ -190,7 +190,7 @@ async function gateSourced(db: Db, o: Opportunity): Promise<Requirement[]> {
       detail = [...new Set(rows.map((r) => label(r.result)))].sort().join(", ");
     }
   }
-  reqs.push(req("buybox", "Current buy box evaluation", met, { detail }));
+  reqs.push(req("buybox", "Current buy box evaluation", met, { detail, blocking: false }));
   if (o.property_id) {
     const p = await ormGet(db, properties, o.property_id);
     if (p) {

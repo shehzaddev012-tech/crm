@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { UserPicker } from "@/components/data/entity-picker";
 import { EmptyState, FieldGrid, FieldItem, PageHeader } from "@/components/data/page";
 import { RecordTimeline } from "@/components/data/timeline";
+import { RecordInteractions } from "@/features/outreach/record-interactions";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -340,6 +341,7 @@ function ClosingDetail({ id }: { id: string }) {
             { value: "handoff", label: "Handoff" },
             { value: "snapshot", label: "Snapshot" },
             { value: "audit", label: "Post-close audit" },
+            ...(c.property_id ? [{ value: "emails", label: "Email timeline" }] : []),
             { value: "activity", label: "Activity" },
           ]}
         />
@@ -350,6 +352,11 @@ function ClosingDetail({ id }: { id: string }) {
         <TabPanel value="handoff"><HandoffPanel closing={c} /></TabPanel>
         <TabPanel value="snapshot"><SnapshotView closing={c} /></TabPanel>
         <TabPanel value="audit"><PostCloseAuditPanel closing={c} /></TabPanel>
+        {c.property_id && (
+          <TabPanel value="emails">
+            <RecordInteractions filter={{ property_id: c.property_id }} />
+          </TabPanel>
+        )}
         <TabPanel value="activity">
           <Card><CardBody><RecordTimeline entityType="closing" entityId={c.id} /></CardBody></Card>
         </TabPanel>

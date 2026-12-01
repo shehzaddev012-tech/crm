@@ -30,7 +30,7 @@ import {
 } from "@/features/pipeline/api";
 import { PipelineBoard } from "@/features/pipeline/board";
 import { MetricsStrip } from "@/features/pipeline/metrics-strip";
-import { OpportunityCreateSheet } from "@/features/pipeline/opportunity-form";
+import { AddDealSheet } from "@/features/pipeline/add-deal";
 
 const MORE: MoreFilterField[] = [
   { type: "range", label: "Deal value", minKey: "min_value", maxKey: "max_value", suffix: "$" },
@@ -245,8 +245,8 @@ function PipelineView() {
   return (
     <>
       <PageHeader
-        title="Pipeline"
-        description="Acquisition pursuits from sourcing to close, with enforced stage requirements."
+        title="Deals"
+        description="Every property we are pursuing, from first look to closing."
         actions={
           <>
             <div className="flex rounded-md border border-line-strong/80 bg-surface p-0.5 shadow-card">
@@ -272,7 +272,7 @@ function PipelineView() {
             {can("pipeline", "create") && (
               <Button variant="primary" onClick={() => setCreating(true)}>
                 <Plus />
-                New opportunity
+                Add deal
               </Button>
             )}
           </>
@@ -280,7 +280,7 @@ function PipelineView() {
       />
       <MetricsStrip ownerIds={url.getAll("owner_id")} />
       {view === "table" ? <TableView /> : <BoardView />}
-      <OpportunityCreateSheet open={creating} onOpenChange={setCreating} />
+      <AddDealSheet open={creating} onOpenChange={setCreating} />
     </>
   );
 }
