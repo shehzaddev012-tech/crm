@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { UserPicker } from "@/components/data/entity-picker";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Sheet } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { ApiError, errorMessage } from "@/lib/api";
@@ -191,6 +192,7 @@ export function PersonFormSheet({
           </Section>
         )}
 
+        <Disclosure label="More about this person" hint="address, relationship, notes">
         <Section title="Mailing">
           {showAddress ? (
             <Field label="Mailing address" className="col-span-2"><Input {...bind("mailing_address")} /></Field>
@@ -224,6 +226,7 @@ export function PersonFormSheet({
           <Field label="Tags" hint="Comma separated"><Input {...bind("tags")} /></Field>
           <Field label="Notes" className="col-span-2"><Textarea {...bind("notes")} /></Field>
         </Section>
+        </Disclosure>
       </form>
     </Sheet>
   );

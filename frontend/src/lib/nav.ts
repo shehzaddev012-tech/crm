@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CheckSquare,
   ClipboardCheck,
+  Calculator,
   FileSignature,
   FileText,
   GitBranch,
@@ -25,46 +26,94 @@ export interface NavItem {
   module?: string;
 }
 
-export interface NavGroup {
+export interface NavSection {
+  key: string;
   label: string;
+  /** Where the top tab links to. */
+  href: string;
+  module?: string;
+  /** Path prefixes that belong to this section (the tab stays highlighted on them). */
+  prefixes: string[];
+  /** Second-level links shown under the top bar while inside the section. */
   items: NavItem[];
 }
 
-export const NAV: NavGroup[] = [
+/** Four top tabs, like the working demo: Home, Deals, Contacts, Closed properties. */
+export const SECTIONS: NavSection[] = [
   {
-    label: "Today",
+    key: "home",
+    label: "Home",
+    href: "/",
+    module: "dashboard",
+    prefixes: ["/", "/tasks", "/critical-dates"],
     items: [
-      { label: "Home", href: "/", icon: Home, module: "dashboard" },
+      { label: "Overview", href: "/", icon: Home, module: "dashboard" },
       { label: "Tasks", href: "/tasks", icon: CheckSquare, module: "tasks" },
       { label: "Key dates", href: "/critical-dates", icon: CalendarClock, module: "contracts" },
     ],
   },
   {
-    label: "Properties & deals",
+    key: "deals",
+    label: "Deals",
+    href: "/pipeline",
+    module: "pipeline",
+    prefixes: ["/pipeline", "/properties", "/offers", "/contracts", "/loans", "/commissions", "/underwriting"],
     items: [
-      { label: "Properties", href: "/properties", icon: Building2, module: "properties" },
       { label: "Deals", href: "/pipeline", icon: GitBranch, module: "pipeline" },
+      { label: "Properties", href: "/properties", icon: Building2, module: "properties" },
       { label: "Offers & LOIs", href: "/offers", icon: FileSignature, module: "offers" },
       { label: "Checklists", href: "/contracts", icon: ClipboardCheck, module: "contracts" },
       { label: "Financing", href: "/loans", icon: Landmark, module: "debt" },
       { label: "Commissions", href: "/commissions", icon: Percent, module: "commissions" },
-      { label: "Closed properties", href: "/closings", icon: KeyRound, module: "closing" },
+      { label: "Pricing models", href: "/underwriting", icon: Calculator, module: "underwriting" },
     ],
   },
   {
-    label: "People & files",
+    key: "contacts",
+    label: "Contacts",
+    href: "/people",
+    module: "contacts",
+    prefixes: ["/people", "/organizations", "/interactions", "/documents"],
     items: [
-      { label: "Contacts", href: "/people", icon: BookUser, module: "contacts" },
+      { label: "People", href: "/people", icon: BookUser, module: "contacts" },
       { label: "Companies", href: "/organizations", icon: Users, module: "contacts" },
       { label: "Email & calls", href: "/interactions", icon: Activity, module: "outreach" },
       { label: "Documents", href: "/documents", icon: FileText, module: "documents" },
     ],
   },
   {
-    label: "Admin",
-    items: [
-      { label: "Team", href: "/admin/users", icon: Users, module: "users" },
-      { label: "Integrations", href: "/admin/platform", icon: Plug, module: "platform" },
-    ],
+    key: "closed",
+    label: "Closed properties",
+    href: "/closings",
+    module: "closing",
+    prefixes: ["/closings"],
+    items: [],
   },
 ];
+
+export const ADMIN_ITEMS: NavItem[] = [
+  { label: "Team", href: "/admin/users", icon: Users, module: "users" },
+  { label: "Integrations", href: "/admin/platform", icon: Plug, module: "platform" },
+];
+
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/** Flat grouping for the command menu. */
+export const NAV: NavGroup[] = [
+  ...SECTIONS.filter((s) => s.items.length > 0).map((s) => ({ label: s.label, items: s.items })),
+  { label: "Closed properties", items: [{ label: "Closed properties", href: "/closings", icon: KeyRound, module: "closing" }] },
+  { label: "Admin", items: ADMIN_ITEMS },
+];
+
+const matches = (path: string, prefix: string) => (prefix === "/" ? path === "/" : path === prefix || path.startsWith(`${prefix}/`));
+
+export function sectionFor(path: string): NavSection | undefined {
+  return SECTIONS.find((s) => s.prefixes.some((p) => matches(path, p)));
+}
+
+export function isActivePath(path: string, href: string): boolean {
+  return matches(path, href);
+}

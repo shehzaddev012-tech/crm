@@ -9,6 +9,7 @@ import { EntityPicker, UserPicker } from "@/components/data/entity-picker";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, Sheet } from "@/components/ui/dialog";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { ApiError, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -272,6 +273,7 @@ export function TaskSheet({
               <Textarea value={form.description} onChange={(e) => set("description", e.target.value)} rows={4} />
             </Field>
 
+            <Disclosure label="Depends on other tasks">
             <section className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-medium text-ink-2">Depends on</h4>
@@ -310,6 +312,7 @@ export function TaskSheet({
                 />
               )}
             </section>
+            </Disclosure>
           </fieldset>
 
           {task?.resolution_note && (

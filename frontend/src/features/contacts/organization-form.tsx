@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { UserPicker } from "@/components/data/entity-picker";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Sheet } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { ApiError, errorMessage } from "@/lib/api";
@@ -155,14 +156,20 @@ export function OrganizationFormSheet({
           <Field label="Type">
             <Select {...bind("org_type")} options={ORG_TYPES.map((t) => ({ value: t, label: ORG_TYPE_LABELS[t] }))} />
           </Field>
-          <Field label="State of formation"><Input {...bind("state_of_formation")} /></Field>
-          <Field label="Registered agent" className="col-span-2"><Input {...bind("registered_agent")} /></Field>
         </Section>
 
-        <Section title="Contact & address">
+        <Section title="Contact">
           <Field label="Website"><Input {...bind("website")} placeholder="https://" /></Field>
-          <Field label="Domain" hint="Derived from website if blank"><Input {...bind("domain")} /></Field>
           {showSensitive && <Field label="Main phone"><Input {...bind("phone")} /></Field>}
+        </Section>
+
+        <Disclosure label="More about this company" hint="address, legal details, relationship, notes">
+          <Section title="Legal and web">
+            <Field label="State of formation"><Input {...bind("state_of_formation")} /></Field>
+            <Field label="Registered agent"><Input {...bind("registered_agent")} /></Field>
+            <Field label="Domain" hint="Derived from website if blank" className="col-span-2"><Input {...bind("domain")} /></Field>
+          </Section>
+          <Section title="Address">
           {showSensitive ? (
             <Field label="Mailing address" className="col-span-2"><Input {...bind("mailing_address")} /></Field>
           ) : (
@@ -171,8 +178,7 @@ export function OrganizationFormSheet({
           <Field label="City"><Input {...bind("city")} /></Field>
           <Field label="State"><Input {...bind("state")} maxLength={40} /></Field>
           {showSensitive && <Field label="Postal code"><Input {...bind("postal_code")} /></Field>}
-        </Section>
-
+          </Section>
         <Section title="Relationship">
           <Field label="Relationship owner" className="col-span-2">
             <UserPicker value={form.owner_id || null} onChange={(id) => setForm((f) => ({ ...f, owner_id: id ?? "" }))} />
@@ -192,6 +198,7 @@ export function OrganizationFormSheet({
           <Field label="Tags" hint="Comma separated"><Input {...bind("tags")} /></Field>
           <Field label="Notes" className="col-span-2"><Textarea {...bind("notes")} /></Field>
         </Section>
+        </Disclosure>
       </form>
     </Sheet>
   );

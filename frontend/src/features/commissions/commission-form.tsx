@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { PropertyPicker, UserPicker } from "@/components/data/entity-picker";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Sheet } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Separator } from "@/components/ui/misc";
@@ -173,6 +174,14 @@ export function CommissionFormSheet({ open, onOpenChange, commission, onSaved }:
         <Field label="Property">
           <PropertyPicker value={form.property_id} onChange={(id) => set("property_id", id)} />
         </Field>
+        <Field label="Gross commission" required={!form.brokerage_deal_id}>
+          <Input inputMode="decimal" value={form.gross} onChange={(e) => set("gross", e.target.value)} placeholder="$" />
+        </Field>
+        <Field label="Expected close">
+          <Input type="date" value={form.expected_close_on} onChange={(e) => set("expected_close_on", e.target.value)} />
+        </Field>
+        <Disclosure className="col-span-2" label="More commission details" hint="split, referral, source, notes">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Side">
           <Select value={form.side} onChange={(e) => set("side", e.target.value)} placeholder="—" options={SIDES.map((s) => ({ value: s, label: titleCase(s) }))} />
         </Field>
@@ -182,14 +191,8 @@ export function CommissionFormSheet({ open, onOpenChange, commission, onSaved }:
         <Field label="Transaction value">
           <Input inputMode="decimal" value={form.deal_volume} onChange={(e) => set("deal_volume", e.target.value)} placeholder="$" />
         </Field>
-        <Field label="Gross commission" required={!form.brokerage_deal_id}>
-          <Input inputMode="decimal" value={form.gross} onChange={(e) => set("gross", e.target.value)} placeholder="$" />
-        </Field>
         <Field label="Probability %">
           <Input inputMode="decimal" value={form.probability} onChange={(e) => set("probability", e.target.value)} />
-        </Field>
-        <Field label="Expected close">
-          <Input type="date" value={form.expected_close_on} onChange={(e) => set("expected_close_on", e.target.value)} />
         </Field>
         <Field label="Expected payment" hint="Defaults to 30 days after close">
           <Input type="date" value={form.expected_on} onChange={(e) => set("expected_on", e.target.value)} />
@@ -265,6 +268,8 @@ export function CommissionFormSheet({ open, onOpenChange, commission, onSaved }:
         <Field label="Notes" className="col-span-2">
           <Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} />
         </Field>
+          </div>
+        </Disclosure>
       </form>
     </Sheet>
   );

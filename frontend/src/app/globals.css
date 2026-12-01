@@ -4,28 +4,28 @@
 
 @layer base {
   :root {
-    --canvas: 246 243 236;
-    --surface: 252 251 248;
-    --subtle: 240 236 227;
-    --muted: 232 227 216;
-    --line: 221 215 202;
-    --line-strong: 196 188 171;
-    --ink: 28 35 31;
-    --ink-2: 75 82 76;
-    --ink-3: 120 124 114;
-    --accent: 31 84 72;
-    --accent-soft: 225 237 232;
-    --accent-ink: 22 62 53;
-    --brass: 168 120 42;
-    --side: 24 42 37;
-    --positive: 46 107 60;
-    --positive-soft: 230 240 230;
+    --canvas: 251 251 251;
+    --surface: 255 255 255;
+    --subtle: 245 243 241;
+    --muted: 238 236 233;
+    --line: 226 226 226;
+    --line-strong: 205 202 198;
+    --ink: 21 20 17;
+    --ink-2: 83 79 77;
+    --ink-3: 125 120 117;
+    --accent: 200 62 7;
+    --accent-soft: 255 241 233;
+    --accent-ink: 149 48 6;
+    --brass: 255 99 42;
+    --side: 19 18 16;
+    --positive: 38 112 62;
+    --positive-soft: 232 242 233;
     --caution: 160 98 14;
-    --caution-soft: 249 240 221;
-    --negative: 160 40 35;
-    --negative-soft: 247 228 225;
+    --caution-soft: 252 243 224;
+    --negative: 176 36 30;
+    --negative-soft: 250 232 229;
     --info: 40 90 120;
-    --info-soft: 227 238 245;
+    --info-soft: 230 239 246;
   }
 
   html {
@@ -39,7 +39,7 @@
     }
 
   ::selection {
-    background: rgb(var(--brass) / 0.25);
+    background: rgb(var(--accent) / 0.18);
   }
 
   *:focus-visible {

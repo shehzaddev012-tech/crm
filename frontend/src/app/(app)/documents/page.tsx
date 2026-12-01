@@ -1,56 +1,31 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Download, FileStack, FileText, Link2, MoreHorizontal, Plus, Search, Sparkles, Trash2, Upload } from "lucide-react";
-import Link from "next/link";
+import { Download, FileText, Link2, MoreHorizontal, Plus, Trash2, Upload } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { DataTable, useColumnVisibility, type Column } from "@/components/data/data-table";
-import { PropertyPicker } from "@/components/data/entity-picker";
+
 import { ColumnsMenu, FacetFilter, FilterChips, MoreFilters, SearchInput, Toolbar, type FilterChip, type MoreFilterField } from "@/components/data/filters";
-import { BulkBar, BulkButton, EmptyState, ListCard, PageHeader } from "@/components/data/page";
+import { EmptyState, ListCard, PageHeader } from "@/components/data/page";
 import { SavedViewsMenu } from "@/components/data/saved-views";
 import { TableFooter } from "@/components/data/table-footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
-import { Field, Select, Textarea } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { Avatar, TabList, TabPanel, Tabs, Tooltip } from "@/components/ui/misc";
+import { Avatar } from "@/components/ui/misc";
 import { useListQuery } from "@/hooks/use-list-query";
-import { useUrlState } from "@/hooks/use-url-state";
+
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatRelative, titleCase } from "@/lib/utils";
 
-import {
-  DOC_CLASSES,
-  DOC_CLASS_LABELS,
-  LINK_TYPE_LABELS,
-  docClassLabel,
-  downloadDocument,
-  formatBytes,
-  formatValue,
-  useDeleteDocument,
-  useDocumentsMeta,
-  useDraft,
-  useSummarize,
-  type DocumentFacets,
-  type DocumentListItem,
-  type DraftResult,
-  type SearchHit,
-  type SummaryResult,
-} from "@/features/documents/api";
+import { DOC_CLASSES, DOC_CLASS_LABELS, LINK_TYPE_LABELS, docClassLabel, downloadDocument, formatBytes, useDeleteDocument, type DocumentFacets, type DocumentListItem } from "@/features/documents/api";
 import { LinkRecordDialog } from "@/features/documents/link-dialog";
 import { DocFlags, ExtractionBadge, LinkChips } from "@/features/documents/parts";
 import { UploadDocumentSheet, VersionUploadDialog } from "@/features/documents/upload-sheet";
-import { VerificationQueue } from "@/features/documents/verification-queue";
-
-const EXTRACTION_LABELS: Record<string, string> = {
-  none: "Not extracted", queued: "Queued", running: "Extracting", completed: "Extracted", skipped: "Skipped", failed: "Failed",
-};
 
 const MORE: MoreFilterField[] = [
   { type: "select", label: "Legal hold", key: "legal_hold", options: [{ value: "true", label: "On hold" }, { value: "false", label: "Not on hold" }] },
@@ -59,55 +34,15 @@ const MORE: MoreFilterField[] = [
 
 const CHIP_LABELS: Record<string, string> = { legal_hold: "Legal hold", created_from: "Uploaded after", created_to: "Uploaded before" };
 
-function SummaryDialog({ result, onClose }: { result: SummaryResult | null; onClose: () => void }) {
-  return (
-    <Dialog
-      open={!!result}
-      onOpenChange={(o) => !o && onClose()}
-      title="Summary"
-      description={result ? `${result.document_ids.length} document${result.document_ids.length === 1 ? "" : "s"}` : undefined}
-      className="max-w-2xl"
-      footer={<Button onClick={onClose}>Close</Button>}
-    >
-      {result && !result.ai_used ? (
-        <EmptyState icon={<Sparkles />} title="AI summaries are not available" description={result.message ?? "No AI provider is configured."} />
-      ) : (
-        result && (
-          <div className="space-y-3">
-            <p className="whitespace-pre-wrap text-sm text-ink">{result.summary}</p>
-            {result.citations.length > 0 && (
-              <div className="space-y-1.5 border-t border-line pt-3">
-                <p className="text-xs font-medium text-ink-3">Citations</p>
-                {result.citations.map((c, i) => (
-                  <p key={i} className="text-xs text-ink-2">
-                    {c.document_id ? <Link href={`/documents/${c.document_id}`} className="font-medium hover:underline">Source</Link> : "Source"}
-                    {c.page ? ` · p. ${c.page}` : ""}
-                    {c.clause ? ` · § ${c.clause}` : ""}
-                    {c.text ? ` — “${c.text}”` : ""}
-                  </p>
-                ))}
-              </div>
-            )}
-            <p className="text-xs text-ink-3">AI-generated from {result.provider}. Verify against the cited documents before relying on it.</p>
-          </div>
-        )
-      )}
-    </Dialog>
-  );
-}
-
 function LibraryView() {
   const { can } = useAuth();
   const list = useListQuery<DocumentListItem>("documents", "/documents");
   const { url } = list;
-  const [selected, setSelected] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [versionOf, setVersionOf] = useState<string | null>(null);
   const [linkFor, setLinkFor] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<DocumentListItem | null>(null);
-  const [summary, setSummary] = useState<SummaryResult | null>(null);
   const del = useDeleteDocument();
-  const summarize = useSummarize();
 
   const filterParams = useMemo(() => {
     const { page: _p, page_size: _s, sort: _o, tab: _t, ...rest } = url.params;
@@ -152,11 +87,6 @@ function LibraryView() {
         cell: (d) => (
           <span className="flex items-center gap-1 whitespace-nowrap text-ink-2">
             {docClassLabel(d.doc_class)}
-            {d.classification_source === "ai" && (
-              <Tooltip content="Classified by AI">
-                <Sparkles className="size-3 text-info" />
-              </Tooltip>
-            )}
           </span>
         ),
       },
@@ -250,15 +180,8 @@ function LibraryView() {
   facetChip("doc_class", "Class", (v) => DOC_CLASS_LABELS[v] ?? v);
   facetChip("sensitivity", "Sensitivity", titleCase);
   facetChip("linked_type", "Linked to", (v) => LINK_TYPE_LABELS[v] ?? v);
-  facetChip("extraction_status", "Extraction", (v) => EXTRACTION_LABELS[v] ?? v);
 
   const filtered = chips.length > 0 || !!url.get("q");
-
-  const runSummary = () =>
-    summarize.mutate(
-      { document_ids: selected, purpose: "document_set" },
-      { onSuccess: setSummary, onError: (e) => toast.error(errorMessage(e)) },
-    );
 
   const confirmDelete = () =>
     deleting &&
@@ -313,12 +236,6 @@ function LibraryView() {
                   onChange={(v) => url.set({ sensitivity: v })}
                 />
               )}
-              <FacetFilter
-                label="Extraction"
-                options={Object.keys(EXTRACTION_LABELS).map((s) => ({ value: s, label: EXTRACTION_LABELS[s], count: facets?.extraction_status[s] ?? 0 }))}
-                selected={url.getAll("extraction_status")}
-                onChange={(v) => url.set({ extraction_status: v })}
-              />
               <MoreFilters fields={MORE} values={url.params} onApply={(v) => url.set(v)} />
             </Toolbar>
             <FilterChips chips={chips} onClear={() => url.replaceAll({ q: url.get("q"), sort: url.get("sort") })} />
@@ -341,9 +258,6 @@ function LibraryView() {
           fetching={list.isFetching}
           sort={url.get("sort")}
           onSortChange={(sort) => url.set({ sort })}
-          selectable
-          selected={selected}
-          onSelectedChange={setSelected}
           rowHref={(d) => `/documents/${d.id}`}
           hidden={cols.hidden}
           empty={
@@ -363,12 +277,6 @@ function LibraryView() {
         />
       </ListCard>
 
-      <BulkBar count={selected.length} onClear={() => setSelected([])}>
-        <BulkButton icon={<Sparkles />} onClick={runSummary} disabled={summarize.isPending}>
-          {summarize.isPending ? "Summarizing…" : "Summarize"}
-        </BulkButton>
-      </BulkBar>
-
       <UploadDocumentSheet open={uploading} onOpenChange={setUploading} />
       {versionOf && <VersionUploadDialog documentId={versionOf} open onOpenChange={(o) => !o && setVersionOf(null)} />}
       {linkFor && <LinkRecordDialog documentId={linkFor} open onOpenChange={(o) => !o && setLinkFor(null)} />}
@@ -386,45 +294,18 @@ function LibraryView() {
         loading={del.isPending}
         onConfirm={confirmDelete}
       />
-      <SummaryDialog result={summary} onClose={() => setSummary(null)} />
     </>
   );
 }
 
 function DocumentsView() {
-  const url = useUrlState();
-  const tab = url.get("tab") ?? "library";
-  const { data: meta } = useDocumentsMeta();
-  const { data: pending } = useQuery({
-    queryKey: ["documents", "values", "pending-count"],
-    queryFn: () => api.get<{ total: number }>("/documents/extracted-values", { status: "pending", page_size: 1 }),
-  });
-
   return (
     <>
       <PageHeader
         title="Documents"
-        description="Private file storage with classification, versions, retention and record links. "
-        meta={
-          meta && (
-            <Badge tone={meta.ai.available ? "sky" : "outline"}>
-              <Sparkles className="size-3" />
-              {meta.ai.available ? `AI provider: ${meta.ai.name}` : "AI provider not configured"}
-            </Badge>
-          )
-        }
+        description="Contracts, reports, emails and other files, each linked to its property, deal or person."
       />
-      <Tabs value={tab} onValueChange={(v) => url.replaceAll({ tab: v === "library" ? null : v })}>
-        <TabList
-          className="mb-5"
-          tabs={[
-            { value: "library", label: "Library" },
-            { value: "verification", label: "Verification", count: pending?.total },
-          ]}
-        />
-        <TabPanel value="library">{tab === "library" && <LibraryView />}</TabPanel>
-        <TabPanel value="verification">{tab === "verification" && <VerificationQueue />}</TabPanel>
-      </Tabs>
+      <LibraryView />
     </>
   );
 }

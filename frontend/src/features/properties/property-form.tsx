@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Sheet } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/misc";
@@ -156,59 +157,59 @@ export function PropertyFormSheet({
           </div>
         )}
 
-        <Section title="Identity">
+        <Section title="Property">
           <Field label="Property name" className="col-span-2">
-            <Input {...bind("name")} placeholder="e.g. Walgreens – Main & 5th" />
+            <Input {...bind("name")} placeholder="e.g. Walgreens, Main & 5th" />
           </Field>
           <Field label="Street address" required className="col-span-2">
             <Input {...bind("address_line")} required />
           </Field>
           <Field label="City"><Input {...bind("city")} /></Field>
           <Field label="State"><Input {...bind("state")} maxLength={40} /></Field>
-          <Field label="Postal code"><Input {...bind("postal_code")} /></Field>
-          <Field label="County"><Input {...bind("county")} /></Field>
-          <Field label="Latitude"><Input {...bind("latitude")} inputMode="decimal" /></Field>
-          <Field label="Longitude"><Input {...bind("longitude")} inputMode="decimal" /></Field>
-        </Section>
-
-        <Section title="Classification">
-          <Field label="Property type">
+          <Field label="Type">
             <Select {...bind("property_type")} options={PROPERTY_TYPES.map((t) => ({ value: t, label: PROPERTY_TYPE_LABELS[t] }))} />
           </Field>
           <Field label="Status">
             <Select {...bind("status")} options={PROPERTY_STATUSES.map((s) => ({ value: s, label: titleCase(s) }))} />
           </Field>
-          <Field label="Subtype"><Input {...bind("property_subtype")} /></Field>
-          <Field label="Construction class"><Input {...bind("construction_class")} placeholder="A / B / C" /></Field>
-        </Section>
-
-        <Section title="Physical">
-          <Field label="Building area (SF)"><Input {...bind("building_area_sf")} inputMode="decimal" /></Field>
-          <Field label="Land area (acres)"><Input {...bind("land_area_acres")} inputMode="decimal" /></Field>
-          <Field label="Year built"><Input {...bind("year_built")} inputMode="numeric" /></Field>
-          <Field label="Year renovated"><Input {...bind("year_renovated")} inputMode="numeric" /></Field>
-          <Field label="Parking spaces"><Input {...bind("parking_spaces")} inputMode="numeric" /></Field>
-        </Section>
-
-        <Section title="Market & income">
           <Field label="Asking price ($)"><Input {...bind("asking_price")} inputMode="decimal" /></Field>
-          <Field label="NOI ($)"><Input {...bind("noi")} inputMode="decimal" /></Field>
-          <Field label="Last sale price ($)"><Input {...bind("last_sale_price")} inputMode="decimal" /></Field>
-          <Field label="Last sale date"><Input type="date" {...bind("last_sale_date")} /></Field>
-          <Field label="Occupancy (%)"><Input {...bind("occupancy_pct")} inputMode="decimal" /></Field>
-          <Field label="WALE (years)"><Input {...bind("wale_years")} inputMode="decimal" /></Field>
+          <Field label="Building area (SF)"><Input {...bind("building_area_sf")} inputMode="decimal" /></Field>
+          <Field label="Notes" className="col-span-2"><Textarea {...bind("notes")} rows={2} /></Field>
         </Section>
 
-        <Section title="Site & location">
-          <Field label="Zoning"><Input {...bind("zoning")} /></Field>
-          <Field label="Future land use"><Input {...bind("future_land_use")} /></Field>
-          <Field label="Flood zone"><Input {...bind("flood_zone")} /></Field>
-          <Field label="Traffic count (VPD)"><Input {...bind("traffic_count")} inputMode="numeric" /></Field>
-          <Field label="Corridor" className="col-span-2"><Input {...bind("corridor")} /></Field>
-          <Field label="Tags" hint="Comma separated" className="col-span-2"><Input {...bind("tags")} /></Field>
-          <Field label="Notes" className="col-span-2"><Textarea {...bind("notes")} /></Field>
-        </Section>
+        <Disclosure label="More property details" hint="location, building, income, site">
+          <Section title="Location">
+            <Field label="Postal code"><Input {...bind("postal_code")} /></Field>
+            <Field label="County"><Input {...bind("county")} /></Field>
+            <Field label="Latitude"><Input {...bind("latitude")} inputMode="decimal" /></Field>
+            <Field label="Longitude"><Input {...bind("longitude")} inputMode="decimal" /></Field>
+          </Section>
+          <Section title="Building">
+            <Field label="Subtype"><Input {...bind("property_subtype")} /></Field>
+            <Field label="Construction class"><Input {...bind("construction_class")} placeholder="A / B / C" /></Field>
+            <Field label="Land area (acres)"><Input {...bind("land_area_acres")} inputMode="decimal" /></Field>
+            <Field label="Year built"><Input {...bind("year_built")} inputMode="numeric" /></Field>
+            <Field label="Year renovated"><Input {...bind("year_renovated")} inputMode="numeric" /></Field>
+            <Field label="Parking spaces"><Input {...bind("parking_spaces")} inputMode="numeric" /></Field>
+          </Section>
+          <Section title="Income and sales">
+            <Field label="NOI ($)"><Input {...bind("noi")} inputMode="decimal" /></Field>
+            <Field label="Occupancy (%)"><Input {...bind("occupancy_pct")} inputMode="decimal" /></Field>
+            <Field label="Last sale price ($)"><Input {...bind("last_sale_price")} inputMode="decimal" /></Field>
+            <Field label="Last sale date"><Input type="date" {...bind("last_sale_date")} /></Field>
+            <Field label="WALE (years)"><Input {...bind("wale_years")} inputMode="decimal" /></Field>
+          </Section>
+          <Section title="Site">
+            <Field label="Zoning"><Input {...bind("zoning")} /></Field>
+            <Field label="Future land use"><Input {...bind("future_land_use")} /></Field>
+            <Field label="Flood zone"><Input {...bind("flood_zone")} /></Field>
+            <Field label="Traffic count (VPD)"><Input {...bind("traffic_count")} inputMode="numeric" /></Field>
+            <Field label="Corridor" className="col-span-2"><Input {...bind("corridor")} /></Field>
+            <Field label="Tags" hint="Comma separated" className="col-span-2"><Input {...bind("tags")} /></Field>
+          </Section>
+        </Disclosure>
 
+        <Disclosure label="Where this information came from">
         <section className="space-y-3 rounded-lg border border-line bg-subtle/60 p-3">
           <div>
             <h4 className="text-sm font-medium">Source of these facts</h4>
@@ -230,6 +231,7 @@ export function PropertyFormSheet({
             I verified these values against the source
           </label>
         </section>
+        </Disclosure>
       </form>
     </Sheet>
   );

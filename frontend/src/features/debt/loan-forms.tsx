@@ -8,6 +8,7 @@ import { PropertyPicker, UserPicker } from "@/components/data/entity-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, Sheet } from "@/components/ui/dialog";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/misc";
 import { OrganizationPicker, PersonPicker } from "@/features/contacts/pickers";
@@ -257,6 +258,7 @@ export function LoanFormSheet({
           <Field label="Interest-only (months)"><Input {...bind("io_months")} inputMode="numeric" /></Field>
         </Section>
 
+        <Disclosure label="More loan terms" hint="hedging, recourse, prepayment, notes">
         {form.rate_type === "floating" && (
           <Section title="Hedging">
             <Field label="Cap strike (%)"><Input {...bind("cap_strike")} inputMode="decimal" /></Field>
@@ -339,6 +341,7 @@ export function LoanFormSheet({
         <Section title="Notes">
           <Field label="Notes" className="col-span-2"><Textarea {...bind("notes")} /></Field>
         </Section>
+        </Disclosure>
       </form>
     </Sheet>
   );

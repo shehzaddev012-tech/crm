@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { EntityPicker, PropertyPicker, UserPicker } from "@/components/data/entity-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, Sheet } from "@/components/ui/dialog";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/misc";
 import { errorMessage } from "@/lib/api";
@@ -196,29 +197,6 @@ export function ContractFormSheet({
           </div>
         </section>
 
-        <section className="space-y-3">
-          <h4 className="text-2xs font-semibold uppercase tracking-wider text-ink-3">Key terms (date engine)</h4>
-          <p className="text-xs text-ink-3">Day counts from the agreement. Blank core terms use market defaults and are flagged for verification.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {TERM_FIELDS.map((f) => (
-              <Field key={f.key} label={f.label} hint={f.hint}>
-                <Input inputMode="numeric" value={terms[f.key] ?? ""} onChange={(e) => setTerms((s) => ({ ...s, [f.key]: e.target.value }))} />
-              </Field>
-            ))}
-            <Field label="Closing counted from">
-              <Select
-                value={closingFrom}
-                onChange={(e) => setClosingFrom(e.target.value)}
-                options={["feasibility_expiry", "effective_on", "executed_on"].map((k) => ({ value: k, label: ANCHOR_LABELS[k] }))}
-              />
-            </Field>
-            <Field label="Day convention">
-              <label className="flex h-8 items-center gap-2 text-sm">
-                <Checkbox checked={businessDays} onChange={setBusinessDays} label="Business days" /> Count all periods in business days
-              </label>
-            </Field>
-          </div>
-        </section>
 
         <section className="space-y-3">
           <div className="flex items-center justify-between">
@@ -249,6 +227,30 @@ export function ContractFormSheet({
           ))}
         </section>
 
+        <Disclosure label="Deadline rules, counsel and notes">
+        <section className="space-y-3">
+          <h4 className="text-2xs font-semibold uppercase tracking-wider text-ink-3">Key terms (date engine)</h4>
+          <p className="text-xs text-ink-3">Day counts from the agreement. Blank core terms use market defaults and are flagged for verification.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {TERM_FIELDS.map((f) => (
+              <Field key={f.key} label={f.label} hint={f.hint}>
+                <Input inputMode="numeric" value={terms[f.key] ?? ""} onChange={(e) => setTerms((s) => ({ ...s, [f.key]: e.target.value }))} />
+              </Field>
+            ))}
+            <Field label="Closing counted from">
+              <Select
+                value={closingFrom}
+                onChange={(e) => setClosingFrom(e.target.value)}
+                options={["feasibility_expiry", "effective_on", "executed_on"].map((k) => ({ value: k, label: ANCHOR_LABELS[k] }))}
+              />
+            </Field>
+            <Field label="Day convention">
+              <label className="flex h-8 items-center gap-2 text-sm">
+                <Checkbox checked={businessDays} onChange={setBusinessDays} label="Business days" /> Count all periods in business days
+              </label>
+            </Field>
+          </div>
+        </section>
         <section className="space-y-3">
           <h4 className="text-2xs font-semibold uppercase tracking-wider text-ink-3">Counsel and notes</h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -263,6 +265,7 @@ export function ContractFormSheet({
             </Field>
           </div>
         </section>
+        </Disclosure>
       </form>
     </Sheet>
   );

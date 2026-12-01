@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { EntityPicker } from "@/components/data/entity-picker";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Sheet } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/misc";
@@ -108,7 +109,7 @@ function TermFields({
   });
   return (
     <>
-      <Section title="Price & structure">
+      <Section title="Offer terms">
         <Field label="Price ($)" required className="col-span-2" hint={<DeviationHint price={toNumber(form.price ?? "")} modelPrice={modelPrice} />}>
           <Input {...bind("price")} inputMode="decimal" required />
         </Field>
@@ -116,17 +117,23 @@ function TermFields({
           <Select {...bind("structure")} options={STRUCTURES.map((s) => ({ value: s, label: STRUCTURE_LABELS[s] }))} />
         </Field>
         <Field label="Earnest money ($)"><Input {...bind("earnest_money")} inputMode="decimal" /></Field>
-        <Field label="Goes hard after (days)"><Input {...bind("earnest_money_hard_days")} inputMode="numeric" /></Field>
-      </Section>
-
-      <Section title="Periods">
         <Field label="Feasibility (days)"><Input {...bind("feasibility_days")} inputMode="numeric" /></Field>
         <Field label="Closing (days)"><Input {...bind("closing_days")} inputMode="numeric" /></Field>
-        <Field label="Extensions"><Input {...bind("extension_count")} inputMode="numeric" /></Field>
-        <Field label="Days per extension"><Input {...bind("extension_days")} inputMode="numeric" /></Field>
-        <Field label="Cost per extension ($)"><Input {...bind("extension_cost")} inputMode="decimal" /></Field>
-        <Field label="Exclusivity (days)"><Input {...bind("exclusivity_days")} inputMode="numeric" /></Field>
+        <Field label="Offer expires" hint="Also the default response due time when sent.">
+          <Input type="datetime-local" {...bind("expiration_at")} />
+        </Field>
+        <Field label="Buyer entity"><Input {...bind("buyer_entity")} /></Field>
+        <Field label="Seller"><Input {...bind("seller_name")} /></Field>
       </Section>
+
+      <Disclosure label="More terms" hint="deposit, extensions, contingencies, notes">
+        <Section title="Deposit and extensions">
+          <Field label="Earnest money goes hard after (days)"><Input {...bind("earnest_money_hard_days")} inputMode="numeric" /></Field>
+          <Field label="Exclusivity (days)"><Input {...bind("exclusivity_days")} inputMode="numeric" /></Field>
+          <Field label="Extensions"><Input {...bind("extension_count")} inputMode="numeric" /></Field>
+          <Field label="Days per extension"><Input {...bind("extension_days")} inputMode="numeric" /></Field>
+          <Field label="Cost per extension ($)"><Input {...bind("extension_cost")} inputMode="decimal" /></Field>
+        </Section>
 
       <Section title="Contingencies & rights">
         <label className="col-span-2 flex items-center gap-2 text-sm text-ink-2">
@@ -148,15 +155,11 @@ function TermFields({
         <Field label="Access / inspection rights" className="col-span-2"><Textarea rows={2} {...bind("access_terms")} /></Field>
       </Section>
 
-      <Section title="Parties & expiration">
-        <Field label="Buyer entity"><Input {...bind("buyer_entity")} /></Field>
-        <Field label="Seller"><Input {...bind("seller_name")} /></Field>
-        <Field label="Offer expires" className="col-span-2" hint="Also the default response due time when sent.">
-          <Input type="datetime-local" {...bind("expiration_at")} />
-        </Field>
-        <Field label="Other terms" className="col-span-2"><Textarea rows={2} {...bind("other_terms")} /></Field>
-        <Field label="Internal notes" className="col-span-2"><Textarea rows={2} {...bind("notes")} /></Field>
-      </Section>
+        <Section title="Other">
+          <Field label="Other terms" className="col-span-2"><Textarea rows={2} {...bind("other_terms")} /></Field>
+          <Field label="Internal notes" className="col-span-2"><Textarea rows={2} {...bind("notes")} /></Field>
+        </Section>
+      </Disclosure>
     </>
   );
 }

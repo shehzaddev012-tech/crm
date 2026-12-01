@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { PropertyPicker } from "@/components/data/entity-picker";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Sheet } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { ApiError, errorMessage } from "@/lib/api";
@@ -192,16 +193,19 @@ export function OpportunityEditSheet({ open, onOpenChange, opportunity }: { open
       }
     >
       <form id="opportunity-edit-form" onSubmit={submit} className="space-y-6">
-        {EDIT_GROUPS.map((g) => (
-          <section key={g.title} className="space-y-3">
-            <h4 className="text-2xs font-semibold uppercase tracking-wider text-ink-3">{g.title}</h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {g.fields.map((f) => (
-                <StageFieldInput key={f} field={f} value={current(f)} onChange={(v) => setValues((s) => ({ ...s, [f]: v }))} />
-              ))}
-            </div>
-          </section>
-        ))}
+        {EDIT_GROUPS.map((g, i) => {
+          const body = (
+            <section key={g.title} className="space-y-3">
+              <h4 className="text-2xs font-semibold uppercase tracking-wider text-ink-3">{g.title}</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {g.fields.map((f) => (
+                  <StageFieldInput key={f} field={f} value={current(f)} onChange={(v) => setValues((s) => ({ ...s, [f]: v }))} />
+                ))}
+              </div>
+            </section>
+          );
+          return i === 0 ? body : <Disclosure key={g.title} label={g.title}>{body}</Disclosure>;
+        })}
       </form>
     </Sheet>
   );

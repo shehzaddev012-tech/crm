@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { Suspense, useState, type FormEvent } from "react";
 
-import { Logo } from "@/components/layout/sidebar";
+import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { api, errorMessage, tokenStore } from "@/lib/api";
@@ -71,9 +71,9 @@ function LoginForm() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <aside className="relative hidden flex-col justify-between bg-side p-12 text-[rgb(244,239,228)] lg:flex">
-        <Logo dark />
+        <Logo className="h-[30px] w-auto" />
         <div>
-          <p className="font-display text-[40px] font-medium leading-[1.15]">
+          <p className="font-display text-[40px] font-semibold leading-[1.12] tracking-tight">
             One file for every
             <br />
             property we touch.
@@ -84,10 +84,10 @@ function LoginForm() {
       </aside>
       <main className="flex flex-col items-center justify-center bg-canvas px-4 py-10">
       <div className="w-full max-w-[380px]">
-        <div className="mb-8 flex justify-center lg:hidden">
+        <div className="mb-8 flex justify-center rounded-md bg-side py-4 lg:hidden">
           <Logo />
         </div>
-        <div className="border-t-2 border-ink bg-surface p-6">
+        <div className="border-t-[3px] border-accent bg-surface p-6">
           {!step ? (
             <form onSubmit={submitCredentials} className="space-y-4">
               <div>
