@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ClipboardList, Flag, Lock, MoreHorizontal, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertTriangle, ClipboardList, ClipboardPaste, Flag, Lock, MoreHorizontal, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -35,6 +35,28 @@ import {
 } from "./api";
 
 const CATEGORY_ORDER = ["title", "survey", "environmental", "physical", "zoning", "tenancy", "financial", "legal", "general"];
+
+/** Rows copied from a spreadsheet: Item, Status, Due, Notes (tab separated; a header row is skipped). */
+function parseWorkbookRows(text: string): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  for (const line of text.split(String.fromCharCode(10))) {
+    const cells = line.split(String.fromCharCode(9)).map((c) => c.trim());
+    const title = cells[0];
+    if (!title || /^(item|checklist item|document|description)$/i.test(title)) continue;
+    const raw = (cells[1] ?? "").toLowerCase();
+    const status = /^(done|complete|completed|received|yes|y|ok)$/.test(raw)
+      ? "complete"
+      : /(progress|pending|ordered|requested|waiting)/.test(raw)
+        ? "in_progress"
+        : /(n\/a|waived|na)/.test(raw)
+          ? "waived"
+          : "not_started";
+    const d = cells[2] ? new Date(cells[2]) : null;
+    const due_on = d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : null;
+    out.push({ title, status, due_on, description: cells[3] || null, source: "manual", category: "general" });
+  }
+  return out;
+}
 
 export function DDStatusBadge({ status }: { status: string }) {
   return (
@@ -170,6 +192,9 @@ export function DDTab({ contract }: { contract: Contract }) {
   const [template, setTemplate] = useState("");
   const [editing, setEditing] = useState<DDItem | null>(null);
   const [creating, setCreating] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const [pasteBusy, setPasteBusy] = useState(false);
   const [escalating, setEscalating] = useState<DDItem | null>(null);
   const [escalateNote, setEscalateNote] = useState("");
   const [deleting, setDeleting] = useState<DDItem | null>(null);
@@ -206,6 +231,30 @@ export function DDTab({ contract }: { contract: Contract }) {
       { onSuccess: () => toast.success("Added to the risk register"), onError: (e) => toast.error(errorMessage(e)) },
     );
 
+  const importPasted = async () => {
+    const rows = parseWorkbookRows(pasteText);
+    if (rows.length === 0) {
+      toast.error("Nothing to import. Paste rows copied from the workbook tab.");
+      return;
+    }
+    setPasteBusy(true);
+    let ok = 0;
+    for (const data of rows) {
+      try {
+        await save.mutateAsync({ data });
+        ok += 1;
+      } catch (e) {
+        toast.error(`${data.title}: ${errorMessage(e)}`);
+      }
+    }
+    setPasteBusy(false);
+    if (ok) {
+      toast.success(`${ok} item${ok === 1 ? "" : "s"} added from the workbook`);
+      setPasting(false);
+      setPasteText("");
+    }
+  };
+
   if (isLoading) return <Skeleton className="h-48 w-full" />;
 
   return (
@@ -224,8 +273,11 @@ export function DDTab({ contract }: { contract: Contract }) {
             <Select
               value={template}
               onChange={(e) => setTemplate(e.target.value)}
-              placeholder="Template for property type"
-              options={(templates ?? []).filter((t) => t.is_active).map((t) => ({ value: t.id, label: `${t.name} (v${t.version})` }))}
+              placeholder="Lease type / template"
+              options={(templates ?? [])
+                .filter((t) => t.is_active)
+                .sort((a, b) => Number(/lease/i.test(b.name)) - Number(/lease/i.test(a.name)))
+                .map((t) => ({ value: t.id, label: t.name }))}
               className="w-60"
             />
             <Button
@@ -238,7 +290,10 @@ export function DDTab({ contract }: { contract: Contract }) {
                 })
               }
             >
-              <ClipboardList /> Apply template
+              <ClipboardList /> Apply checklist
+            </Button>
+            <Button size="sm" onClick={() => setPasting(true)}>
+              <ClipboardPaste /> Paste workbook tab
             </Button>
             <Button size="sm" onClick={() => setCreating(true)}>
               <Plus /> Add item
@@ -407,6 +462,23 @@ export function DDTab({ contract }: { contract: Contract }) {
           remove.mutate(deleting.id, { onSuccess: () => { toast.success("Item removed"); setDeleting(null); }, onError: (e) => toast.error(errorMessage(e)) })
         }
       />
+
+      <Dialog
+        open={pasting}
+        onOpenChange={setPasting}
+        title="Paste workbook tab"
+        description="Copy the rows from the checklist workbook (Item, Status, Due date, Notes) and paste them here. Each row becomes a checklist item."
+        footer={
+          <>
+            <Button onClick={() => setPasting(false)}>Cancel</Button>
+            <Button variant="primary" loading={pasteBusy} disabled={!pasteText.trim()} onClick={importPasted}>
+              Add items
+            </Button>
+          </>
+        }
+      >
+        <Textarea rows={10} value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder="Paste rows here: Item, Status, Due date, Notes" className="font-mono text-xs" />
+      </Dialog>
     </div>
   );
 }

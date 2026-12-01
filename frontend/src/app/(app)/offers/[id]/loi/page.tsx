@@ -1,8 +1,9 @@
 "use client";
 
-import { Printer } from "lucide-react";
+import { FileDown, FileUp, Printer } from "lucide-react";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { EmptyState, PageHeader } from "@/components/data/page";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import { errorMessage } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/utils";
 
 import { useLoi, useOffer } from "@/features/offers/api";
+import { MERGE_FIELD_HELP, buildLoiDocx, downloadBlob, fillLoiTemplate, loiFilename } from "@/features/offers/loi-docx";
 
 const PRINT_CSS = `
 @media print {
@@ -53,6 +55,10 @@ function LoiView({ id }: { id: string }) {
           </Button>
         }
       />
+
+      <p className="mx-auto mb-4 max-w-3xl text-xs text-ink-3 print:hidden">
+        Using your own Word template? Write merge fields in it like {"{buyer}"}, {"{seller}"}, {"{property_address}"}, {"{price}"} and {"{closing}"}, then choose it with Use Word template.
+      </p>
 
       <article id="loi-document" className="mx-auto max-w-3xl rounded-lg border border-line bg-surface px-12 py-10 text-[13.5px] leading-relaxed text-ink shadow-card">
         <header className="mb-8 flex items-start justify-between gap-6">

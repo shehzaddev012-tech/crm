@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Circle, Info, MoreHorizontal, Pencil, ShieldAlert, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, Circle, FileSignature, Info, MoreHorizontal, Pencil, ShieldAlert, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -37,6 +37,8 @@ import {
   type ReactivationTypeSpec,
   type Stage,
 } from "@/features/pipeline/api";
+import { DealFactsCard } from "@/features/pipeline/deal-facts";
+import { OfferCreateSheet } from "@/features/offers/offer-form";
 import { MoveStageDialog } from "@/features/pipeline/move-dialog";
 import { OpportunityEditSheet } from "@/features/pipeline/opportunity-form";
 
@@ -189,6 +191,7 @@ function OpportunityDetail({ id }: { id: string }) {
   const remove = useDeleteOpportunity();
   const [moveTo, setMoveTo] = useState<Stage | null>(null);
   const [editing, setEditing] = useState(false);
+  const [creatingLoi, setCreatingLoi] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   if (isLoading) {
@@ -250,6 +253,11 @@ function OpportunityDetail({ id }: { id: string }) {
               {next && (
                 <Button variant="primary" onClick={() => setMoveTo(next)}>
                   Move to {stageLabel(next).toLowerCase()} <ArrowRight />
+                </Button>
+              )}
+              {can("offers", "create") && o.stage !== "dead" && o.stage !== "nurture" && (
+                <Button onClick={() => setCreatingLoi(true)}>
+                  <FileSignature /> Create LOI
                 </Button>
               )}
               <Button onClick={() => setEditing(true)}>
@@ -321,6 +329,7 @@ function OpportunityDetail({ id }: { id: string }) {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
+          <DealFactsCard opportunityId={id} editable={editable} />
           <Card>
             <CardHeader title="Key fields" actions={editable && <Button size="sm" variant="ghost" onClick={() => setEditing(true)}><Pencil /> Edit</Button>} />
             <CardBody>
@@ -399,6 +408,7 @@ function OpportunityDetail({ id }: { id: string }) {
       </div>
 
       <MoveStageDialog open={!!moveTo} onOpenChange={(v) => !v && setMoveTo(null)} opportunity={o} toStage={moveTo} />
+      {editable && <OfferCreateSheet open={creatingLoi} onOpenChange={setCreatingLoi} opportunityId={id} onCreated={(x) => router.push(`/offers/${x.id}`)} />}
       {editable && <OpportunityEditSheet open={editing} onOpenChange={setEditing} opportunity={o} />}
       <ConfirmDialog
         open={deleting}

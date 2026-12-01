@@ -1,0 +1,219 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Mail, Pencil, Phone } from "lucide-react";
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
+
+import { StatusBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
+import { Field, Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/misc";
+import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { formatCurrency, formatDate } from "@/lib/utils";
+
+interface RentMonth {
+  month: string;
+  rent: number | null;
+  note?: string | null;
+}
+
+interface DealFacts {
+  commissions: { id: string; title: string; gross: number; status: string; side: string | null; expected_close_on: string | null; agent: string | null }[];
+  tenancy: {
+    tenant_name: string | null;
+    contact_name: string | null;
+    contact_email: string | null;
+    contact_phone: string | null;
+    rent_roll: RentMonth[];
+  };
+}
+
+/** The six most recent months, oldest first, as YYYY-MM. */
+function lastSixMonths(): string[] {
+  const now = new Date();
+  return Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+}
+
+const monthLabel = (m: string) => formatDate(`${m}-01`, "MMM yyyy");
+
+function useDealFacts(id: string) {
+  return useQuery({ queryKey: ["deal-facts", id], queryFn: () => api.get<DealFacts>(`/opportunities/${id}/deal-facts`) });
+}
+
+function TenancyDialog({ id, open, onOpenChange, facts }: { id: string; open: boolean; onOpenChange: (o: boolean) => void; facts: DealFacts["tenancy"] }) {
+  const qc = useQueryClient();
+  const months = lastSixMonths();
+  const [f, setF] = useState({
+    tenant_name: facts.tenant_name ?? "",
+    contact_name: facts.contact_name ?? "",
+    contact_email: facts.contact_email ?? "",
+    contact_phone: facts.contact_phone ?? "",
+  });
+  const [rents, setRents] = useState<Record<string, string>>(() =>
+    Object.fromEntries(months.map((m) => [m, String(facts.rent_roll.find((r) => r.month === m)?.rent ?? "")])),
+  );
+  const save = useMutation({
+    mutationFn: () =>
+      api.put<DealFacts>(`/opportunities/${id}/tenancy`, {
+        ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null])),
+        rent_roll: months.map((m) => ({ month: m, rent: rents[m] === "" || rents[m] === undefined ? null : Number(rents[m]) })),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["deal-facts", id] });
+      toast.success("Tenant details saved");
+      onOpenChange(false);
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save.mutate();
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Tenant and rent roll"
+      description="Keep the tenant contact and the last six months of rent with the deal."
+      footer={
+        <>
+          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="primary" type="submit" form="tenancy-form" loading={save.isPending}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <form id="tenancy-form" onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+        <Field label="Tenant">
+          <Input value={f.tenant_name} onChange={(e) => setF({ ...f, tenant_name: e.target.value })} />
+        </Field>
+        <Field label="Contact name">
+          <Input value={f.contact_name} onChange={(e) => setF({ ...f, contact_name: e.target.value })} />
+        </Field>
+        <Field label="Email">
+          <Input type="email" value={f.contact_email} onChange={(e) => setF({ ...f, contact_email: e.target.value })} />
+        </Field>
+        <Field label="Phone">
+          <Input value={f.contact_phone} onChange={(e) => setF({ ...f, contact_phone: e.target.value })} />
+        </Field>
+        <div className="sm:col-span-2">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-3">Monthly rent</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {months.map((m) => (
+              <Field key={m} label={monthLabel(m)}>
+                <Input type="number" min="0" step="0.01" value={rents[m] ?? ""} onChange={(e) => setRents({ ...rents, [m]: e.target.value })} />
+              </Field>
+            ))}
+          </div>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Commission and tenancy for one deal: the facts a team member looks for first. */
+export function DealFactsCard({ opportunityId, editable }: { opportunityId: string; editable: boolean }) {
+  const { can } = useAuth();
+  const { data, isLoading } = useDealFacts(opportunityId);
+  const [editing, setEditing] = useState(false);
+
+  if (isLoading || !data) return <Skeleton className="h-48 w-full" />;
+  const t = data.tenancy;
+  const months = lastSixMonths();
+  const rentFor = (m: string) => t.rent_roll.find((r) => r.month === m)?.rent ?? null;
+  const paid = months.map(rentFor).filter((r): r is number => r != null);
+  const hasTenant = t.tenant_name || t.contact_name || t.contact_email || t.contact_phone;
+
+  return (
+    <Card>
+      <CardHeader
+        title="Deal facts"
+        actions={editable && <Button size="sm" variant="ghost" onClick={() => setEditing(true)}><Pencil /> Tenant &amp; rent</Button>}
+      />
+      <CardBody className="space-y-6">
+        {can("commissions") && (
+          <section>
+            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-3">Commission</h4>
+            {data.commissions.length === 0 ? (
+              <p className="text-sm text-ink-3">
+                No commission recorded for this property yet.{" "}
+                <Link href="/commissions" className="text-accent hover:underline">Open commissions</Link>
+              </p>
+            ) : (
+              <ul className="divide-y divide-line border-y border-line">
+                {data.commissions.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                    <div className="min-w-0">
+                      <Link href="/commissions" className="font-medium text-ink hover:text-accent hover:underline">{c.title}</Link>
+                      <p className="text-xs text-ink-3">
+                        {[c.agent, c.side ? `${c.side} side` : null, c.expected_close_on ? `expected ${formatDate(c.expected_close_on)}` : null].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <StatusBadge status={c.status} />
+                      <span className="font-display text-lg tabular">{formatCurrency(c.gross)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        <section>
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-3">Tenant contact</h4>
+          {hasTenant ? (
+            <div className="text-sm">
+              <p className="font-medium text-ink">{t.tenant_name ?? "Tenant"}</p>
+              <p className="text-ink-2">{t.contact_name}</p>
+              <div className="mt-1 flex flex-wrap gap-4 text-xs text-ink-3">
+                {t.contact_email && (
+                  <a href={`mailto:${t.contact_email}`} className="inline-flex items-center gap-1 hover:text-accent">
+                    <Mail className="size-3.5" /> {t.contact_email}
+                  </a>
+                )}
+                {t.contact_phone && (
+                  <a href={`tel:${t.contact_phone}`} className="inline-flex items-center gap-1 hover:text-accent">
+                    <Phone className="size-3.5" /> {t.contact_phone}
+                  </a>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-ink-3">No tenant contact yet.</p>
+          )}
+        </section>
+
+        <section>
+          <div className="mb-2 flex items-baseline justify-between">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3">Rent roll, last six months</h4>
+            {paid.length > 0 && <span className="text-xs text-ink-3">Average {formatCurrency(paid.reduce((a, b) => a + b, 0) / paid.length)} / month</span>}
+          </div>
+          <div className="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-6">
+            {months.map((m) => {
+              const rent = rentFor(m);
+              return (
+                <div key={m} className="bg-surface px-2.5 py-2">
+                  <p className="text-2xs uppercase tracking-wider text-ink-3">{monthLabel(m)}</p>
+                  <p className={rent == null ? "text-sm text-ink-3" : "font-display text-base tabular text-ink"}>{rent == null ? "—" : formatCurrency(rent)}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </CardBody>
+      {editing && <TenancyDialog id={opportunityId} open={editing} onOpenChange={setEditing} facts={t} />}
+    </Card>
+  );
+}

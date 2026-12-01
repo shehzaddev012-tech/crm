@@ -1730,9 +1730,44 @@ const _LEASE_MULTI = [
   ti("sndas", "tenancy", "SNDAs for lender", 25, ["rent_roll"]),
 ];
 
+const _OPENING_DOCS = [
+  ti("title_package", "title", "Opening documents: title commitment and title insurance policy", 10, [], { report_type: "title" }),
+  ti("property_insurance", "financial", "Property insurance: certificate and binder", 15),
+  ti("liability_insurance", "financial", "Liability insurance: certificate naming EquitiFy", 15),
+  ti("certificate_of_occupancy", "physical", "Certificate of occupancy (CO)", 14),
+];
+const _TENANT_FILE = [
+  ti("tenant_contact", "tenancy", "Confirm tenant contact and notice address", 3),
+  ti("rent_roll_6mo", "tenancy", "Collect six-month rent roll", 7),
+  ti("estoppel_snda", "tenancy", "Tenant estoppel and SNDA", 25, ["rent_roll_6mo"]),
+];
+
 export const DEFAULT_TEMPLATES: Row[] = [
   {
-    code: "stnl", name: "Single-tenant net lease", property_types: ["stnl", "ground_lease"], is_generic: false,
+    code: "nnn_lease", name: "Triple-net (NNN) lease", property_types: [], is_generic: false,
+    items: [
+      ..._OPENING_DOCS, ..._TENANT_FILE,
+      ti("lease_review", "tenancy", "Abstract and review the NNN lease and amendments", 10),
+      ti("commencement_form", "tenancy", "Lease commencement form (commencement and rent start dates)", 10, ["lease_review"]),
+      ti("nnn_recoveries", "financial", "Confirm tax, insurance and CAM pass-through obligations", 12, ["lease_review"]),
+      ti("tenant_credit", "financial", "Tenant and guarantor credit review", 14),
+      ti("rofr", "legal", "Confirm tenant ROFR / ROFO waiver or expiration", 15, ["lease_review"]),
+      ..._TITLE_SURVEY.slice(1), ..._ENV, ..._PHYS, ..._ZONING, ..._LEGAL,
+    ],
+  },
+  {
+    code: "ground_lease", name: "Ground lease", property_types: [], is_generic: false,
+    items: [
+      ..._OPENING_DOCS, ..._TENANT_FILE,
+      ti("ground_lease_review", "tenancy", "Abstract and review the ground lease and amendments", 10),
+      ti("memorandum_of_lease", "legal", "Memorandum of lease: confirm recorded copy", 10, ["ground_lease_review"]),
+      ti("ground_lessor_estoppel", "legal", "Ground lessor estoppel and leasehold mortgagee protections", 20, ["ground_lease_review"]),
+      ti("tenant_credit", "financial", "Tenant and guarantor credit review", 14),
+      ..._TITLE_SURVEY.slice(1), ..._ENV, ..._ZONING, ..._LEGAL,
+    ],
+  },
+  {
+    code: "stnl", name: "Single-tenant net lease", property_types: ["stnl"], is_generic: false,
     items: [..._TITLE_SURVEY, ..._ENV, ..._PHYS, ..._ZONING, ..._LEASE_SINGLE, ..._FIN, ..._LEGAL],
   },
   {

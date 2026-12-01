@@ -13,6 +13,7 @@ import {
   opportunities,
   opportunityEvents,
 } from "./schema";
+import * as dealfacts from "./dealfacts";
 import { moveIn, opportunityCreate, opportunityUpdate, stageSettingsIn } from "./schemas";
 import * as service from "./service";
 import type { OpportunityFilters } from "./service";
@@ -136,6 +137,18 @@ router.delete("/opportunities/{opportunity_id}", async (ctx) => {
   if (!user.can("pipeline", "delete")) throw new HttpError(403, "Missing permission pipeline:delete");
   await service.archive(ctx.db, o, user);
   return noContent();
+});
+
+router.get("/opportunities/{opportunity_id}/deal-facts", async (ctx) => {
+  await ctx.require("pipeline", "view");
+  const o = await service.get(ctx.db, ctx.uuid("opportunity_id"));
+  return dealfacts.getFacts(ctx.db, o.id);
+});
+
+router.put("/opportunities/{opportunity_id}/tenancy", async (ctx) => {
+  const user = await ctx.require("pipeline", "edit");
+  const o = await service.get(ctx.db, ctx.uuid("opportunity_id"));
+  return dealfacts.saveTenancy(ctx.db, o.id, await ctx.body(dealfacts.tenancyIn), user);
 });
 
 router.get("/opportunities/{opportunity_id}/gates", async (ctx) => {

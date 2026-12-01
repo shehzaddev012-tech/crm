@@ -120,3 +120,16 @@ export const pipelineStageSettings = pgTable("pipeline_stage_settings", {
   updated_by_id: fk("updated_by_id", () => users.id),
 });
 export type PipelineStageSetting = typeof pipelineStageSettings.$inferSelect;
+
+/** Tenant contact and the six-month rent roll kept on a deal (one row per opportunity). */
+export const dealTenancy = pgTable("deal_tenancy", {
+  opportunity_id: uuid("opportunity_id").primaryKey().references(() => opportunities.id, { onDelete: "cascade" }),
+  tenant_name: varchar("tenant_name", { length: 200 }),
+  contact_name: varchar("contact_name", { length: 200 }),
+  contact_email: varchar("contact_email", { length: 200 }),
+  contact_phone: varchar("contact_phone", { length: 60 }),
+  // [{month: "2026-06", rent: number | null, note: string | null}]
+  rent_roll: jsonb("rent_roll").$type<any[]>().notNull().$defaultFn(() => []),
+  updated_at: tz("updated_at").notNull().$defaultFn(() => new Date()),
+  updated_by_id: fk("updated_by_id", () => users.id),
+});
