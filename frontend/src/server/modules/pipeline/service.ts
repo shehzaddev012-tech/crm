@@ -169,7 +169,7 @@ function req(
   met: unknown,
   o: { fields?: string[]; detail?: string | null; blocking?: boolean } = {},
 ): Requirement {
-  return { key, label, met: Boolean(met), fields: o.fields ?? [], detail: o.detail ?? null, blocking: o.blocking ?? true };
+  return { key, label, met: Boolean(met), fields: o.fields ?? [], detail: o.detail ?? null, blocking: o.blocking ?? false };
 }
 
 const isSet = (o: Opportunity, field: string) => !isEmpty((o as Record<string, any>)[field]);
@@ -177,7 +177,7 @@ const isSet = (o: Opportunity, field: string) => !isEmpty((o as Record<string, a
 type GateCheck = (db: Db, o: Opportunity) => Promise<Requirement[]>;
 
 async function gateSourced(db: Db, o: Opportunity): Promise<Requirement[]> {
-  const reqs = [req("property", "Linked to a property", o.property_id !== null, { fields: ["property_id"] })];
+  const reqs = [req("property", "Linked to a property", o.property_id !== null, { fields: ["property_id"], blocking: true })];
   let met = false;
   let detail = "Property not yet evaluated against any active buy box";
   if (o.property_id) {
@@ -269,8 +269,8 @@ const gateClosing: GateCheck = async (_db, o) => [
 ];
 
 const gateClosed: GateCheck = async (_db, o) => [
-  req("closed_price", "Closed price", isSet(o, "closed_price"), { fields: ["closed_price"] }),
-  req("closed_on", "Closed on date", isSet(o, "closed_on"), { fields: ["closed_on"] }),
+  req("closed_price", "Closed price", isSet(o, "closed_price"), { fields: ["closed_price"], blocking: true }),
+  req("closed_on", "Closed on date", isSet(o, "closed_on"), { fields: ["closed_on"], blocking: true }),
 ];
 
 const gateDead: GateCheck = async (_db, o) => {
