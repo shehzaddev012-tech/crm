@@ -391,177 +391,6 @@ function LibraryView() {
   );
 }
 
-function Highlight({ text, terms }: { text: string; terms: string[] }) {
-  if (!terms.length) return <>{text}</>;
-  const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const parts = text.split(new RegExp(`(${escaped.join("|")})`, "gi"));
-  return (
-    <>
-      {parts.map((p, i) =>
-        terms.some((t) => t.toLowerCase() === p.toLowerCase()) ? (
-          <mark key={i} className="rounded-sm bg-caution-soft px-0.5 text-ink">
-            {p}
-          </mark>
-        ) : (
-          <span key={i}>{p}</span>
-        ),
-      )}
-    </>
-  );
-}
-
-function AssistView() {
-  const url = useUrlState();
-  const { data: meta } = useDocumentsMeta();
-  const { can } = useAuth();
-  const q = url.get("q") ?? "";
-  const terms = q.split(/\s+/).filter((t) => t.length > 2);
-  const { data: hits, isFetching } = useQuery({
-    queryKey: ["documents", "search", q],
-    queryFn: () => api.get<SearchHit[]>("/documents/search", { q }),
-    enabled: q.trim().length > 0,
-  });
-
-  const draft = useDraft();
-  const [propertyId, setPropertyId] = useState<string | null>(null);
-  const [kind, setKind] = useState<"outreach" | "offer" | "proposal" | "report">("outreach");
-  const [instructions, setInstructions] = useState("");
-  const [result, setResult] = useState<DraftResult | null>(null);
-
-  const generate = () =>
-    propertyId &&
-    draft.mutate(
-      { kind, entity_type: "property", entity_id: propertyId, instructions: instructions.trim() || undefined },
-      { onSuccess: setResult, onError: (e) => toast.error(errorMessage(e)) },
-    );
-
-  return (
-    <div className="grid gap-5 lg:grid-cols-5">
-      <div className="space-y-3 lg:col-span-3">
-        <SearchInput value={q} onChange={(v) => url.set({ q: v })} placeholder="Ask across documents, e.g. renewal option Dollar General" className="w-full" />
-        <p className="text-xs text-ink-3">
-          Results respect your permissions: sensitive documents and records in modules you cannot access are left out.
-        </p>
-        {!q.trim() ? (
-          <Card>
-            <EmptyState icon={<Search />} title="Search document contents" description="Matches titles, descriptions, document text and cited extracted values, with snippets and page references." />
-          </Card>
-        ) : hits && hits.length === 0 && !isFetching ? (
-          <Card>
-            <EmptyState title="No matches" description="Try different words. Only documents with stored text can match on contents." />
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {(hits ?? []).map((h) => (
-              <Card key={h.document_id}>
-                <CardBody className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/documents/${h.document_id}`} className="font-medium text-ink hover:underline">
-                      {h.title}
-                    </Link>
-                    <Badge tone="outline">{docClassLabel(h.doc_class)}</Badge>
-                    {h.is_sensitive && <Badge tone="amber">Sensitive</Badge>}
-                    <span className="text-xs text-ink-3">Matched in {h.matched_in.join(", ")}</span>
-                  </div>
-                  {h.snippet && (
-                    <p className="text-sm text-ink-2">
-                      <Highlight text={h.snippet} terms={terms} />
-                    </p>
-                  )}
-                  {h.citations.length > 0 && (
-                    <ul className="space-y-1 border-l-2 border-line pl-3">
-                      {h.citations.map((c, i) => (
-                        <li key={i} className="text-xs text-ink-2">
-                          <span className="font-medium text-ink-3">{[c.page ? `p. ${c.page}` : null, c.clause ? `§ ${c.clause}` : null].filter(Boolean).join(" · ") || "Citation"}</span>{" "}
-                          <Highlight text={c.text ?? ""} terms={terms} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {h.links.length > 0 && <LinkChips links={h.links} max={4} />}
-                </CardBody>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="space-y-3 lg:col-span-2">
-        <Card>
-          <CardHeader
-            title="Drafting assistance"
-            description="Drafts use verified facts only: verified property fields and human-confirmed document values."
-            actions={meta && <Badge tone={meta.ai.available ? "sky" : "outline"}>{meta.ai.available ? `AI · ${meta.ai.model}` : "Template mode"}</Badge>}
-          />
-          <CardBody className="space-y-3">
-            {can("properties") ? (
-              <>
-                <Field label="Property">
-                  <PropertyPicker value={propertyId} onChange={(id) => setPropertyId(id)} />
-                </Field>
-                <Field label="Draft type">
-                  <Select
-                    value={kind}
-                    onChange={(e) => setKind(e.target.value as typeof kind)}
-                    options={[
-                      { value: "outreach", label: "Owner outreach" },
-                      { value: "offer", label: "Offer / LOI" },
-                      { value: "proposal", label: "Brokerage proposal" },
-                      { value: "report", label: "Property report" },
-                    ]}
-                  />
-                </Field>
-                <Field label="Notes for the draft">
-                  <Textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={2} />
-                </Field>
-                <Button variant="primary" disabled={!propertyId} loading={draft.isPending} onClick={generate}>
-                  <FileStack /> Generate draft
-                </Button>
-              </>
-            ) : (
-              <p className="text-sm text-ink-3">Drafting requires access to properties.</p>
-            )}
-          </CardBody>
-        </Card>
-        {result && (
-          <Card>
-            <CardHeader
-              title="Draft"
-              description={result.ai_used ? `Written with ${result.provider}. Review before sending.` : "Built from a template — AI drafting is not enabled."}
-              actions={
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(result.draft).then(() => toast.success("Copied"));
-                  }}
-                >
-                  <Copy /> Copy
-                </Button>
-              }
-            />
-            <CardBody className="space-y-3">
-              <Textarea value={result.draft} readOnly rows={14} className="font-mono text-xs" />
-              <div>
-                <p className="mb-1 text-xs font-medium text-ink-3">Sources</p>
-                <ul className="space-y-0.5">
-                  {result.sources.map((s) => (
-                    <li key={s.field} className="flex justify-between gap-3 text-xs">
-                      <span className="text-ink-2">{titleCase(s.field)}</span>
-                      <span className="truncate text-right text-ink-3">
-                        {formatValue(s.value)} · {s.source}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </CardBody>
-          </Card>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function DocumentsView() {
   const url = useUrlState();
   const tab = url.get("tab") ?? "library";
@@ -575,7 +404,7 @@ function DocumentsView() {
     <>
       <PageHeader
         title="Documents"
-        description="Private file storage with classification, versions, retention and record links. AI output is assistive and never authoritative until a named reviewer confirms it."
+        description="Private file storage with classification, versions, retention and record links. "
         meta={
           meta && (
             <Badge tone={meta.ai.available ? "sky" : "outline"}>
@@ -591,12 +420,10 @@ function DocumentsView() {
           tabs={[
             { value: "library", label: "Library" },
             { value: "verification", label: "Verification", count: pending?.total },
-            { value: "assist", label: "Search & drafting" },
           ]}
         />
         <TabPanel value="library">{tab === "library" && <LibraryView />}</TabPanel>
         <TabPanel value="verification">{tab === "verification" && <VerificationQueue />}</TabPanel>
-        <TabPanel value="assist">{tab === "assist" && <AssistView />}</TabPanel>
       </Tabs>
     </>
   );
