@@ -1,9 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Check } from "lucide-react";
+import { ChevronRight, Clock, Search } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/data/page";
 import { Skeleton } from "@/components/ui/misc";
@@ -33,22 +33,159 @@ function relatedHref(t: Task): string | null {
   return base && t.related_id ? `${base}/${t.related_id}` : null;
 }
 
-/** Plain-language due label plus whether it needs attention. */
-function dueInfo(iso: string | null): { text: string; late: boolean; soon: boolean } {
-  if (!iso) return { text: "No date", late: false, soon: false };
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const due = new Date(iso);
-  due.setHours(0, 0, 0, 0);
-  const days = Math.round((due.getTime() - start.getTime()) / DAY);
-  if (days < 0) return { text: `${-days}d overdue`, late: true, soon: false };
-  if (days === 0) return { text: "Today", late: false, soon: true };
-  if (days === 1) return { text: "Tomorrow", late: false, soon: true };
-  return { text: formatDate(iso, "MMM d"), late: false, soon: days <= 7 };
+function startOfDay(d: Date) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
 }
 
-function NextSteps({ scope }: { scope: "mine" | "team" }) {
+/** Plain-language due label plus whether it needs attention. */
+function dueInfo(iso: string | null): { text: string; late: boolean; today: boolean } {
+  if (!iso) return { text: "No date", late: false, today: false };
+  const days = Math.round((startOfDay(new Date(iso)).getTime() - startOfDay(new Date()).getTime()) / DAY);
+  if (days < 0) return { text: `Overdue · ${formatDate(iso, "MMM d")}`, late: true, today: false };
+  if (days === 0) return { text: "Today", late: false, today: true };
+  if (days === 1) return { text: "Tomorrow", late: false, today: false };
+  return { text: formatDate(iso, "MMM d"), late: false, today: false };
+}
+
+const TYPE_LABEL: Record<string, string> = {
+  follow_up: "Follow-up",
+  call: "Call",
+  research: "Review",
+  review: "Review",
+  approval: "Decision",
+  due_diligence: "Diligence",
+  general: "Task",
+};
+
+function Count({ n }: { n: number }) {
+  return <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 align-middle text-xs font-medium text-ink-2">{n}</span>;
+}
+
+/** The one thing to do next, set against the numbers around it. */
+function PriorityCard({ task, scope }: { task: Task; scope: "mine" | "team" }) {
   const action = useTaskAction();
+  const href = relatedHref(task);
+  const due = dueInfo(task.due_at);
+  const kind = task.task_type === "approval" ? "Priority decision" : "Priority follow-up";
+  return (
+    <section className="grid gap-8 rounded-2xl bg-[#201d1b] p-6 text-white sm:p-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-0">
+      <div className="min-w-0 lg:pr-8">
+        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#d8d2cc]">
+          <span className="size-1.5 rounded-full bg-brass" /> {kind}
+        </p>
+        <h2 className="mt-4 text-[30px] font-semibold leading-[1.1] tracking-tight sm:text-[38px]">{task.title}</h2>
+        <p className="mt-2 text-sm text-[#d8d2cc]">
+          {[task.related_label, scope === "team" ? `Assigned to ${task.assignee_name ?? "no one"}` : null].filter(Boolean).join(" · ") || "General"}
+        </p>
+        <div className="mt-6 flex flex-wrap items-center gap-4">
+          {href && (
+            <Link href={href} className="rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#d84a0d]">
+              Open {task.related_type === "opportunity" ? "deal" : "record"}
+            </Link>
+          )}
+          <button
+            onClick={() => action.mutate({ id: task.id, action: "complete" })}
+            className="rounded-md border border-white/25 px-4 py-2.5 text-sm font-medium text-white hover:bg-white/10"
+          >
+            Mark done
+          </button>
+          <span className="flex items-center gap-1.5 text-sm text-[#d8d2cc]">
+            <Clock className="size-4" />
+            {[TYPE_LABEL[task.task_type] ?? "Task", due.today ? "Due today" : due.text].join(" · ")}
+          </span>
+        </div>
+      </div>
+      <div className="border-t border-white/15 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#d8d2cc]">Next deadline</p>
+        <p className="mt-3 text-[34px] font-semibold leading-none tracking-tight sm:text-[40px]">{due.today ? "Today" : (task.due_at ? formatDate(task.due_at, "MMM d, yyyy") : "No date")}</p>
+        <dl className="mt-5 space-y-2 border-t border-white/15 pt-4 text-sm">
+          <div className="flex justify-between gap-4">
+            <dt className="text-[#d8d2cc]">Priority</dt>
+            <dd className="font-medium capitalize">{task.priority}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-[#d8d2cc]">Owner</dt>
+            <dd className="font-medium">{task.assignee_name ?? "Unassigned"}</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+function AttentionRow({ t, scope }: { t: Task; scope: "mine" | "team" }) {
+  const due = dueInfo(t.due_at);
+  const href = relatedHref(t);
+  const Row = href ? Link : "div";
+  return (
+    <li>
+      <Row href={href ?? "#"} className="group flex items-center gap-4 py-3.5">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-subtle text-xs font-semibold text-ink-2">
+          {(TYPE_LABEL[t.task_type] ?? "Task").slice(0, 2).toUpperCase()}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold text-ink">{t.title}</span>
+          <span className="block truncate text-sm text-ink-3">
+            {[t.related_label, TYPE_LABEL[t.task_type], scope === "team" ? t.assignee_name : null].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+        <span className={cn("shrink-0 text-sm tabular", due.late ? "font-semibold text-negative" : due.today ? "font-semibold text-accent" : "text-ink-2")}>{due.text}</span>
+        <ChevronRight className="size-4 shrink-0 text-ink-3 group-hover:text-ink" />
+      </Row>
+    </li>
+  );
+}
+
+function UpcomingDates({ query }: { query: string }) {
+  const { can } = useAuth();
+  const allowed = can("contracts");
+  const { data, isLoading } = useQuery({
+    queryKey: ["home", "dates"],
+    queryFn: () => api.get<Page<CriticalDate>>("/critical-dates", { page_size: 8 }),
+    enabled: allowed,
+  });
+  if (!allowed) return null;
+  const items = (data?.items ?? []).filter((d) => !query || `${d.label} ${d.property_label ?? ""} ${d.related_label ?? ""}`.toLowerCase().includes(query));
+  return (
+    <section>
+      <h2 className="text-[26px] font-semibold tracking-tight text-ink">
+        Upcoming dates
+        <Count n={items.length} />
+      </h2>
+      {isLoading ? (
+        <Skeleton className="mt-4 h-48" />
+      ) : items.length === 0 ? (
+        <p className="mt-4 border-y border-line py-6 text-sm text-ink-3">No key dates on the calendar.</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-line border-y border-line">
+          {items.map((d) => (
+            <li key={d.id}>
+              <Link href="/critical-dates" className="group flex items-center gap-4 py-3">
+                <span className="grid w-11 shrink-0 place-items-center rounded-lg border border-line bg-surface py-1 leading-none">
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">{formatDate(d.due_on, "MMM")}</span>
+                  <span className="mt-0.5 text-lg font-semibold text-ink">{formatDate(d.due_on, "dd")}</span>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold text-ink">{d.label}</span>
+                  <span className="block truncate text-sm text-ink-3">{d.property_label ?? d.related_label}</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-ink-3 group-hover:text-ink" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export default function HomePage() {
+  const { can } = useAuth();
+  const [scope, setScope] = useState<"mine" | "team">("mine");
+  const [query, setQuery] = useState("");
+
   const { data, isLoading } = useQuery({
     queryKey: ["home", "tasks", scope],
     queryFn: () =>
@@ -56,181 +193,87 @@ function NextSteps({ scope }: { scope: "mine" | "team" }) {
         status: ["open", "in_progress"],
         ...(scope === "mine" ? { assignee: "me" } : {}),
         sort: "due_at",
-        page_size: 25,
+        page_size: 30,
       }),
     refetchInterval: 60_000,
+    enabled: can("tasks"),
   });
-  const items = data?.items ?? [];
 
-  if (isLoading) {
-    return (
-      <div className="space-y-2">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} className="h-12" />
-        ))}
-      </div>
-    );
-  }
-  if (items.length === 0) {
-    return <EmptyState title={scope === "mine" ? "Nothing is waiting on you" : "No open steps on the team"} description="New steps show up here as deals move." />;
-  }
-
-  const [first, ...rest] = items;
-  const firstDue = dueInfo(first.due_at);
-  const firstHref = relatedHref(first);
-  return (
-    <div className="space-y-6">
-      <section className="border-l-[3px] border-accent bg-surface px-5 py-4 shadow-[0_0_0_1px_rgb(var(--line))]">
-        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
-          <span className="size-2 rounded-full bg-accent" /> Priority
-        </p>
-        <h3 className="mt-1.5 text-xl font-semibold leading-snug text-ink">{first.title}</h3>
-        <p className="mt-1 text-sm text-ink-2">
-          {[first.related_label, scope === "team" ? first.assignee_name : null].filter(Boolean).join(" · ") || "General"}
-        </p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {firstHref && (
-            <Link href={firstHref} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-ink">
-              Open
-            </Link>
-          )}
-          <button
-            onClick={() => action.mutate({ id: first.id, action: "complete" })}
-            className="rounded-md border border-line-strong px-4 py-2 text-sm font-medium text-ink hover:bg-subtle"
-          >
-            Mark done
-          </button>
-          <span className={cn("text-sm", firstDue.late ? "font-semibold text-negative" : "text-ink-2")}>{firstDue.text}</span>
-        </div>
-      </section>
-
-      {rest.length > 0 && (
-        <section>
-          <h3 className="mb-2 text-sm font-semibold text-ink">Also needs attention</h3>
-          <ul className="divide-y divide-line border-y border-line">
-            {rest.map((t) => {
-              const due = dueInfo(t.due_at);
-              const href = relatedHref(t);
-              return (
-                <li key={t.id} className="flex items-center gap-3 py-3">
-                  <button
-                    onClick={() => action.mutate({ id: t.id, action: "complete" })}
-                    aria-label={`Mark "${t.title}" done`}
-                    className="flex size-5 shrink-0 items-center justify-center rounded-sm border border-line-strong text-transparent transition-colors hover:border-accent hover:bg-accent hover:text-white"
-                  >
-                    <Check className="size-3.5" strokeWidth={3} />
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] text-ink">{t.title}</p>
-                    <p className="mt-0.5 truncate text-xs text-ink-3">
-                      {href ? (
-                        <Link href={href} className="hover:text-accent hover:underline">
-                          {t.related_label ?? "Open record"}
-                        </Link>
-                      ) : (
-                        (t.related_label ?? "General")
-                      )}
-                      {scope === "team" && t.assignee_name ? <> · {t.assignee_name}</> : null}
-                    </p>
-                  </div>
-                  <span className={cn("shrink-0 text-xs tabular", due.late ? "font-semibold text-negative" : due.soon ? "font-medium text-caution" : "text-ink-3")}>{due.text}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-    </div>
+  const q = query.trim().toLowerCase();
+  const tasks = useMemo(
+    () => (data?.items ?? []).filter((t) => !q || `${t.title} ${t.related_label ?? ""} ${t.assignee_name ?? ""}`.toLowerCase().includes(q)),
+    [data, q],
   );
-}
-
-function KeyDates() {
-  const { can } = useAuth();
-  const allowed = can("contracts");
-  const { data, isLoading } = useQuery({
-    queryKey: ["home", "dates"],
-    queryFn: () => api.get<Page<CriticalDate>>("/critical-dates", { page_size: 7 }),
-    enabled: allowed,
-  });
-  if (!allowed) return null;
-  const items = data?.items ?? [];
-  return (
-    <section>
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold text-ink">Upcoming dates</h2>
-        <Link href="/critical-dates" className="text-xs text-accent hover:underline">
-          All key dates
-        </Link>
-      </div>
-      {isLoading ? (
-        <Skeleton className="h-40" />
-      ) : items.length === 0 ? (
-        <p className="border-y border-line py-6 text-sm text-ink-3">No key dates on the calendar.</p>
-      ) : (
-        <ul className="divide-y divide-line border-y border-line">
-          {items.map((d) => {
-            const due = dueInfo(d.due_on);
-            return (
-              <li key={d.id} className="flex items-start gap-3 py-2.5">
-                <div className="w-11 shrink-0 text-center leading-none">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-3">{formatDate(d.due_on, "MMM")}</p>
-                  <p className="mt-0.5 text-xl font-semibold text-ink">{formatDate(d.due_on, "d")}</p>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-ink">{d.label}</p>
-                  <p className="truncate text-xs text-ink-3">{d.property_label ?? d.related_label}</p>
-                </div>
-                {due.late && <span className="text-xs font-semibold text-negative">{due.text}</span>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-}
-
-export default function HomePage() {
-  const { user, can } = useAuth();
-  const [scope, setScope] = useState<"mine" | "team">("mine");
+  const [first, ...rest] = tasks;
 
   if (!can("dashboard")) return <EmptyState title="No access to Home" description="Ask an administrator for dashboard permission." />;
 
   return (
     <div>
-      <header className="mb-8 border-b border-line-strong pb-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">{formatDate(new Date(), "EEEE, MMMM d")}</p>
-        <h1 className="mt-1 text-[32px] font-semibold leading-tight tracking-tight text-ink">
-          {greeting()}, {user?.full_name.split(" ")[0]}.
-        </h1>
-      </header>
-
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <section>
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <h2 className="text-lg font-semibold text-ink">Needs attention</h2>
-            <div className="flex gap-5 text-sm" role="tablist">
-              {(["mine", "team"] as const).map((s) => (
-                <button
-                  key={s}
-                  role="tab"
-                  aria-selected={scope === s}
-                  onClick={() => setScope(s)}
-                  className={cn("border-b-2 pb-1 transition-colors", scope === s ? "border-accent font-medium text-ink" : "border-transparent text-ink-3 hover:text-ink")}
-                >
-                  {s === "mine" ? "My work" : "Team"}
-                </button>
-              ))}
-            </div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2">
+            <span className="h-0.5 w-6 bg-accent" />
+            {formatDate(new Date(), "EEEE · MMMM d, yyyy")}
+          </p>
+          <h1 className="mt-3 text-[56px] font-semibold leading-none tracking-[-0.03em] text-ink sm:text-[68px]">Home</h1>
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="flex h-10 w-48 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink-3 focus-within:border-accent sm:w-60">
+            <Search className="size-4 shrink-0" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search Home"
+              aria-label="Search Home"
+              className="w-full bg-transparent text-ink outline-none placeholder:text-ink-3"
+            />
+          </label>
+          <div role="group" aria-label="View scope" className="flex rounded-lg border border-line bg-subtle p-0.5">
+            {(["mine", "team"] as const).map((s) => (
+              <button
+                key={s}
+                aria-pressed={scope === s}
+                onClick={() => setScope(s)}
+                className={cn("rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors", scope === s ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink")}
+              >
+                {s === "mine" ? "My work" : "Team"}
+              </button>
+            ))}
           </div>
-          <NextSteps scope={scope} />
+        </div>
+      </div>
+
+      <div className="mt-8">
+        {isLoading ? (
+          <Skeleton className="h-56 rounded-2xl" />
+        ) : first ? (
+          <PriorityCard task={first} scope={scope} />
+        ) : (
+          <div className="rounded-2xl border border-line bg-surface px-8 py-12 text-center">
+            <p className="text-xl font-semibold text-ink">{q ? "Nothing matches that search" : scope === "mine" ? "Nothing is waiting on you" : "No open steps on the team"}</p>
+            <p className="mt-1 text-sm text-ink-3">New steps show up here as deals move.</p>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-10 grid gap-10 lg:grid-cols-2 lg:gap-14">
+        <section>
+          <h2 className="text-[26px] font-semibold tracking-tight text-ink">
+            Also needs attention
+            <Count n={rest.length} />
+          </h2>
+          {rest.length === 0 ? (
+            <p className="mt-4 border-y border-line py-6 text-sm text-ink-3">Nothing else needs attention.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-line border-y border-line">
+              {rest.map((t) => (
+                <AttentionRow key={t.id} t={t} scope={scope} />
+              ))}
+            </ul>
+          )}
         </section>
-        <KeyDates />
+        <UpcomingDates query={q} />
       </div>
     </div>
   );

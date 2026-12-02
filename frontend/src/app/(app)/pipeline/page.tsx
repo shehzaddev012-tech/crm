@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { GitBranch, KanbanSquare, Plus, Table2 } from "lucide-react";
+import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 
 import { DataTable, useColumnVisibility, type Column } from "@/components/data/data-table";
@@ -236,50 +237,196 @@ function BoardView() {
   );
 }
 
+/** Deals as a plain list: what it is, where it stands, what is next, when, and who leads it. */
+function DealsList({ scope }: { scope: "mine" | "team" }) {
+  const { user } = useAuth();
+  const url = useUrlState();
+  const stage = url.get("stage") ?? "";
+  const order = url.get("sort") ?? "next_action_at";
+  const q = url.get("q") ?? "";
+  const { data, isLoading } = useQuery({
+    queryKey: ["opportunities", "deals-list", scope, stage, order, q, user?.id],
+    queryFn: () =>
+      api.get<{ items: OpportunityListItem[]; total: number }>("/opportunities", {
+        page_size: 100,
+        sort: order,
+        stage: stage ? stage : ACTIVE_STAGE_LIST,
+        ...(scope === "mine" && user ? { owner_id: user.id } : {}),
+        ...(q ? { q } : {}),
+      }),
+  });
+  const items = data?.items ?? [];
+
+  return (
+    <>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+        <p className="text-lg font-semibold text-ink">{isLoading ? "Loading" : `${items.length} deal${items.length === 1 ? "" : "s"}`}</p>
+        <div className="flex flex-wrap items-center gap-4 text-sm text-ink-2">
+          <label className="flex items-center gap-2">
+            Stage
+            <select
+              value={stage}
+              onChange={(e) => url.set({ stage: e.target.value || null })}
+              className="h-9 rounded-md border border-line-strong bg-surface px-2.5 text-ink"
+            >
+              <option value="">All stages</option>
+              {STAGES.map((s) => (
+                <option key={s} value={s}>
+                  {stageLabel(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2">
+            Sort
+            <select
+              value={order}
+              onChange={(e) => url.set({ sort: e.target.value === "next_action_at" ? null : e.target.value })}
+              className="h-9 rounded-md border border-line-strong bg-surface px-2.5 text-ink"
+            >
+              <option value="next_action_at">Next task due</option>
+              <option value="-updated_at">Recently updated</option>
+              <option value="title">Property name</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      {items.length === 0 && !isLoading ? (
+        <EmptyState
+          icon={<GitBranch />}
+          title={q || stage ? "No deals match" : scope === "mine" ? "No deals assigned to you" : "No deals yet"}
+          description="Add a deal with just a property name to get started."
+        />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left">
+            <thead>
+              <tr className="border-b border-line text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">
+                <th className="py-3 pr-4 font-semibold">Property</th>
+                <th className="px-4 py-3 font-semibold">Stage</th>
+                <th className="px-4 py-3 font-semibold">Next action</th>
+                <th className="px-4 py-3 font-semibold">Task due</th>
+                <th className="py-3 pl-4 font-semibold">Deal lead</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {items.map((o) => (
+                <tr key={o.id} className="group hover:bg-subtle/60">
+                  <td className="py-4 pr-4">
+                    <Link href={`/pipeline/${o.id}`} className="block text-[16px] font-semibold text-ink group-hover:text-accent">
+                      {o.title}
+                    </Link>
+                    <span className="text-sm text-ink-3">{[o.property_label, o.property_city, o.property_state].filter(Boolean).join(", ")}</span>
+                  </td>
+                  <td className="px-4 py-4">
+                    <span className="rounded-md bg-subtle px-2.5 py-1 text-xs font-medium text-ink-2">{stageLabel(o.stage)}</span>
+                  </td>
+                  <td className="px-4 py-4 text-sm text-ink">
+                    {o.next_action ?? <span className="text-ink-3">None set</span>}
+                    {o.stalled && <span className="block text-xs text-caution">Stalled · {formatNumber(Math.floor(o.stage_age_days))} days in stage</span>}
+                  </td>
+                  <td className="px-4 py-4 text-sm tabular">
+                    {o.next_action_at ? (
+                      <span className={cn("font-semibold", isOverdue(o.next_action_at) ? "text-negative" : "text-ink")}>{formatDate(o.next_action_at, "MMM d")}</span>
+                    ) : (
+                      <span className="text-ink-3">—</span>
+                    )}
+                  </td>
+                  <td className="py-4 pl-4 text-sm text-ink">{o.owner_name ?? <span className="text-ink-3">Unassigned</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+const ACTIVE_STAGE_LIST = ["sourced", "screening", "research", "underwriting", "contact", "negotiation", "offer", "under_contract", "due_diligence", "closing"];
+
 function PipelineView() {
   const { can } = useAuth();
   const url = useUrlState();
-  const view = url.get("view") === "table" ? "table" : "board";
+  const view = url.get("view") === "board" ? "board" : "list";
+  const [scope, setScope] = useState<"mine" | "team">("mine");
   const [creating, setCreating] = useState(false);
 
   return (
     <>
-      <PageHeader
-        title="Deals"
-        description="Every property we are pursuing, from first look to closing."
-        actions={
-          <>
-            <div className="flex rounded-md border border-line-strong/80 bg-surface p-0.5 shadow-card">
-              {(
-                [
-                  ["board", "Board", KanbanSquare],
-                  ["table", "Table", Table2],
-                ] as const
-              ).map(([v, label, Icon]) => (
-                <button
-                  key={v}
-                  onClick={() => url.set({ view: v === "board" ? null : v, page: null, stage: null, dead_reason: null, sort: null })}
-                  className={cn(
-                    "flex h-7 items-center gap-1.5 rounded px-2.5 text-sm font-medium transition-colors",
-                    view === v ? "bg-muted text-ink" : "text-ink-3 hover:text-ink",
-                  )}
-                >
-                  <Icon className="size-4" />
-                  {label}
-                </button>
-              ))}
-            </div>
-            {can("pipeline", "create") && (
-              <Button variant="primary" onClick={() => setCreating(true)}>
-                <Plus />
-                Add deal
-              </Button>
-            )}
-          </>
-        }
-      />
-      <MetricsStrip ownerIds={url.getAll("owner_id")} />
-      {view === "table" ? <TableView /> : <BoardView />}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2">
+            <span className="h-0.5 w-6 bg-accent" /> Acquisitions
+          </p>
+          <h1 className="mt-3 text-[56px] font-semibold leading-none tracking-[-0.03em] text-ink sm:text-[68px]">Deals</h1>
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="flex h-10 w-44 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm sm:w-56">
+            <input
+              value={url.get("q") ?? ""}
+              onChange={(e) => url.set({ q: e.target.value || null })}
+              placeholder="Search deals"
+              aria-label="Search deals"
+              className="w-full bg-transparent text-ink outline-none placeholder:text-ink-3"
+            />
+          </label>
+          <div role="group" aria-label="View scope" className="flex rounded-lg border border-line bg-subtle p-0.5">
+            {(["mine", "team"] as const).map((s) => (
+              <button
+                key={s}
+                aria-pressed={scope === s}
+                onClick={() => setScope(s)}
+                className={cn("rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors", scope === s ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink")}
+              >
+                {s === "mine" ? "My work" : "Team"}
+              </button>
+            ))}
+          </div>
+          {can("pipeline", "create") && (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              <Plus />
+              Add deal
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-8 flex items-center justify-between border-b border-line">
+        <nav className="-mb-px flex gap-6" aria-label="Deals views">
+          <span className="border-b-2 border-accent pb-2.5 text-[15px] font-medium text-accent">Active deals</span>
+          {can("debt") && (
+            <Link href="/loans" className="border-b-2 border-transparent pb-2.5 text-[15px] font-medium text-ink-2 hover:text-ink">
+              Financing
+            </Link>
+          )}
+        </nav>
+        <div className="mb-2.5 flex gap-1 text-sm">
+          {(
+            [
+              ["list", "List"],
+              ["board", "Board"],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              onClick={() => url.set({ view: v === "list" ? null : v })}
+              className={cn("rounded px-2.5 py-1 font-medium", view === v ? "bg-muted text-ink" : "text-ink-3 hover:text-ink")}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {view === "board" ? (
+        <div className="mt-6">
+          <BoardView />
+        </div>
+      ) : (
+        <DealsList scope={scope} />
+      )}
       <AddDealSheet open={creating} onOpenChange={setCreating} />
     </>
   );
