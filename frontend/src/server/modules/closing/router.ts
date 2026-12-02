@@ -155,6 +155,12 @@ router.post("/closings/{closing_id}/complete", async (ctx) => {
   return service.toOut(ctx.db, c);
 });
 
+router.post("/closings/{closing_id}/reopen", async (ctx) => {
+  const user = await ctx.require("closing", "approve");
+  const c = await service.reopen(ctx.db, await service.get(ctx.db, ctx.uuid("closing_id")), user);
+  return service.toOut(ctx.db, c);
+});
+
 router.post("/closings/{closing_id}/retry-asset", async (ctx) => {
   const user = await ctx.require("closing", "edit");
   const c = await service.retryAsset(ctx.db, await service.get(ctx.db, ctx.uuid("closing_id")), user);

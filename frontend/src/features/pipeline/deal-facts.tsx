@@ -198,17 +198,31 @@ export function DealFactsCard({ opportunityId, editable, parts = ["commission", 
         </section>
 
         <section>
-          <div className="mb-2 flex items-baseline justify-between">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3">Rent roll, last six months</h4>
-            {paid.length > 0 && <span className="text-xs text-ink-3">Average {formatCurrency(paid.reduce((a, b) => a + b, 0) / paid.length)} / month</span>}
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-3">Rent roll coverage</h4>
+            <span
+              className={
+                paid.length === months.length
+                  ? "rounded-md bg-positive-soft px-2 py-0.5 text-xs font-medium text-positive"
+                  : "rounded-md bg-caution-soft px-2 py-0.5 text-xs font-medium text-caution"
+              }
+            >
+              {paid.length === months.length ? "Complete" : paid.length === 0 ? "Nothing received" : "Partial delivery"}
+            </span>
           </div>
-          <div className="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-6">
+          <p className="mb-3 text-sm text-ink-2">
+            <span className="font-semibold text-ink">{paid.length}</span> of {months.length} months received
+            {paid.length > 0 && <> · average {formatCurrency(paid.reduce((x, y) => x + y, 0) / paid.length)} a month</>}
+          </p>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {months.map((m) => {
               const rent = rentFor(m);
+              const got = rent != null;
               return (
-                <div key={m} className="bg-surface px-2.5 py-2">
-                  <p className="text-2xs uppercase tracking-wider text-ink-3">{monthLabel(m)}</p>
-                  <p className={rent == null ? "text-sm text-ink-3" : "font-display text-base tabular text-ink"}>{rent == null ? "—" : formatCurrency(rent)}</p>
+                <div key={m} className={got ? "rounded-md bg-positive-soft px-2.5 py-2" : "rounded-md bg-caution-soft px-2.5 py-2"}>
+                  <p className="text-xs font-medium text-ink">{monthLabel(m)}</p>
+                  <p className={got ? "text-xs font-medium text-positive" : "text-xs text-caution"}>{got ? "Received" : "Missing"}</p>
+                  {got && <p className="mt-0.5 text-2xs tabular text-ink-2">{formatCurrency(rent)}</p>}
                 </div>
               );
             })}

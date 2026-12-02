@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { BookUser, Download, GitMerge, Lock, MoreHorizontal, Plus, Tag, UserCog } from "lucide-react";
+import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -19,7 +20,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useListQuery } from "@/hooks/use-list-query";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { cn, formatRelative, isOverdue, titleCase } from "@/lib/utils";
+import { cn, formatDate, formatRelative, isOverdue, titleCase } from "@/lib/utils";
 
 import { RESPONSIVENESS, ROLE_LABELS, ROLES, STRENGTH_TONE, STRENGTHS, useBulkContacts, type PeopleFacets, type PersonListItem } from "@/features/contacts/api";
 import { DuplicateReviewSheet } from "@/features/contacts/duplicate-review";
@@ -46,9 +47,37 @@ const columns: Column<PersonListItem>[] = [
     ),
   },
   {
+    id: "deal",
+    header: "Linked deal",
+    hideable: true,
+    cell: (p) =>
+      p.linked_deal ? (
+        <Link href={`/pipeline/${p.linked_deal.id}`} className="whitespace-nowrap font-medium text-ink hover:text-accent hover:underline" onClick={(e) => e.stopPropagation()}>
+          {p.linked_deal.title} <span className="text-accent">&rarr;</span>
+        </Link>
+      ) : (
+        <span className="text-ink-3">None</span>
+      ),
+  },
+  {
+    id: "activity",
+    header: "Deal activity",
+    hideable: true,
+    cell: (p) =>
+      p.last_activity ? (
+        <div className="max-w-[240px]">
+          <p className="truncate text-sm text-ink">{p.last_activity.summary ?? "Activity logged"}</p>
+          <p className="text-xs text-ink-3">{p.last_activity.at ? formatDate(p.last_activity.at, "MMM d") : ""}</p>
+        </div>
+      ) : (
+        <span className="text-ink-3">No activity yet</span>
+      ),
+  },
+  {
     id: "roles",
     header: "Roles",
     hideable: true,
+    defaultHidden: true,
     cell: (p) =>
       p.roles.length ? (
         <div className="flex flex-wrap gap-1">
@@ -71,18 +100,20 @@ const columns: Column<PersonListItem>[] = [
       </span>
     ),
   },
-  { id: "phone", header: "Phone", hideable: true, cell: (p) => <span className="whitespace-nowrap font-mono text-xs text-ink-2">{p.primary_phone ?? "—"}</span> },
-  { id: "location", header: "Location", sortKey: "state", hideable: true, cell: (p) => <span className="text-ink-2">{[p.city, p.state].filter(Boolean).join(", ") || "—"}</span> },
+  { id: "phone", header: "Phone", hideable: true, defaultHidden: true, cell: (p) => <span className="whitespace-nowrap font-mono text-xs text-ink-2">{p.primary_phone ?? "—"}</span> },
+  { id: "location", header: "Location", sortKey: "state", hideable: true, defaultHidden: true, cell: (p) => <span className="text-ink-2">{[p.city, p.state].filter(Boolean).join(", ") || "—"}</span> },
   {
     id: "strength",
+    defaultHidden: true,
     header: "Relationship",
     sortKey: "relationship_strength",
     hideable: true,
     cell: (p) => <Badge tone={STRENGTH_TONE[p.relationship_strength] ?? "neutral"} dot>{titleCase(p.relationship_strength)}</Badge>,
   },
-  { id: "last_touch", header: "Last touch", sortKey: "last_touch_at", hideable: true, cell: (p) => <span className="whitespace-nowrap text-xs text-ink-2">{formatRelative(p.last_touch_at)}</span> },
+  { id: "last_touch", header: "Last touch", sortKey: "last_touch_at", hideable: true, defaultHidden: true, cell: (p) => <span className="whitespace-nowrap text-xs text-ink-2">{formatRelative(p.last_touch_at)}</span> },
   {
     id: "next",
+    defaultHidden: true,
     header: "Next action",
     sortKey: "next_action_at",
     hideable: true,

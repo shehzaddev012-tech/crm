@@ -837,6 +837,20 @@ export async function update(db: Db, o: Opportunity, data: OpportunityUpdate, ac
   return o;
 }
 
+/** Puts a closed deal back into the closing stage (used when a closed property is reopened). */
+export async function reopenClosed(db: Db, o: Opportunity, actor: CurrentUser): Promise<void> {
+  if (o.stage !== "closed") return;
+  const now = utcnow();
+  await db
+    .update(opportunities)
+    .set({ stage: "closing", stage_entered_at: now, updated_by_id: actor.id, updated_at: now })
+    .where(eq(opportunities.id, o.id));
+  await insert(db, opportunityEvents, {
+    opportunity_id: o.id, from_stage: "closed", to_stage: "closing", actor_id: actor.id, actor_name: actor.full_name,
+    at: now, override: false, reason: "Property reopened", unmet: [], snapshot: snapshot(o),
+  } as never);
+}
+
 export async function move(db: Db, o: Opportunity, data: MoveIn, actor: CurrentUser): Promise<Opportunity> {
   const to = data.to_stage;
   const frm = o.stage;

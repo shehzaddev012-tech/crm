@@ -115,6 +115,8 @@ export interface PersonListItem {
   responsiveness: string;
   tags: string[];
   organization_name: string | null;
+  linked_deal: { id: string; title: string; stage: string } | null;
+  last_activity: { at: string | null; channel: string | null; summary: string | null } | null;
   roles: string[];
   updated_at: string;
   masked: boolean;

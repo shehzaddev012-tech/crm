@@ -12,7 +12,7 @@ import { RecordInteractions } from "@/features/outreach/record-interactions";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Dialog, Sheet } from "@/components/ui/dialog";
+import { ConfirmDialog, Dialog, Sheet } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Progress, Skeleton, TabList, TabPanel, Tabs, Tooltip } from "@/components/ui/misc";
 import { useUrlState } from "@/hooks/use-url-state";
@@ -267,6 +267,8 @@ function ClosingDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [completing, setCompleting] = useState(false);
   const retry = useClosingMutation(id, () => api.post<Closing>(`/closings/${id}/retry-asset`));
+  const reopen = useClosingMutation(id, () => api.post<Closing>(`/closings/${id}/reopen`));
+  const [reopening, setReopening] = useState(false);
   const tab = url.get("tab") ?? "overview";
   const setTab = (v: string) => url.set({ tab: v === "overview" ? null : v });
 
@@ -326,6 +328,9 @@ function ClosingDetail({ id }: { id: string }) {
               <RefreshCw /> Retry asset conversion
             </Button>
           )}
+          {c.status === "completed" && can("closing", "approve") && (
+            <Button onClick={() => setReopening(true)}>Reopen property</Button>
+          )}
           {c.status === "open" && can("closing", "approve") && (
             <Tooltip content={c.can_complete ? null : `Cannot complete: ${completeReasons}`}>
               <span>
@@ -359,6 +364,23 @@ function ClosingDetail({ id }: { id: string }) {
 
       <div className="h-6" />
 
+      <ConfirmDialog
+        open={reopening}
+        onOpenChange={setReopening}
+        title="Reopen this property?"
+        description="The closing goes back to open and the deal returns to the closing stage. The checklist, documents and email history stay as they are."
+        confirmLabel="Reopen property"
+        loading={reopen.isPending}
+        onConfirm={() =>
+          reopen.mutate(undefined, {
+            onSuccess: () => {
+              toast.success("Property reopened");
+              setReopening(false);
+            },
+            onError: (e) => toast.error(errorMessage(e)),
+          })
+        }
+      />
       <Tabs value={tab} onValueChange={setTab}>
         <TabList
           className="mb-5"

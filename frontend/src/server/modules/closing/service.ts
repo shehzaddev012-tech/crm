@@ -1002,6 +1002,8 @@ export async function complete(db: Db, c: Closing, data: CompleteIn, actor: Curr
 
   const snap = await buildSnapshot(db, c, opp, actor);
   const digest = createHash("sha256").update(stableStringify(snap), "utf8").digest("hex");
+  // A reopened closing is completed again: the new snapshot replaces the earlier one (the reopen is in the audit log).
+  await db.delete(closingSnapshots).where(eq(closingSnapshots.closing_id, c.id));
   await insert(db, closingSnapshots, {
     closing_id: c.id, created_at: now, created_by_id: actor.id, created_by_name: actor.full_name, sha256: digest,
     data: snap,
@@ -1033,6 +1035,20 @@ export async function complete(db: Db, c: Closing, data: CompleteIn, actor: Curr
     closing_id: c.id, opportunity_id: c.opportunity_id, property_id: c.property_id, asset_id: c.asset_id, actor,
   });
   await closeOpportunity(db, c, opp, actor); // commits
+  return c;
+}
+
+export async function reopen(db: Db, c: Closing, actor: CurrentUser): Promise<Closing> {
+  if (c.status !== "completed") throw new HttpError(409, "Only a completed closing can be reopened");
+  const opp = await opportunity(db, c.opportunity_id);
+  await patch(db, closings, c, { status: "open", completed_at: null, completed_by_id: null, updated_by_id: actor.id });
+  const pipeline = await pipelineService();
+  await pipeline.reopenClosed(db, opp as never, actor);
+  await audit.record(db, {
+    actor, action: "closing.reopened", entity_type: ENTITY, entity_id: c.id,
+    summary: String(opp.title ?? "Closing") + " reopened", changes: null, ip_address: actor.ip_address,
+  });
+  await db.commit();
   return c;
 }
 

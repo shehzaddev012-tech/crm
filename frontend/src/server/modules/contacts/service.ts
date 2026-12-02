@@ -201,6 +201,23 @@ export async function peopleItems(db: Db, rows: Person[], user: CurrentUser) {
       aff.set(r.pid, cur);
     }
   }
+  // The deal each person is attached to, and the most recent logged activity with them.
+  const deals = new Map<string, { id: string; title: string; stage: string }>();
+  const last = new Map<string, { at: Date | null; channel: string | null; summary: string | null }>();
+  if (ids.length) {
+    const opps = await db
+      .select({ pid: opportunitiesRef.primary_person_id, id: opportunitiesRef.id, title: opportunitiesRef.title, stage: opportunitiesRef.stage })
+      .from(opportunitiesRef)
+      .where(and(inArray(opportunitiesRef.primary_person_id, ids), isNull(opportunitiesRef.deleted_at)))
+      .orderBy(desc(opportunitiesRef.next_action_at));
+    for (const o of opps) if (o.pid && !deals.has(o.pid)) deals.set(o.pid, { id: o.id, title: o.title ?? "Deal", stage: o.stage ?? "" });
+    const acts = await db
+      .select({ pid: interactionsRef.person_id, at: interactionsRef.occurred_at, channel: interactionsRef.channel, summary: interactionsRef.summary })
+      .from(interactionsRef)
+      .where(and(inArray(interactionsRef.person_id, ids), isNull(interactionsRef.deleted_at)))
+      .orderBy(desc(interactionsRef.occurred_at));
+    for (const x of acts) if (x.pid && !last.has(x.pid)) last.set(x.pid, { at: x.at, channel: x.channel, summary: x.summary });
+  }
   return rows.map((p) => {
     const a = aff.get(p.id);
     return {
@@ -218,6 +235,8 @@ export async function peopleItems(db: Db, rows: Person[], user: CurrentUser) {
       responsiveness: p.responsiveness,
       tags: p.tags,
       organization_name: a?.org ?? null,
+      linked_deal: deals.get(p.id) ?? null,
+      last_activity: last.get(p.id) ?? null,
       roles: a?.roles ?? [],
       updated_at: p.updated_at,
       masked: !sensitive,

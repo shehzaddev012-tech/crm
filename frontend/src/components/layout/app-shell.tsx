@@ -2,7 +2,7 @@
 
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, LogOut, Menu as MenuIcon, Search, X } from "lucide-react";
+import { Bell, BookOpen, LogOut, Menu as MenuIcon, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
@@ -153,6 +153,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="hidden flex-1 truncate text-left sm:inline">Search</span>
               <Kbd className="hidden border-[#3a3531] bg-transparent text-[#a8a29e] sm:inline-flex">Ctrl K</Kbd>
             </button>
+            <Link href="/guide" className="hidden items-center gap-2 px-2 text-sm text-[#f3efeb] hover:text-[#ffaf8d] md:flex">
+              <BookOpen className="size-[17px]" /> Guide
+            </Link>
             <AlertBell />
             <AccountMenu />
           </div>
