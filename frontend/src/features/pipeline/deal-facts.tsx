@@ -44,7 +44,7 @@ function lastSixMonths(): string[] {
 
 const monthLabel = (m: string) => formatDate(`${m}-01`, "MMM yyyy");
 
-function useDealFacts(id: string) {
+export function useDealFacts(id: string) {
   return useQuery({ queryKey: ["deal-facts", id], queryFn: () => api.get<DealFacts>(`/opportunities/${id}/deal-facts`) });
 }
 
@@ -123,7 +123,7 @@ function TenancyDialog({ id, open, onOpenChange, facts }: { id: string; open: bo
 }
 
 /** Commission and tenancy for one deal: the facts a team member looks for first. */
-export function DealFactsCard({ opportunityId, editable }: { opportunityId: string; editable: boolean }) {
+export function DealFactsCard({ opportunityId, editable, parts = ["commission", "tenancy"] }: { opportunityId: string; editable: boolean; parts?: ("commission" | "tenancy")[] }) {
   const { can } = useAuth();
   const { data, isLoading } = useDealFacts(opportunityId);
   const [editing, setEditing] = useState(false);
@@ -138,11 +138,11 @@ export function DealFactsCard({ opportunityId, editable }: { opportunityId: stri
   return (
     <Card>
       <CardHeader
-        title="Deal facts"
+        title={parts.includes("commission") ? "Deal facts" : "Tenant and rent roll"}
         actions={editable && <Button size="sm" variant="ghost" onClick={() => setEditing(true)}><Pencil /> Tenant &amp; rent</Button>}
       />
       <CardBody className="space-y-6">
-        {can("commissions") && (
+        {parts.includes("commission") && can("commissions") && (
           <section>
             <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-3">Commission</h4>
             {data.commissions.length === 0 ? (
@@ -171,6 +171,8 @@ export function DealFactsCard({ opportunityId, editable }: { opportunityId: stri
           </section>
         )}
 
+        {parts.includes("tenancy") && (
+          <>
         <section>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-3">Tenant contact</h4>
           {hasTenant ? (
@@ -212,6 +214,8 @@ export function DealFactsCard({ opportunityId, editable }: { opportunityId: stri
             })}
           </div>
         </section>
+          </>
+        )}
       </CardBody>
       {editing && <TenancyDialog id={opportunityId} open={editing} onOpenChange={setEditing} facts={t} />}
     </Card>
