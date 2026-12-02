@@ -1,12 +1,12 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Lock, Pencil, RefreshCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronLeft, Lock, Pencil, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { UserPicker } from "@/components/data/entity-picker";
-import { EmptyState, FieldGrid, FieldItem, PageHeader } from "@/components/data/page";
+import { EmptyState, FieldGrid, FieldItem } from "@/components/data/page";
 import { RecordTimeline } from "@/components/data/timeline";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -288,47 +288,76 @@ function ClosingDetail({ id }: { id: string }) {
 
   return (
     <>
-      <PageHeader
-        breadcrumbs={[{ label: "Closings", href: "/closings" }, { label: title }]}
-        title={title}
-        description={
-          <>
-            <Link href={`/pipeline/${c.opportunity_id}`} className="hover:text-ink hover:underline">Opportunity</Link>
-            {c.property_label ? <> · {c.property_id ? <Link href={`/properties/${c.property_id}`} className="hover:text-ink hover:underline">{c.property_label}</Link> : c.property_label}</> : null}
-          </>
-        }
-        meta={
-          <>
+      <Link href="/closings" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-ink-2 hover:text-ink">
+        <ChevronLeft className="size-4" /> Back to Closed properties
+      </Link>
+
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={c.status} />
             {c.status === "open" && (c.can_complete ? <Badge tone="green" dot>Ready to close</Badge> : <Badge tone="red" dot><Lock className="size-3" />Blocked</Badge>)}
-            {c.scheduled_closing_on && c.status === "open" && (
-              <span className={isOverdue(c.scheduled_closing_on) ? "text-xs font-medium text-negative" : "text-xs text-ink-3"}>Scheduled {formatDate(c.scheduled_closing_on)}</span>
-            )}
             {c.asset_pending && <Badge tone="amber">Asset pending</Badge>}
-          </>
-        }
-        actions={
-          <>
-            {can("closing", "edit") && (
-              <Button onClick={() => setEditing(true)}><Pencil /> Edit</Button>
-            )}
-            {c.asset_pending && can("closing", "edit") && (
-              <Button loading={retry.isPending} onClick={() => retry.mutate(undefined, { onSuccess: (r) => toast[r.asset_pending ? "error" : "success"](r.asset_pending ? `Still pending: ${r.asset_error ?? "unknown error"}` : "Asset created"), onError: (e) => toast.error(errorMessage(e)) })}>
-                <RefreshCw /> Retry asset conversion
-              </Button>
-            )}
-            {c.status === "open" && can("closing", "approve") && (
-              <Tooltip content={c.can_complete ? null : `Cannot complete: ${completeReasons}`}>
-                <span>
-                  <Button variant="primary" disabled={!c.can_complete} onClick={() => setCompleting(true)}>
-                    <CheckCircle2 /> Complete closing
-                  </Button>
-                </span>
-              </Tooltip>
-            )}
-          </>
-        }
-      />
+          </div>
+          <h1 className="mt-3 text-[40px] font-semibold leading-tight tracking-tight text-ink">{title}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-2">
+            {c.property_label ? (
+              c.property_id ? (
+                <Link href={`/properties/${c.property_id}`} className="hover:text-accent hover:underline">{c.property_label}</Link>
+              ) : (
+                c.property_label
+              )
+            ) : null}
+            <span className="text-ink-3">·</span>
+            <Link href={`/pipeline/${c.opportunity_id}`} className="hover:text-accent hover:underline">Open the deal</Link>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {c.property_id && (
+            <button onClick={() => setTab("emails")} className="text-sm font-medium text-accent hover:underline">
+              View email timeline
+            </button>
+          )}
+          {can("closing", "edit") && (
+            <Button onClick={() => setEditing(true)}><Pencil /> Edit</Button>
+          )}
+          {c.asset_pending && can("closing", "edit") && (
+            <Button loading={retry.isPending} onClick={() => retry.mutate(undefined, { onSuccess: (r) => toast[r.asset_pending ? "error" : "success"](r.asset_pending ? `Still pending: ${r.asset_error ?? "unknown error"}` : "Asset created"), onError: (e) => toast.error(errorMessage(e)) })}>
+              <RefreshCw /> Retry asset conversion
+            </Button>
+          )}
+          {c.status === "open" && can("closing", "approve") && (
+            <Tooltip content={c.can_complete ? null : `Cannot complete: ${completeReasons}`}>
+              <span>
+                <Button variant="primary" disabled={!c.can_complete} onClick={() => setCompleting(true)}>
+                  <CheckCircle2 /> Complete closing
+                </Button>
+              </span>
+            </Tooltip>
+          )}
+        </div>
+      </div>
+
+      <dl className="mt-6 grid grid-cols-1 divide-y divide-line border-y border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="py-4 sm:pr-6">
+          <dt className="text-xs text-ink-3">{c.status === "completed" ? "Closing date" : "Scheduled closing"}</dt>
+          <dd className={`mt-1 text-2xl font-semibold tabular ${c.status === "open" && isOverdue(c.scheduled_closing_on) ? "text-negative" : "text-ink"}`}>
+            {formatDate(c.closed_on ?? c.scheduled_closing_on) || "Not set"}
+          </dd>
+        </div>
+        <div className="py-4 sm:px-6">
+          <dt className="text-xs text-ink-3">{c.status === "completed" ? "Final purchase price" : "Purchase price"}</dt>
+          <dd className="mt-1 text-2xl font-semibold tabular text-ink">{c.purchase_price != null ? formatCurrency(c.purchase_price) : "Not recorded"}</dd>
+        </div>
+        <div className="py-4 sm:pl-6">
+          <dt className="text-xs text-ink-3">Checklist</dt>
+          <dd className="mt-1 text-2xl font-semibold tabular text-ink">
+            {c.items_done} of {c.items_total} done
+          </dd>
+        </div>
+      </dl>
+
+      <div className="h-6" />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabList

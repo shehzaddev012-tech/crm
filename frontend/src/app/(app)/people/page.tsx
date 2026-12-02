@@ -156,8 +156,9 @@ function PeopleView() {
   return (
     <>
       <PageHeader
-        title="People"
-        description="One shared relationship database for owners, principals, brokers, tenants, lenders, attorneys and other counterparties."
+        title="Contacts"
+        kicker="Relationships"
+        description="Owners, brokers, tenants, lenders, attorneys and everyone else we deal with, each linked to their properties and deals."
         actions={
           <>
             <Menu>

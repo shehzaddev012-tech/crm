@@ -124,8 +124,9 @@ function OrganizationsView() {
   return (
     <>
       <PageHeader
-        title="Organizations"
-        description="Owner entities, brokerages, lenders, law and title firms, tenants, vendors and capital partners."
+        title="Companies"
+        kicker="Relationships"
+        description="Owner entities, brokerages, lenders, law and title firms and tenants. Use the Type filter to see lenders only."
         actions={
           <>
             <Menu>
