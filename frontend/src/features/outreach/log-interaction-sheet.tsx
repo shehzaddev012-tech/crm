@@ -26,7 +26,7 @@ export function LogInteractionSheet({
       open={open}
       onOpenChange={onOpenChange}
       title="Log interaction"
-      description="Meaningful conversations need a next action with a date, or an explicit loop closure."
+      description="Record what was said and what happens next."
       footer={
         <>
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>

@@ -13,6 +13,7 @@ import {
   addDays, addMonths, daysBetween, fmtFixed, fmtMoney, monthStart, monthsBetween, pct, pyStr, r2, safeDiv, todayStr,
 } from "../assets/calc";
 import { assets, type Asset } from "../assets/schema";
+import { organizations } from "../contacts/schema";
 import { properties } from "../properties/schema";
 import { alerts, tasks } from "../tasks/schema";
 import * as calc from "./calc";
@@ -261,8 +262,16 @@ async function resolveLinks(db: Db, values: Record<string, any>): Promise<void> 
   }
 }
 
+/** Lists and search show `lender_name`, so a linked lender organization fills it in. */
+async function nameLender(db: Db, values: Record<string, any>): Promise<void> {
+  if (!values.lender_organization_id || values.lender_name) return;
+  const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, values.lender_organization_id)).limit(1);
+  if (org) values.lender_name = org.name;
+}
+
 export async function create(db: Db, data: LoanCreate, actor: CurrentUser): Promise<Loan> {
   const values: Record<string, any> = { ...data };
+  await nameLender(db, values);
   if (values.current_balance === null || values.current_balance === undefined) values.current_balance = values.original_balance;
   await resolveLinks(db, values);
   const loan = await insert(db, loans, { ...values, covenant_state: "none", created_by_id: actor.id, updated_by_id: actor.id } as never);
@@ -288,6 +297,7 @@ export async function update(db: Db, loan: Loan, data: LoanUpdate, actor: Curren
     if (k in values && values[k] === null) values[k] = k !== "prepayment" ? [] : {};
   }
   if ("asset_id" in values || "property_id" in values) await resolveLinks(db, values);
+  if (values.lender_organization_id && values.lender_organization_id !== loan.lender_organization_id) await nameLender(db, values);
   const changes = diffObj(loan, values);
   if (!Object.keys(changes).length) return loan;
   for (const [field, ch] of Object.entries(changes)) {

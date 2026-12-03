@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const loanStatus = z.enum(["active", "paid_off", "defeased", "refinanced", "default"]);
+const loanStatus = z.enum(["requested", "quoted", "approved", "active", "paid_off", "defeased", "refinanced", "default"]);
 const rateType = z.enum(["fixed", "floating"]);
 const recourse = z.enum(["non_recourse", "partial", "full"]);
 const frequency = z.enum(["monthly", "quarterly", "semiannual", "annual"]);

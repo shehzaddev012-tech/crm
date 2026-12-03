@@ -17,8 +17,6 @@ import {
   CHANNEL_LABELS,
   CHANNELS,
   DIRECTIONS,
-  DISPOSITION_LABELS,
-  DISPOSITIONS,
   isMeaningful,
   useLogInteraction,
   type ChannelStatus,
@@ -29,7 +27,6 @@ import {
 
 type FollowMode = "next" | "close" | "none";
 
-const DISPOSITION_CHANNELS = ["call", "sms", "email"];
 const CONTACT_CHANNELS = ["call", "sms", "email"];
 
 function quickDate(days: number): string {
@@ -74,12 +71,10 @@ export function InteractionComposer({
   const log = useLogInteraction();
   const [channel, setChannel] = useState(defaultChannel);
   const [direction, setDirection] = useState("outbound");
-  const [disposition, setDisposition] = useState("");
   const [contactValue, setContactValue] = useState("");
   const [occurredAt, setOccurredAt] = useState("");
   const [subject, setSubject] = useState("");
   const [summary, setSummary] = useState("");
-  const [minutes, setMinutes] = useState("");
   const [mode, setMode] = useState<FollowMode>("none");
   const [nextAction, setNextAction] = useState("");
   const [nextAt, setNextAt] = useState("");
@@ -87,7 +82,7 @@ export function InteractionComposer({
   const [links, setLinks] = useState<RecordLinks>(defaults ?? {});
   const [blocked, setBlocked] = useState<string[] | null>(null);
 
-  const meaningful = isMeaningful(channel, disposition || null);
+  const meaningful = isMeaningful(channel, null);
   useEffect(() => {
     if (meaningful && mode === "none") setMode("next");
   }, [meaningful, mode]);
@@ -106,10 +101,8 @@ export function InteractionComposer({
   const outboundChecked = direction === "outbound" && CONTACT_CHANNELS.includes(channel);
 
   const reset = () => {
-    setDisposition("");
     setSubject("");
     setSummary("");
-    setMinutes("");
     setOccurredAt("");
     setMode("none");
     setNextAction("");
@@ -139,10 +132,8 @@ export function InteractionComposer({
       occurred_at: fromLocalInput(occurredAt),
       ...links,
       contact_value: CONTACT_CHANNELS.includes(channel) ? contactValue.trim() || null : null,
-      disposition: DISPOSITION_CHANNELS.includes(channel) && disposition ? disposition : null,
       subject: subject.trim() || null,
       summary: summary.trim() || null,
-      duration_seconds: minutes ? Math.round(Number(minutes) * 60) || null : null,
       next_action: mode === "next" ? nextAction.trim() : null,
       next_action_at: mode === "next" ? fromLocalInput(nextAt) : null,
       loop_closed: mode === "close",
@@ -182,7 +173,7 @@ export function InteractionComposer({
         ))}
       </div>
 
-      {showLinks && (
+      {showLinks && !Object.values(defaults ?? {}).some(Boolean) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Person">
             <PersonPicker value={links.person_id} onChange={(id) => setLinks((l) => ({ ...l, person_id: id ?? undefined }))} />
@@ -207,7 +198,7 @@ export function InteractionComposer({
           <Input type="datetime-local" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
         </Field>
         {CONTACT_CHANNELS.includes(channel) && (
-          <Field label={channel === "email" ? "Email address" : "Phone number"} className="col-span-2">
+          <Field label={channel === "email" ? "Email address" : "Phone number"} className="sm:col-span-2">
             {contactOptions.length > 0 ? (
               <Select
                 value={contactValue}
@@ -222,18 +213,8 @@ export function InteractionComposer({
             )}
           </Field>
         )}
-        {DISPOSITION_CHANNELS.includes(channel) && (
-          <Field label="Disposition">
-            <Select value={disposition} onChange={(e) => setDisposition(e.target.value)} placeholder="Select…" options={DISPOSITIONS.map((d) => ({ value: d, label: DISPOSITION_LABELS[d] }))} />
-          </Field>
-        )}
-        {["call", "meeting", "tour"].includes(channel) && (
-          <Field label="Duration (minutes)">
-            <Input inputMode="decimal" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-          </Field>
-        )}
         {["email", "letter"].includes(channel) && (
-          <Field label="Subject" className="col-span-2">
+          <Field label="Subject" className="sm:col-span-2">
             <Input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={300} />
           </Field>
         )}
@@ -250,9 +231,6 @@ export function InteractionComposer({
           </div>
         </div>
       )}
-
-      {disposition === "wrong_number" && <p className="text-xs text-caution">This number will be marked invalid on the contact and internally suppressed.</p>}
-      {disposition === "not_interested" && <p className="text-xs text-caution">The contact&apos;s phones and emails will be suppressed for the configured period.</p>}
 
       <Field label="Summary">
         <Textarea ref={summaryRef} value={summary} onChange={(e) => setSummary(e.target.value)} rows={4} placeholder="What was discussed, commitments made…" />

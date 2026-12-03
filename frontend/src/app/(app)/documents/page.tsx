@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileText, Link2, MoreHorizontal, Plus, Trash2, Upload } from "lucide-react";
+import { Download, FileText, Link2, Mail, MoreHorizontal, Plus, Trash2, Upload } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -24,6 +24,7 @@ import { formatRelative, titleCase } from "@/lib/utils";
 
 import { DOC_CLASSES, DOC_CLASS_LABELS, LINK_TYPE_LABELS, docClassLabel, downloadDocument, formatBytes, useDeleteDocument, type DocumentFacets, type DocumentListItem } from "@/features/documents/api";
 import { LinkRecordDialog } from "@/features/documents/link-dialog";
+import { ImportEmailDialog } from "@/features/outreach/import-eml";
 import { DocFlags, ExtractionBadge, LinkChips } from "@/features/documents/parts";
 import { UploadDocumentSheet, VersionUploadDialog } from "@/features/documents/upload-sheet";
 
@@ -299,12 +300,22 @@ function LibraryView() {
 }
 
 function DocumentsView() {
+  const { can } = useAuth();
+  const [importing, setImporting] = useState(false);
   return (
     <>
       <PageHeader
         title="Documents"
         description="Contracts, reports, emails and other files, each linked to its property, deal or person."
+        actions={
+          can("outreach", "create") && can("documents", "create") ? (
+            <Button onClick={() => setImporting(true)}>
+              <Mail /> Import email (.eml)
+            </Button>
+          ) : undefined
+        }
       />
+      {importing && <ImportEmailDialog open onOpenChange={setImporting} />}
       <LibraryView />
     </>
   );

@@ -72,7 +72,7 @@ export default function GuidePage() {
             ))}
           </dl>
           <p className="mt-6 text-sm text-ink-3">
-            Emails and files are filed by hand for now: log them under Email &amp; calls, or import an .eml file from a property&apos;s Documents. Automatic Gmail and Drive filing needs an authorized connection.
+            Emails and files are filed by hand for now: log them with Log interaction, or import a saved .eml file from a deal, a closed property or Documents. Automatic Gmail and Drive filing needs an authorized connection.
           </p>
         </aside>
       </div>

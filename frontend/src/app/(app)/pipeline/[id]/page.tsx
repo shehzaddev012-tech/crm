@@ -31,11 +31,8 @@ import {
   useDeleteOpportunity,
   useGates,
   useOpportunity,
-  usePipelineMeta,
   useStageEvents,
   type Opportunity,
-  type ReactivationRule,
-  type ReactivationTypeSpec,
   type Stage,
 } from "@/features/pipeline/api";
 import { CommissionDialog, DealFactsCard, useDealFacts } from "@/features/pipeline/deal-facts";
@@ -44,19 +41,6 @@ import { QuickLoiDialog } from "@/features/offers/quick-loi";
 import { MoveStageDialog } from "@/features/pipeline/move-dialog";
 import { OpportunityEditSheet } from "@/features/pipeline/opportunity-form";
 import { PROPERTY_TYPE_LABELS, useProperty } from "@/features/properties/api";
-
-function describeRule(rule: ReactivationRule | null, types: ReactivationTypeSpec[]): string {
-  if (!rule?.type) return "—";
-  const spec = types.find((t) => t.type === rule.type);
-  const parts = Object.entries(rule.params ?? {})
-    .filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== false)
-    .map(([k, v]) => {
-      const p = spec?.params.find((x) => x.key === k);
-      const shown = p?.type === "date" ? formatDate(String(v)) : p?.type === "select" ? titleCase(String(v)) : v === true ? "yes" : String(v);
-      return `${p?.label ?? titleCase(k)}: ${shown}`;
-    });
-  return `${spec?.label ?? titleCase(rule.type)}${parts.length ? ` — ${parts.join(" · ")}` : ""}`;
-}
 
 function NextGate({ o, onMove }: { o: Opportunity; onMove: (s: Stage) => void }) {
   const { can } = useAuth();
@@ -276,7 +260,7 @@ function OpportunityDetail({ id }: { id: string }) {
   const url = useUrlState();
   const { can } = useAuth();
   const { data: o, isLoading, error } = useOpportunity(id);
-  const { data: meta } = usePipelineMeta();
+  const { data: stageEvents } = useStageEvents(id);
   const remove = useDeleteOpportunity();
   const [moveTo, setMoveTo] = useState<Stage | null>(null);
   const [editing, setEditing] = useState(false);
@@ -299,7 +283,9 @@ function OpportunityDetail({ id }: { id: string }) {
   }
 
   const editable = can("pipeline", "edit") && o.stage !== "closed";
-  const types = meta?.reactivation_types ?? [];
+  // Resuming goes back to the stage the deal was in when it was set aside.
+  const setAside = (stageEvents ?? []).filter((e) => e.to_stage === "dead").sort((a, b) => b.at.localeCompare(a.at))[0]?.from_stage;
+  const resumeTo: Stage = setAside && !["dead", "nurture", "closed"].includes(setAside) ? setAside : "sourced";
   const overdue = !!o.next_action_at && isOverdue(o.next_action_at);
   const setTab = (t: string) => url.set({ tab: t === "overview" ? null : t });
   const place = [o.property_label, o.property_city, o.property_state].filter(Boolean).join(", ");
@@ -338,6 +324,11 @@ function OpportunityDetail({ id }: { id: string }) {
             </Button>
           )}
           <StatusBadge status={o.stage} label={stageLabel(o.stage)} />
+          {editable && o.stage === "dead" && (
+            <Button variant="primary" onClick={() => setMoveTo(resumeTo)}>
+              Resume deal
+            </Button>
+          )}
           {editable && (
             <Menu>
               <MenuTrigger asChild>
@@ -348,14 +339,16 @@ function OpportunityDetail({ id }: { id: string }) {
               <MenuContent width={230}>
                 <MenuItem onSelect={() => setEditing(true)}>Edit deal</MenuItem>
                 <MenuSeparator />
-                {STAGES.filter((s) => s !== o.stage && s !== "dead" && s !== "nurture").map((s) => (
-                  <MenuItem key={s} onSelect={() => setMoveTo(s)}>
-                    {o.stage === "dead" ? "Resume at " : "Move to "}
-                    {stageLabel(s).toLowerCase()}
-                  </MenuItem>
-                ))}
-                <MenuSeparator />
-                {o.stage !== "nurture" && o.stage !== "dead" && <MenuItem onSelect={() => setMoveTo("nurture")}>Keep warm (nurture)</MenuItem>}
+                {o.stage !== "dead" && (
+                  <>
+                    {STAGES.filter((s) => s !== o.stage && s !== "dead" && s !== "nurture").map((s) => (
+                      <MenuItem key={s} onSelect={() => setMoveTo(s)}>
+                        Move to {stageLabel(s).toLowerCase()}
+                      </MenuItem>
+                    ))}
+                    <MenuSeparator />
+                  </>
+                )}
                 {o.stage !== "dead" && (
                   <MenuItem destructive onSelect={() => setMoveTo("dead")}>
                     Mark not pursuing
@@ -420,10 +413,7 @@ function OpportunityDetail({ id }: { id: string }) {
             {o.dead_at && <span className="font-normal text-ink-3"> · {formatDate(o.dead_at)}</span>}
           </p>
           {o.dead_notes && <p className="mt-0.5 text-ink-2">{o.dead_notes}</p>}
-          <p className="mt-1 text-ink-2">
-            <span className="text-ink-3">Return rule:</span> {describeRule(o.reactivation_rule, types)}
-          </p>
-          <p className="mt-1 text-xs text-ink-3">Resume this deal any time from the menu. Its history comes back with it.</p>
+          <p className="mt-1 text-xs text-ink-3">Resume this deal any time. Its history comes back with it.</p>
         </div>
       )}
       {o.stage === "nurture" && (
@@ -490,7 +480,7 @@ function OpportunityDetail({ id }: { id: string }) {
 
           {tab === "activity" && (
             <>
-              {can("outreach") && <RecordInteractions filter={{ opportunity_id: id }} />}
+              {can("outreach") && <RecordInteractions filter={{ opportunity_id: id }} emailImport={{ links: { opportunity_id: id, property_id: o.property_id ?? undefined }, document: { entity_type: "opportunity", entity_id: id } }} />}
               {can("contracts") && <RecordCriticalDates relatedType="opportunity" relatedId={id} />}
               <Card>
                 <CardHeader title="Stage history" description="Every move, with who made it and why." />
@@ -517,7 +507,7 @@ function OpportunityDetail({ id }: { id: string }) {
             ))}
 
           {tab === "documents" && can("documents") && <RecordDocuments entityType="opportunity" entityId={id} />}
-          {tab === "emails" && can("outreach") && <RecordInteractions filter={{ opportunity_id: id }} />}
+          {tab === "emails" && can("outreach") && <RecordInteractions filter={{ opportunity_id: id }} emailImport={{ links: { opportunity_id: id, property_id: o.property_id ?? undefined }, document: { entity_type: "opportunity", entity_id: id } }} />}
         </div>
 
         <aside className="space-y-6">

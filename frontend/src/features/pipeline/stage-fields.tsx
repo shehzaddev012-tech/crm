@@ -34,8 +34,8 @@ export const FIELD_DEFS: Record<string, { label: string; kind: Kind; hint?: stri
   closing_date: { label: "Closing date", kind: "date" },
   closed_price: { label: "Closed price ($)", kind: "money" },
   closed_on: { label: "Closed on", kind: "date" },
-  dead_reason: { label: "Dead reason", kind: "dead_reason" },
-  dead_notes: { label: "Dead notes", kind: "textarea" },
+  dead_reason: { label: "Reason", kind: "dead_reason" },
+  dead_notes: { label: "Note (optional)", kind: "textarea" },
   price_gap: { label: "Price gap ($)", kind: "money", hint: "Owner expectation minus our maximum" },
   reactivation_rule: { label: "Reactivation rule", kind: "rule" },
   next_touch_on: { label: "Next touch", kind: "date" },
@@ -208,7 +208,7 @@ export function StageFieldInput({
           value={(value as string) ?? ""}
           placeholder="Select reason…"
           onChange={(e) => onChange(e.target.value || null)}
-          options={DEAD_REASONS.map((r) => ({ value: r, label: DEAD_REASON_LABELS[r] }))}
+          options={DEAD_REASONS.filter((r) => r !== "failed_buybox" || r === value).map((r) => ({ value: r, label: DEAD_REASON_LABELS[r] }))}
         />
       );
       break;

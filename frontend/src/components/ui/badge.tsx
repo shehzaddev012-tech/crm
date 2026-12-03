@@ -53,6 +53,8 @@ const STATUS_TONES: Record<string, Tone> = {
   sourced: "neutral", screening: "sky", research: "amber", underwriting: "blue", contact: "sky",
   negotiation: "blue", offer: "blue", under_contract: "green", due_diligence: "green", closing: "green",
   dead: "red", nurture: "amber",
+  // loan requests
+  requested: "amber", quoted: "sky",
   // buy box
   pass: "green", pass_with_exception: "amber", fail: "red", insufficient_data: "neutral",
   // severity / priority

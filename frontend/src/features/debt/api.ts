@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Params } from "@/lib/api";
 
-export const LOAN_STATUSES = ["active", "paid_off", "defeased", "refinanced", "default"] as const;
+export const LOAN_STATUSES = ["requested", "quoted", "approved", "active", "paid_off", "defeased", "refinanced", "default"] as const;
 export const LOAN_TYPES = ["senior", "mezzanine", "bridge", "construction", "cmbs", "agency", "bank", "life_company", "seller_financing", "other"] as const;
 export const RATE_TYPES = ["fixed", "floating"] as const;
 export const RECOURSE_TYPES = ["non_recourse", "partial", "full"] as const;

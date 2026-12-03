@@ -9,56 +9,21 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth";
-import { cn, formatCurrency, formatDate, formatNumber, formatPercent, titleCase } from "@/lib/utils";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 
 import { useLoansByProperty, type LoanListItem } from "./api";
-import { CovenantStateBadge, LoanFormSheet } from "./loan-forms";
-
-function MaturityCell({ l }: { l: LoanListItem }) {
-  if (!l.maturity_on) return <span className="text-ink-3">—</span>;
-  const m = l.months_to_maturity;
-  const tone = m !== null && m <= 6 ? "font-medium text-negative" : l.in_refi_window ? "font-medium text-caution" : "text-ink-3";
-  return (
-    <div className="whitespace-nowrap">
-      <p className="text-ink">{formatDate(l.maturity_on)}</p>
-      <p className={cn("text-xs", tone)}>
-        {m === null ? "" : m < 0 ? "Matured" : `${formatNumber(m)} mo`}
-        {l.in_refi_window && m !== null && m >= 0 ? " · refi window" : ""}
-      </p>
-    </div>
-  );
-}
+import { LoanFormSheet } from "./loan-forms";
+import { RefinanceDate } from "./refinance-date";
 
 const columns: Column<LoanListItem>[] = [
-  {
-    id: "loan",
-    header: "Loan",
-    cell: (l) => (
-      <div className="min-w-[180px] max-w-[300px]">
-        <p className="truncate font-medium text-ink">{l.label}</p>
-        <p className="truncate text-xs text-ink-3">{titleCase(l.loan_type)}</p>
-      </div>
-    ),
-  },
+  { id: "loan", header: "Loan", cell: (l) => <p className="min-w-[160px] max-w-[280px] truncate font-medium text-ink">{l.label}</p> },
   { id: "lender", header: "Lender", cell: (l) => <span className="text-ink-2">{l.lender_name ?? "—"}</span> },
-  { id: "balance", header: "Balance", align: "right", cell: (l) => formatCurrency(l.current_balance) },
-  {
-    id: "rate",
-    header: "Rate",
-    align: "right",
-    cell: (l) => (
-      <div className="whitespace-nowrap">
-        <p>{formatPercent(l.rate, 2)}</p>
-        {l.rate_type === "floating" && <p className="text-xs text-ink-3">floating</p>}
-      </div>
-    ),
-  },
-  { id: "maturity", header: "Maturity", cell: (l) => <MaturityCell l={l} /> },
-  { id: "covenants", header: "Covenants", cell: (l) => <CovenantStateBadge state={l.covenant_state} /> },
+  { id: "amount", header: "Amount", align: "right", cell: (l) => formatCurrency(l.current_balance) },
   { id: "status", header: "Status", cell: (l) => <StatusBadge status={l.status} /> },
+  { id: "maturity", header: "Refinance date", cell: (l) => <RefinanceDate loan={l} /> },
 ];
 
-/** Property detail tab: loans secured by this property, with maturity countdown and covenant state. */
+/** Loans for one property, shown on the deal's Financing tab. */
 export function PropertyDebtTab({ propertyId }: { propertyId: string }) {
   const { can } = useAuth();
   const [creating, setCreating] = useState(false);
@@ -76,7 +41,7 @@ export function PropertyDebtTab({ propertyId }: { propertyId: string }) {
         </p>
         {can("debt", "create") && (
           <Button size="sm" onClick={() => setCreating(true)}>
-            <Plus /> New loan
+            <Plus /> New loan request
           </Button>
         )}
       </div>
@@ -92,11 +57,11 @@ export function PropertyDebtTab({ propertyId }: { propertyId: string }) {
             <EmptyState
               icon={<Landmark />}
               title="No loans"
-              description="Add a loan to track its terms, maturity, covenants and lender reporting."
+              description="Add a loan request to track the lender, follow-ups and refinance date."
               action={
                 can("debt", "create") ? (
                   <Button variant="primary" onClick={() => setCreating(true)}>
-                    <Plus /> New loan
+                    <Plus /> New loan request
                   </Button>
                 ) : undefined
               }

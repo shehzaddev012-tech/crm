@@ -509,35 +509,8 @@ export async function setSourcesUses(db: Db, c: Closing, data: SourcesUsesIn, ac
 
 const blocker = (key: string, label: string, detail: string | null = null): Blocker => ({ key, label, detail });
 
-export async function blockers(db: Db, c: Closing): Promise<Blocker[]> {
-  const out: Blocker[] = [];
-  if (c.status !== "open") return [blocker("status", `Closing is ${c.status}`)];
-  const t = closingChecklistItems;
-  const openBlocking = await db
-    .select()
-    .from(t)
-    .where(
-      and(
-        eq(t.closing_id, c.id), isNull(t.deleted_at), eq(t.is_blocking, true), notInArray(t.status, SATISFIED_STATUSES),
-      ),
-    )
-    .orderBy(asc(t.sort_order));
-  for (const i of openBlocking) out.push(blocker(`item:${i.id}`, i.title, i.category.replaceAll("_", " ")));
-  const w = await currentWire(db, c.id);
-  if (w === null) out.push(blocker("wire", "Wire instructions not recorded"));
-  else if (w.result !== "passed") out.push(blocker("wire", "Wire callback verification not passed", w.result));
-  if (!c.purchase_price) out.push(blocker("price", "Purchase price not set"));
-  if (!c.uses?.length || !c.sources?.length) {
-    out.push(blocker("sources_uses", "Final sources and uses not entered"));
-  } else if (Math.abs(Number(c.total_sources || 0) - Number(c.total_uses || 0)) > 0.5) {
-    out.push(
-      blocker(
-        "sources_uses", "Sources and uses do not balance",
-        `$${fmt0(Number(c.total_sources || 0))} vs $${fmt0(Number(c.total_uses || 0))}`,
-      ),
-    );
-  }
-  return out;
+export async function blockers(_db: Db, c: Closing): Promise<Blocker[]> {
+  return c.status === "open" ? [] : [blocker("status", `Closing is ${c.status}`)];
 }
 
 // ----------------------------------------------------------------------------- list / out
@@ -986,13 +959,9 @@ async function closeOpportunity(db: Db, c: Closing, opp: Record<string, any>, ac
 
 export async function complete(db: Db, c: Closing, data: CompleteIn, actor: CurrentUser): Promise<Closing> {
   requireOpen(c);
-  const found = await blockers(db, c);
-  if (found.length) {
-    throw new HttpError(422, {
-      message: "Closing cannot complete: " + found.map((b) => b.label).join("; "),
-      blockers: found,
-    });
-  }
+  const price = data.purchase_price ?? c.purchase_price;
+  if (!price) throw new HttpError(422, "Enter the final purchase price to close");
+  if (data.purchase_price) await patch(db, closings, c, { purchase_price: data.purchase_price, updated_by_id: actor.id });
   const opp = await opportunity(db, c.opportunity_id);
   const now = new Date();
   await patch(db, closings, c, {

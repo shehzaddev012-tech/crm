@@ -24,7 +24,7 @@ export const STAGE_LABELS: Record<string, string> = {
   due_diligence: "Due diligence",
   closing: "Closing",
   closed: "Closed",
-  dead: "Dead",
+  dead: "Not pursuing",
   nurture: "Nurture",
 };
 

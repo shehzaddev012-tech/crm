@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Circle, Info, X } from "lucide-react";
+import { Check, Circle, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -32,7 +32,7 @@ const EXTRA_FIELDS: Partial<Record<Stage, string[]>> = {
   screening: [],
   research: ["research_notes"],
   contact: ["next_action", "next_action_at"],
-  dead: ["dead_notes"],
+  dead: ["dead_reason", "dead_notes"],
   nurture: ["nurture_cadence_days", "next_action"],
 };
 
@@ -84,15 +84,8 @@ export function MoveStageDialog({
   const set = (f: string, v: unknown) => setValues((s) => ({ ...s, [f]: v }));
 
   const target = gates.data?.stages.find((s) => s.stage === toStage);
-  const requirements = useMemo(() => {
-    const reqs = [...(target?.requirements ?? [])];
-    // Price gap becomes required as soon as the user picks "price gap" in this dialog.
-    if (toStage === "dead" && current("dead_reason") === "price_gap" && !reqs.some((r) => r.key === "price_gap")) {
-      reqs.splice(1, 0, { key: "price_gap", label: "Price gap amount", met: false, blocking: true, detail: null, fields: ["price_gap"] });
-    }
-    return toStage === "dead" && current("dead_reason") !== "price_gap" ? reqs.filter((r) => r.key !== "price_gap") : reqs;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, toStage, values, full.data]);
+  // Only requirements that actually stop the move are shown; guidance items add inputs without being needed.
+  const requirements = useMemo(() => (target?.requirements ?? []).filter((r) => r.blocking), [target]);
 
   const satisfied = (r: Requirement): boolean => {
     const editable = r.fields.filter((f) => f !== "property_id");
@@ -104,6 +97,8 @@ export function MoveStageDialog({
   };
 
   const unmet = requirements.filter((r) => r.blocking && !satisfied(r));
+  const notPursuing = toStage === "dead";
+  const resuming = opportunity?.stage === "dead";
   const fields = Array.from(new Set([...requirements.flatMap((r) => r.fields), ...(toStage ? EXTRA_FIELDS[toStage] ?? [] : [])])).filter((f) => f !== "property_id");
   const needsOverride = unmet.length > 0;
   const canOverride = gates.data?.can_override ?? false;
@@ -118,7 +113,7 @@ export function MoveStageDialog({
       { id: opportunity.id, to_stage: toStage, fields: changed as OpportunityInput, override_reason: needsOverride ? overrideReason : null },
       {
         onSuccess: (o) => {
-          toast.success(`Moved to ${stageLabel(toStage)}${needsOverride ? " (override recorded)" : ""}`);
+          toast.success(notPursuing ? "Marked not pursuing" : resuming ? "Deal resumed" : `Moved to ${stageLabel(toStage)}${needsOverride ? " (override recorded)" : ""}`);
           onOpenChange(false);
           onMoved?.(o);
         },
@@ -136,18 +131,18 @@ export function MoveStageDialog({
       open={open}
       onOpenChange={onOpenChange}
       className="max-w-2xl"
-      title={`Move to ${stageLabel(toStage)}`}
-      description={opportunity ? `${opportunity.title} · currently ${stageLabel(opportunity.stage).toLowerCase()}` : undefined}
+      title={notPursuing ? "Mark not pursuing" : resuming ? "Resume deal" : `Move to ${stageLabel(toStage)}`}
+      description={opportunity ? (notPursuing ? `${opportunity.title}. You can resume it later.` : resuming ? `${opportunity.title} goes back to ${stageLabel(toStage).toLowerCase()}.` : `${opportunity.title} · currently ${stageLabel(opportunity.stage).toLowerCase()}`) : undefined}
       footer={
         <>
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button
             variant={needsOverride ? "danger" : "primary"}
             loading={move.isPending}
-            disabled={!target || (needsOverride && (!canOverride || overrideReason.trim().length < 3))}
+            disabled={!target || (notPursuing && !filled(current("dead_reason"))) || (needsOverride && (!canOverride || overrideReason.trim().length < 3))}
             onClick={submit}
           >
-            {needsOverride ? "Override and move" : `Move to ${stageLabel(toStage)}`}
+            {needsOverride ? "Override and move" : notPursuing ? "Mark not pursuing" : resuming ? "Resume deal" : `Move to ${stageLabel(toStage)}`}
           </Button>
         </>
       }
@@ -161,16 +156,13 @@ export function MoveStageDialog({
         <p className="text-sm text-ink-2">This opportunity cannot move to {stageLabel(toStage).toLowerCase()}.</p>
       ) : (
         <div className="space-y-4">
-          <div>
-            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink-3">Entry requirements</p>
+          {requirements.length > 0 && (
             <ul className="space-y-1.5">
               {requirements.map((r) => {
                 const ok = satisfied(r);
                 return (
                   <li key={r.key} className="flex items-start gap-2 text-sm">
-                    {!r.blocking ? (
-                      <Info className="mt-0.5 size-4 shrink-0 text-ink-3" />
-                    ) : ok ? (
+                    {ok ? (
                       <Check className="mt-0.5 size-4 shrink-0 text-positive" />
                     ) : r.fields.length ? (
                       <Circle className="mt-0.5 size-4 shrink-0 text-caution" />
@@ -178,21 +170,17 @@ export function MoveStageDialog({
                       <X className="mt-0.5 size-4 shrink-0 text-negative" />
                     )}
                     <div className="min-w-0">
-                      <p className={cn("text-ink", !ok && r.blocking && r.fields.length === 0 && "text-negative")}>
-                        {r.label}
-                        {!r.blocking && <span className="ml-1 text-xs text-ink-3">(informational)</span>}
-                      </p>
+                      <p className={cn("text-ink", !ok && r.fields.length === 0 && "text-negative")}>{r.label}</p>
                       {r.detail && <p className="text-xs text-ink-3">{r.detail}</p>}
                     </div>
                   </li>
                 );
               })}
-              {requirements.length === 0 && <li className="text-sm text-ink-3">No requirements for this stage.</li>}
             </ul>
-          </div>
+          )}
 
           {fields.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-line pt-4">
+            <div className="grid gap-3">
               {fields.map((f) => (
                 <StageFieldInput
                   key={f}

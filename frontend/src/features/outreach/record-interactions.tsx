@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, CalendarClock, CircleSlash, Mail, MapPin, MessageSquare, Phone, StickyNote, Users, FileText, Plus, MessagesSquare } from "lucide-react";
-import Link from "next/link";
+import { ArrowDownLeft, ArrowUpRight, CalendarClock, CircleSlash, Mail, MapPin, MessageSquare, Phone, StickyNote, Users, FileText, Plus, MessagesSquare, Upload } from "lucide-react";
 import { useState, type ComponentType } from "react";
 
 import { EmptyState } from "@/components/data/page";
@@ -9,11 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/misc";
-import { toQuery } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDate, formatDateTime, formatRelative, isOverdue } from "@/lib/utils";
 
 import { CHANNEL_LABELS, DISPOSITION_LABELS, DISPOSITION_TONES, formatDuration, useRecordInteractions, type Interaction, type RecordLinks } from "./api";
+import { ImportEmailDialog, type EmailTarget } from "./import-eml";
 import { LogInteractionSheet } from "./log-interaction-sheet";
 
 export const CHANNEL_ICONS: Record<string, ComponentType<{ className?: string }>> = {
@@ -41,7 +40,7 @@ export function InteractionItem({ it, showRecord }: { it: Interaction; showRecor
         </div>
         {(it.subject || it.summary) && (
           <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap text-sm text-ink-2">
-            {it.subject && <span className="font-medium text-ink">{it.subject} — </span>}
+            {it.subject && <span className="font-medium text-ink">{it.subject}{it.summary ? " — " : ""}</span>}
             {it.summary}
           </p>
         )}
@@ -56,7 +55,7 @@ export function InteractionItem({ it, showRecord }: { it: Interaction; showRecor
               {it.next_action_at && ` · ${formatDate(it.next_action_at)}`}
             </span>
           )}
-          {it.loop_closed && (
+          {it.loop_closed && it.closed_reason !== "Imported from a saved email" && (
             <span className="inline-flex items-center gap-1" title={it.closed_reason ?? undefined}>
               <CircleSlash className="size-3" /> Loop closed{it.closed_reason ? `: ${it.closed_reason}` : ""}
             </span>
@@ -78,13 +77,13 @@ export function InteractionList({ items, showRecord }: { items: Interaction[]; s
 }
 
 /** Compact interaction timeline + "Log interaction" for embedding on record pages. */
-export function RecordInteractions({ filter }: { filter: { person_id?: string; organization_id?: string; property_id?: string; opportunity_id?: string } }) {
+export function RecordInteractions({ filter, emailImport }: { filter: { person_id?: string; organization_id?: string; property_id?: string; opportunity_id?: string }; emailImport?: EmailTarget }) {
+  const [importing, setImporting] = useState(false);
   const { can } = useAuth();
   const [open, setOpen] = useState(false);
   const links: RecordLinks = filter;
-  const { data, isLoading } = useRecordInteractions(links, 10);
+  const { data, isLoading } = useRecordInteractions(links, 100);
   const items = data?.items ?? [];
-  const viewAll = `/interactions${toQuery(links as Record<string, string | undefined>)}`;
 
   return (
     <Card>
@@ -93,10 +92,10 @@ export function RecordInteractions({ filter }: { filter: { person_id?: string; o
         description={data ? `${data.total} logged` : undefined}
         actions={
           <>
-            {data && data.total > items.length && (
-              <Link href={viewAll} className="text-xs font-medium text-accent hover:underline">
-                View all
-              </Link>
+            {emailImport && can("outreach", "create") && can("documents", "create") && (
+              <Button size="sm" onClick={() => setImporting(true)}>
+                <Upload /> Import .eml
+              </Button>
             )}
             {can("outreach", "create") && (
               <Button size="sm" onClick={() => setOpen(true)}>
@@ -119,7 +118,8 @@ export function RecordInteractions({ filter }: { filter: { person_id?: string; o
           <InteractionList items={items} showRecord={!filter.person_id} />
         )}
       </div>
-      <LogInteractionSheet open={open} onOpenChange={setOpen} defaults={filter} />
+      <LogInteractionSheet open={open} onOpenChange={setOpen} defaults={emailImport?.links ?? filter} />
+      {importing && <ImportEmailDialog open onOpenChange={setImporting} target={emailImport} />}
     </Card>
   );
 }

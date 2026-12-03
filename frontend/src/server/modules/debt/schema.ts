@@ -12,7 +12,7 @@ import { properties } from "../properties/schema";
 // NOT NULL ON DELETE CASCADE foreign key (typed as non-nullable, unlike the generic fk() helper)
 const fkReq = (column: string, ref: () => AnyPgColumn) => uuid(column).notNull().references(ref, { onDelete: "cascade" });
 
-export const LOAN_STATUSES = ["active", "paid_off", "defeased", "refinanced", "default"] as const;
+export const LOAN_STATUSES = ["requested", "quoted", "approved", "active", "paid_off", "defeased", "refinanced", "default"] as const;
 export const LOAN_TYPES = [
   "senior", "mezzanine", "bridge", "construction", "cmbs", "agency", "bank", "life_company", "seller_financing", "other",
 ] as const;

@@ -106,6 +106,7 @@ export type CallbackIn = z.infer<typeof callbackIn>;
 
 export const completeIn = z.object({
   closed_on: isoDate,
+  purchase_price: z.number().positive().nullish(),
   note: z.string().max(4000).nullish().transform((v) => v ?? null),
 });
 export type CompleteIn = z.infer<typeof completeIn>;

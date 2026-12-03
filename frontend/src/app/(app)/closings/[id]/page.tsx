@@ -1,64 +1,45 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, ChevronLeft, Lock, Pencil, RefreshCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronLeft, Pencil, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { UserPicker } from "@/components/data/entity-picker";
-import { EmptyState, FieldGrid, FieldItem } from "@/components/data/page";
+import { EmptyState } from "@/components/data/page";
 import { RecordTimeline } from "@/components/data/timeline";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
+import { RecordDocuments } from "@/features/documents/record-documents";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Card, CardBody } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, Sheet } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
-import { Progress, Skeleton, TabList, TabPanel, Tabs, Tooltip } from "@/components/ui/misc";
+import { Skeleton, TabList, TabPanel, Tabs } from "@/components/ui/misc";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatCurrency, formatDate, formatDateTime, formatNumber, isOverdue, titleCase, toNumber } from "@/lib/utils";
+import { formatCurrency, formatDate, isOverdue, toNumber } from "@/lib/utils";
 
-import { useClosing, useClosingMutation, wireTone, type Closing } from "@/features/closing/api";
-import { ChecklistPanel } from "@/features/closing/checklist-panel";
-import { HandoffPanel, PostCloseAuditPanel, SnapshotView } from "@/features/closing/post-close";
-import { SourcesUsesEditor } from "@/features/closing/sources-uses";
-import { WirePanel } from "@/features/closing/wire-panel";
+import { useClosing, useClosingMutation, type Closing } from "@/features/closing/api";
 
 function EditSheet({ c, open, onOpenChange }: { c: Closing; open: boolean; onOpenChange: (v: boolean) => void }) {
-  const [f, setF] = useState({ scheduled_closing_on: "", hold_thesis: "", business_plan: "", target_hold_years: "", notes: "" });
+  const [scheduled, setScheduled] = useState("");
+  const [notes, setNotes] = useState("");
   const [coordinator, setCoordinator] = useState<string | null>(null);
-  const [manager, setManager] = useState<string | null>(null);
   const save = useClosingMutation(c.id, (body: unknown) => api.patch<Closing>(`/closings/${c.id}`, body));
   const frozen = c.status !== "open";
 
   useEffect(() => {
     if (open) {
-      setF({
-        scheduled_closing_on: c.scheduled_closing_on ?? "",
-        hold_thesis: c.hold_thesis ?? "",
-        business_plan: c.business_plan ?? "",
-        target_hold_years: c.target_hold_years?.toString() ?? "",
-        notes: c.notes ?? "",
-      });
+      setScheduled(c.scheduled_closing_on ?? "");
+      setNotes(c.notes ?? "");
       setCoordinator(c.coordinator_id);
-      setManager(c.manager_id);
     }
   }, [open, c]);
 
   const submit = () => {
-    const body = frozen
-      ? { notes: f.notes || null }
-      : {
-          scheduled_closing_on: f.scheduled_closing_on || null,
-          hold_thesis: f.hold_thesis || null,
-          business_plan: f.business_plan || null,
-          target_hold_years: toNumber(f.target_hold_years),
-          notes: f.notes || null,
-          coordinator_id: coordinator,
-          manager_id: manager,
-        };
+    const body = frozen ? { notes: notes || null } : { scheduled_closing_on: scheduled || null, notes: notes || null, coordinator_id: coordinator };
     save.mutate(body, { onSuccess: () => { toast.success("Closing updated"); onOpenChange(false); }, onError: (e) => toast.error(errorMessage(e)) });
   };
 
@@ -67,7 +48,7 @@ function EditSheet({ c, open, onOpenChange }: { c: Closing; open: boolean; onOpe
       open={open}
       onOpenChange={onOpenChange}
       title="Edit closing"
-      description={frozen ? "Completed closings are frozen; only notes can change." : "Carry-forward fields travel to the asset at completion."}
+      description={frozen ? "Completed closings are frozen; only notes can change." : undefined}
       footer={
         <>
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>
@@ -78,15 +59,11 @@ function EditSheet({ c, open, onOpenChange }: { c: Closing; open: boolean; onOpe
       <div className="space-y-4">
         {!frozen && (
           <>
-            <Field label="Scheduled closing date"><Input type="date" value={f.scheduled_closing_on} onChange={(e) => setF({ ...f, scheduled_closing_on: e.target.value })} /></Field>
+            <Field label="Scheduled closing date"><Input type="date" value={scheduled} onChange={(e) => setScheduled(e.target.value)} /></Field>
             <Field label="Closing coordinator"><UserPicker value={coordinator} onChange={setCoordinator} /></Field>
-            <Field label="Responsible asset manager"><UserPicker value={manager} onChange={setManager} /></Field>
-            <Field label="Hold thesis"><Textarea rows={3} value={f.hold_thesis} onChange={(e) => setF({ ...f, hold_thesis: e.target.value })} /></Field>
-            <Field label="Business plan"><Textarea rows={3} value={f.business_plan} onChange={(e) => setF({ ...f, business_plan: e.target.value })} /></Field>
-            <Field label="Target hold (years)"><Input inputMode="decimal" value={f.target_hold_years} onChange={(e) => setF({ ...f, target_hold_years: e.target.value })} /></Field>
           </>
         )}
-        <Field label="Notes"><Textarea rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+        <Field label="Notes"><Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
     </Sheet>
   );
@@ -94,12 +71,14 @@ function EditSheet({ c, open, onOpenChange }: { c: Closing; open: boolean; onOpe
 
 function CompleteDialog({ c, open, onOpenChange }: { c: Closing; open: boolean; onOpenChange: (v: boolean) => void }) {
   const [closedOn, setClosedOn] = useState("");
+  const [price, setPrice] = useState("");
   const [note, setNote] = useState("");
   const complete = useClosingMutation(c.id, (body: unknown) => api.post<Closing>(`/closings/${c.id}/complete`, body));
   useEffect(() => {
     if (open) {
       setClosedOn(c.scheduled_closing_on ?? new Date().toISOString().slice(0, 10));
       setNote("");
+      setPrice(c.purchase_price?.toString() ?? "");
     }
   }, [open, c]);
   return (
@@ -107,20 +86,20 @@ function CompleteDialog({ c, open, onOpenChange }: { c: Closing; open: boolean; 
       open={open}
       onOpenChange={onOpenChange}
       title="Complete closing"
-      description="Writes the immutable transaction snapshot, creates the owned asset, generates the operations handoff and schedules the 90-day audit."
+      description="The property moves to Closed properties. You can reopen it later."
       footer={
         <>
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button
             variant="primary"
-            disabled={!closedOn}
+            disabled={!closedOn || !toNumber(price)}
             loading={complete.isPending}
             onClick={() =>
               complete.mutate(
-                { closed_on: closedOn, note: note || null },
+                { closed_on: closedOn, purchase_price: toNumber(price), note: note || null },
                 {
                   onSuccess: (r) => {
-                    toast.success(r.asset_pending ? "Closed — asset conversion pending retry" : "Closed — asset created and handed off");
+                    toast.success(r.asset_pending ? "Closed. Asset record still pending." : "Property closed");
                     onOpenChange(false);
                   },
                   onError: (e) => toast.error(errorMessage(e)),
@@ -135,126 +114,10 @@ function CompleteDialog({ c, open, onOpenChange }: { c: Closing; open: boolean; 
     >
       <div className="space-y-3">
         <Field label="Closed on" required><Input type="date" value={closedOn} onChange={(e) => setClosedOn(e.target.value)} /></Field>
+        <Field label="Final purchase price ($)" required><Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
         <Field label="Note"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </div>
     </Dialog>
-  );
-}
-
-function Overview({ c, onTab }: { c: Closing; onTab: (t: string) => void }) {
-  const blockingItems = c.blockers.filter((b) => b.key.startsWith("item:"));
-  return (
-    <div className="grid gap-5 lg:grid-cols-3">
-      <div className="space-y-5 lg:col-span-2">
-        {c.status === "open" && (
-          <Card>
-            <CardHeader
-              title="Readiness"
-              description={c.can_complete ? "All controls satisfied" : "The closing cannot complete until these are resolved"}
-              actions={c.can_complete ? <Badge tone="green" dot>Ready</Badge> : <Badge tone="red" dot>{c.blockers.length} blocking</Badge>}
-            />
-            <CardBody className="space-y-2">
-              {c.can_complete ? (
-                <p className="text-sm text-ink-2">Blocking checklist items are done, wire instructions passed independent callback, and sources equal uses.</p>
-              ) : (
-                <ul className="space-y-1.5 text-sm">
-                  {c.blockers.map((b) => (
-                    <li key={b.key} className="flex items-start gap-2">
-                      <Lock className="mt-0.5 size-3.5 shrink-0 text-negative" />
-                      <button
-                        className="text-left text-ink hover:underline"
-                        onClick={() => onTab(b.key === "wire" ? "wire" : b.key === "sources_uses" || b.key === "price" ? "sources" : "checklist")}
-                      >
-                        {b.label}
-                        {b.detail && <span className="ml-1.5 text-xs text-ink-3">{titleCase(b.detail)}</span>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {blockingItems.length > 0 && <p className="pt-1 text-xs text-ink-3">{blockingItems.length} blocking checklist item(s) open.</p>}
-            </CardBody>
-          </Card>
-        )}
-        {c.asset_pending && (
-          <div className="flex items-start gap-3 rounded-lg border border-caution/30 bg-caution-soft p-3 text-sm">
-            <AlertTriangle className="mt-0.5 size-4 text-caution" />
-            <div>
-              <p className="font-medium text-caution">Asset conversion pending</p>
-              <p className="mt-0.5 text-ink-2">{c.asset_error ?? "The asset could not be created at completion."} Use Retry asset conversion once resolved.</p>
-            </div>
-          </div>
-        )}
-        <Card>
-          <CardHeader title="Transaction" />
-          <CardBody>
-            <FieldGrid cols={3}>
-              <FieldItem label="Purchase price">{c.purchase_price != null ? formatCurrency(c.purchase_price) : null}</FieldItem>
-              <FieldItem label="Basis">{c.basis != null ? formatCurrency(c.basis) : null}</FieldItem>
-              <FieldItem label="Sources / uses">{c.total_sources != null || c.total_uses != null ? `${formatCurrency(c.total_sources)} / ${formatCurrency(c.total_uses)}` : null}</FieldItem>
-              <FieldItem label="Scheduled">{formatDate(c.scheduled_closing_on)}</FieldItem>
-              <FieldItem label="Closed on">{c.closed_on ? formatDate(c.closed_on) : null}</FieldItem>
-              <FieldItem label="Completed">{c.completed_at ? formatDateTime(c.completed_at) : null}</FieldItem>
-            </FieldGrid>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader title="Carried forward to the asset" description="Capital structure, hold thesis, approved underwriting and responsible manager" />
-          <CardBody>
-            <FieldGrid cols={2}>
-              <FieldItem label="Asset manager">{c.manager_name}</FieldItem>
-              <FieldItem label="Target hold">{c.target_hold_years != null ? `${formatNumber(c.target_hold_years, 1)} years` : null}</FieldItem>
-              <FieldItem label="Equity">{c.capital_structure?.equity != null ? formatCurrency(c.capital_structure.equity) : null}</FieldItem>
-              <FieldItem label="Debt">{c.capital_structure?.debt != null ? formatCurrency(c.capital_structure.debt) : null}</FieldItem>
-            </FieldGrid>
-            {(c.hold_thesis || c.business_plan) && (
-              <dl className="mt-4 space-y-3 border-t border-line pt-4 text-sm">
-                {c.hold_thesis && (<div><dt className="text-xs text-ink-3">Hold thesis</dt><dd className="mt-0.5 whitespace-pre-wrap text-ink-2">{c.hold_thesis}</dd></div>)}
-                {c.business_plan && (<div><dt className="text-xs text-ink-3">Business plan</dt><dd className="mt-0.5 whitespace-pre-wrap text-ink-2">{c.business_plan}</dd></div>)}
-              </dl>
-            )}
-          </CardBody>
-        </Card>
-      </div>
-      <div className="space-y-5">
-        <Card>
-          <CardHeader title="Controls" />
-          <CardBody className="space-y-4 text-sm">
-            <div>
-              <div className="mb-1.5 flex items-center justify-between text-xs text-ink-3">
-                <span>Checklist</span>
-                <span className="tabular">{c.items_done}/{c.items_total}</span>
-              </div>
-              <Progress value={c.items_total ? (c.items_done / c.items_total) * 100 : 0} />
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-ink-2">Blocking items open</span>
-              <Badge tone={c.blocking_open ? "red" : "green"}>{c.blocking_open}</Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-ink-2">Wire verification</span>
-              <Badge tone={wireTone(c.wire_status)} dot>{c.wire_status === "missing" ? "Not recorded" : titleCase(c.wire_status)}</Badge>
-            </div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader title="People" />
-          <CardBody>
-            <FieldGrid cols={1}>
-              <FieldItem label="Coordinator">{c.coordinator_name}</FieldItem>
-              <FieldItem label="Asset manager">{c.manager_name}</FieldItem>
-              <FieldItem label="90-day audit due">{c.audit_due_on ? formatDate(c.audit_due_on) : null}</FieldItem>
-            </FieldGrid>
-          </CardBody>
-        </Card>
-        {c.notes && (
-          <Card>
-            <CardHeader title="Notes" />
-            <CardBody><p className="whitespace-pre-wrap text-sm text-ink-2">{c.notes}</p></CardBody>
-          </Card>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -267,8 +130,8 @@ function ClosingDetail({ id }: { id: string }) {
   const retry = useClosingMutation(id, () => api.post<Closing>(`/closings/${id}/retry-asset`));
   const reopen = useClosingMutation(id, () => api.post<Closing>(`/closings/${id}/reopen`));
   const [reopening, setReopening] = useState(false);
-  const tab = url.get("tab") ?? "overview";
-  const setTab = (v: string) => url.set({ tab: v === "overview" ? null : v });
+  const tab = url.get("tab") ?? "documents";
+  const setTab = (v: string) => url.set({ tab: v === "documents" ? null : v });
 
   if (isLoading) {
     return (
@@ -283,7 +146,6 @@ function ClosingDetail({ id }: { id: string }) {
     return <EmptyState title="Closing not found" description={errorMessage(error)} action={<Link href="/closings"><Button>Back to closings</Button></Link>} />;
   }
 
-  const completeReasons = c.status !== "open" ? `Closing is ${c.status}` : c.blockers.map((b) => b.label).join(" · ");
   const title = c.opportunity_title ?? "Closing";
 
   return (
@@ -296,7 +158,6 @@ function ClosingDetail({ id }: { id: string }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={c.status} />
-            {c.status === "open" && (c.can_complete ? <Badge tone="green" dot>Ready to close</Badge> : <Badge tone="red" dot><Lock className="size-3" />Blocked</Badge>)}
             {c.asset_pending && <Badge tone="amber">Asset pending</Badge>}
           </div>
           <h1 className="mt-3 text-[40px] font-semibold leading-tight tracking-tight text-ink">{title}</h1>
@@ -330,13 +191,9 @@ function ClosingDetail({ id }: { id: string }) {
             <Button onClick={() => setReopening(true)}>Reopen property</Button>
           )}
           {c.status === "open" && can("closing", "approve") && (
-            <Tooltip content={c.can_complete ? null : `Cannot complete: ${completeReasons}`}>
-              <span>
-                <Button variant="primary" disabled={!c.can_complete} onClick={() => setCompleting(true)}>
-                  <CheckCircle2 /> Complete closing
-                </Button>
-              </span>
-            </Tooltip>
+            <Button variant="primary" onClick={() => setCompleting(true)}>
+              <CheckCircle2 /> Complete closing
+            </Button>
           )}
         </div>
       </div>
@@ -353,12 +210,15 @@ function ClosingDetail({ id }: { id: string }) {
           <dd className="mt-1 text-2xl font-semibold tabular text-ink">{c.purchase_price != null ? formatCurrency(c.purchase_price) : "Not recorded"}</dd>
         </div>
         <div className="py-4 sm:pl-6">
-          <dt className="text-xs text-ink-3">Checklist</dt>
-          <dd className="mt-1 text-2xl font-semibold tabular text-ink">
-            {c.items_done} of {c.items_total} done
-          </dd>
+          <dt className="text-xs text-ink-3">Coordinator</dt>
+          <dd className="mt-1 text-2xl font-semibold text-ink">{c.coordinator_name ?? "Unassigned"}</dd>
         </div>
       </dl>
+
+      {c.notes && <p className="mt-4 whitespace-pre-wrap text-sm text-ink-2">{c.notes}</p>}
+      {c.asset_pending && (
+        <p className="mt-4 flex items-center gap-2 text-sm text-caution"><AlertTriangle className="size-4" /> {c.asset_error ?? "The asset record could not be created."}</p>
+      )}
 
       <div className="h-6" />
 
@@ -366,7 +226,7 @@ function ClosingDetail({ id }: { id: string }) {
         open={reopening}
         onOpenChange={setReopening}
         title="Reopen this property?"
-        description="The closing goes back to open and the deal returns to the closing stage. The checklist, documents and email history stay as they are."
+        description="The closing goes back to open and the deal returns to the closing stage. Documents and email history stay as they are."
         confirmLabel="Reopen property"
         loading={reopen.isPending}
         onConfirm={() =>
@@ -383,27 +243,18 @@ function ClosingDetail({ id }: { id: string }) {
         <TabList
           className="mb-5"
           tabs={[
-            { value: "overview", label: "Overview" },
-            { value: "checklist", label: "Checklist", count: c.blocking_open || undefined },
-            { value: "wire", label: "Wire verification" },
-            { value: "sources", label: "Sources & uses" },
-            { value: "handoff", label: "Handoff" },
-            { value: "snapshot", label: "Snapshot" },
-            { value: "audit", label: "Post-close audit" },
+            { value: "documents", label: "Documents" },
             ...(c.property_id ? [{ value: "emails", label: "Email timeline" }] : []),
             { value: "activity", label: "Activity" },
           ]}
         />
-        <TabPanel value="overview"><Overview c={c} onTab={setTab} /></TabPanel>
-        <TabPanel value="checklist"><ChecklistPanel closing={c} /></TabPanel>
-        <TabPanel value="wire"><WirePanel closing={c} /></TabPanel>
-        <TabPanel value="sources"><SourcesUsesEditor closing={c} /></TabPanel>
-        <TabPanel value="handoff"><HandoffPanel closing={c} /></TabPanel>
-        <TabPanel value="snapshot"><SnapshotView closing={c} /></TabPanel>
-        <TabPanel value="audit"><PostCloseAuditPanel closing={c} /></TabPanel>
+        <TabPanel value="documents"><RecordDocuments entityType="closing" entityId={c.id} /></TabPanel>
         {c.property_id && (
           <TabPanel value="emails">
-            <RecordInteractions filter={{ property_id: c.property_id }} />
+            <RecordInteractions
+              filter={{ property_id: c.property_id }}
+              emailImport={{ links: { property_id: c.property_id, opportunity_id: c.opportunity_id }, document: { entity_type: "closing", entity_id: c.id } }}
+            />
           </TabPanel>
         )}
         <TabPanel value="activity">
