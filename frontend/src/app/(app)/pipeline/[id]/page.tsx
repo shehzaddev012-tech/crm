@@ -26,7 +26,8 @@ import { RecordDocuments } from "@/features/documents/record-documents";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
 import {
   DEAD_REASON_LABELS,
-  STAGES,
+  ACTIVE_STAGES,
+  PROGRESSION,
   stageLabel,
   useDeleteOpportunity,
   useGates,
@@ -286,6 +287,10 @@ function OpportunityDetail({ id }: { id: string }) {
   // Resuming goes back to the stage the deal was in when it was set aside.
   const setAside = (stageEvents ?? []).filter((e) => e.to_stage === "dead").sort((a, b) => b.at.localeCompare(a.at))[0]?.from_stage;
   const resumeTo: Stage = setAside && !["dead", "nurture", "closed"].includes(setAside) ? setAside : "sourced";
+  // A deal moves one step at a time: the menu offers only the next stage and the one before.
+  const step = ACTIVE_STAGES.indexOf(o.stage);
+  const forward: Stage = step >= 0 ? PROGRESSION[step + 1] : "sourced";
+  const back: Stage | null = step > 0 ? ACTIVE_STAGES[step - 1] : null;
   const overdue = !!o.next_action_at && isOverdue(o.next_action_at);
   const setTab = (t: string) => url.set({ tab: t === "overview" ? null : t });
   const place = [o.property_label, o.property_city, o.property_state].filter(Boolean).join(", ");
@@ -341,11 +346,8 @@ function OpportunityDetail({ id }: { id: string }) {
                 <MenuSeparator />
                 {o.stage !== "dead" && (
                   <>
-                    {STAGES.filter((s) => s !== o.stage && s !== "dead" && s !== "nurture").map((s) => (
-                      <MenuItem key={s} onSelect={() => setMoveTo(s)}>
-                        Move to {stageLabel(s).toLowerCase()}
-                      </MenuItem>
-                    ))}
+                    <MenuItem onSelect={() => setMoveTo(forward)}>Move to {stageLabel(forward).toLowerCase()}</MenuItem>
+                    {back && <MenuItem onSelect={() => setMoveTo(back)}>Back to {stageLabel(back).toLowerCase()}</MenuItem>}
                     <MenuSeparator />
                   </>
                 )}
