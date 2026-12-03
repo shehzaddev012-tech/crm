@@ -172,18 +172,14 @@ export interface Digest {
 /** Where a polymorphic related record lives in the app. */
 /** Detail route per related record type; every module's tasks/alerts link back to their source record. */
 const RELATED_ROUTES: Record<string, (id: string) => string> = {
-  property: (id) => `/properties/${id}`,
   person: (id) => `/people/${id}`,
   organization: (id) => `/organizations/${id}`,
   opportunity: (id) => `/pipeline/${id}`,
-  task: (id) => `/tasks?task=${id}`,
   parcel: (id) => `/parcels/${id}`,
   territory: (id) => `/territories/${id}`,
   buy_box: (id) => `/buy-boxes/${id}`,
   document: (id) => `/documents/${id}`,
-  uw_model: (id) => `/underwriting/${id}`,
   comp_set: (id) => `/comps/sets/${id}`,
-  offer: (id) => `/offers/${id}`,
   contract: (id) => `/contracts/${id}`,
   closing: (id) => `/closings/${id}`,
   asset: (id) => `/assets/${id}`,

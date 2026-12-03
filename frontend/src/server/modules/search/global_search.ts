@@ -5,7 +5,6 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import type { CurrentUser } from "../../core/deps";
 import type { Db } from "../../db";
 import { organizations, people } from "../contacts/schema";
-import { parcels } from "../parcels/schema";
 import { opportunities } from "../pipeline/schema";
 import { properties } from "../properties/schema";
 
@@ -31,19 +30,7 @@ function sources(): Source[] {
   const o = opportunities;
   const pe = people;
   const og = organizations;
-  const pa = parcels;
   return [
-    {
-      type: "property", module: "properties", table: p,
-      columns: {
-        id: p.id, name: p.name, address_line: p.address_line, city: p.city, county: p.county, state: p.state,
-        normalized_address: p.normalized_address,
-      },
-      searchable: ["name", "address_line", "city", "county", "normalized_address"],
-      title: (r) => r.name || r.address_line,
-      subtitle: (r) => join(r.name ? r.address_line : null, r.city, r.state),
-      href: (r) => `/properties/${r.id}`,
-    },
     {
       type: "opportunity", module: "pipeline", table: o,
       columns: { id: o.id, title: o.title, stage: o.stage },
@@ -67,14 +54,6 @@ function sources(): Source[] {
       title: (r) => r.name,
       subtitle: (r) => join(r.legal_name !== r.name ? r.legal_name : null, r.city, r.state),
       href: (r) => `/organizations/${r.id}`,
-    },
-    {
-      type: "parcel", module: "parcels", table: pa,
-      columns: { id: pa.id, apn: pa.apn, apn_normalized: pa.apn_normalized, situs_address: pa.situs_address, county: pa.county },
-      searchable: ["apn", "apn_normalized", "situs_address", "county"],
-      title: (r) => `APN ${r.apn}`,
-      subtitle: (r) => join(r.situs_address, r.county),
-      href: (r) => `/parcels/${r.id}`,
     },
   ];
 }

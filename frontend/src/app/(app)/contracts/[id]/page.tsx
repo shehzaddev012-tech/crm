@@ -244,9 +244,9 @@ function ContractDetail({ id }: { id: string }) {
         title={c.title}
         description={
           c.property_id ? (
-            <Link href={`/properties/${c.property_id}`} className="hover:underline">
+            <span>
               {c.property_label ?? "Property"}
-            </Link>
+            </span>
           ) : undefined
         }
         meta={

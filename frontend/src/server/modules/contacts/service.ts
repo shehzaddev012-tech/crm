@@ -13,7 +13,6 @@ import { utcnow } from "../../core/security";
 import type { Db } from "../../db";
 import { get, insert, patch, raw } from "../../db/orm";
 import { checkSend } from "../compliance/service";
-import { ownershipInterests } from "../ownership/schema";
 import { properties } from "../properties/schema";
 import { interactionsRef, opportunitiesRef, tasksRef } from "./refs";
 import {
@@ -982,43 +981,8 @@ export async function relationshipMetrics(db: Db, kind: string, eid: string) {
 
 export async function context(db: Db, kind: string, eid: string) {
   const via = kind === "person" ? await linkedOrgIds(db, eid) : new Map<string, string>();
-  const oi = ownershipInterests;
-  let ownerCond: SQL | undefined;
-  if (kind === "person") {
-    ownerCond = eq(oi.owner_person_id, eid);
-    if (via.size) ownerCond = or(ownerCond, inArray(oi.owner_organization_id, [...via.keys()]));
-  } else {
-    ownerCond = eq(oi.owner_organization_id, eid);
-  }
   const t = today();
-  const rows = await db
-    .select({
-      oi,
-      pid: properties.id, pname: properties.name, paddr: properties.address_line, pcity: properties.city,
-      pstate: properties.state, ptype: properties.property_type,
-    })
-    .from(oi)
-    .innerJoin(properties, eq(properties.id, oi.property_id))
-    .where(and(ownerCond, isNull(oi.deleted_at), isNull(properties.deleted_at)))
-    .orderBy(sql`${oi.effective_to} is null desc`, sql`${oi.effective_from} desc nulls last`);
-  const props = rows.map((r) => {
-    const viaId = kind === "person" && r.oi.owner_organization_id ? r.oi.owner_organization_id : null;
-    return {
-      interest_id: r.oi.id,
-      property_id: r.pid,
-      property_label: r.pname || r.paddr,
-      city: r.pcity,
-      state: r.pstate,
-      property_type: r.ptype,
-      role: r.oi.role,
-      interest_pct: r.oi.interest_pct,
-      effective_from: r.oi.effective_from,
-      effective_to: r.oi.effective_to,
-      is_current: r.oi.effective_to === null || r.oi.effective_to > t,
-      via_organization_id: viaId,
-      via_organization_name: viaId ? (via.get(viaId) ?? null) : null,
-    };
-  });
+  const props: Array<Record<string, unknown>> = [];
 
   let ocond: SQL | undefined;
   if (kind === "person") {

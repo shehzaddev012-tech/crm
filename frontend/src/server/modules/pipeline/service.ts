@@ -19,8 +19,6 @@ import { utcnow } from "../../core/security";
 import type { Db } from "../../db";
 import { get as ormGet, insert, patch, raw } from "../../db/orm";
 import { users } from "../auth/schema";
-import { buyboxEvaluations } from "../buybox/schema";
-import { evaluateProperty } from "../buybox/service";
 import { organizations, people } from "../contacts/schema";
 import { interactions } from "../outreach/schema";
 import { properties } from "../properties/schema";
@@ -178,19 +176,6 @@ type GateCheck = (db: Db, o: Opportunity) => Promise<Requirement[]>;
 
 async function gateSourced(db: Db, o: Opportunity): Promise<Requirement[]> {
   const reqs = [req("property", "Linked to a property", o.property_id !== null, { fields: ["property_id"], blocking: true })];
-  let met = false;
-  let detail = "Property not yet evaluated against any active buy box";
-  if (o.property_id) {
-    const rows = await db
-      .select({ result: buyboxEvaluations.result })
-      .from(buyboxEvaluations)
-      .where(and(eq(buyboxEvaluations.property_id, o.property_id), eq(buyboxEvaluations.is_current, true)));
-    if (rows.length) {
-      met = true;
-      detail = [...new Set(rows.map((r) => label(r.result)))].sort().join(", ");
-    }
-  }
-  reqs.push(req("buybox", "Current buy box evaluation", met, { detail, blocking: false }));
   if (o.property_id) {
     const p = await ormGet(db, properties, o.property_id);
     if (p) {
@@ -699,21 +684,8 @@ export async function saveThresholds(db: Db, values: Record<string, number>, act
 
 // ----------------------------------------------------------------------------- mutations
 
-async function defaultResearchFields(db: Db, o: Pick<Opportunity, "property_id">): Promise<string[]> {
-  if (!o.property_id) return [];
-  const fields = new Set<string>();
-  const rows = await db
-    .select({ mf: buyboxEvaluations.missing_fields })
-    .from(buyboxEvaluations)
-    .where(
-      and(
-        eq(buyboxEvaluations.property_id, o.property_id),
-        eq(buyboxEvaluations.is_current, true),
-        eq(buyboxEvaluations.result, "insufficient_data"),
-      ),
-    );
-  for (const r of rows) for (const f of r.mf ?? []) fields.add(f);
-  return [...fields].sort();
+async function defaultResearchFields(_db: Db, _o: Pick<Opportunity, "property_id">): Promise<string[]> {
+  return [];
 }
 
 /** Closed opportunity -> property becomes an owned asset. */
@@ -763,6 +735,24 @@ async function followUpIfNeeded(db: Db, o: Opportunity, stage: string, actor: Cu
   });
 }
 
+/** A dated next step on a deal also becomes a task for the deal lead, so it shows up on Home. */
+async function syncNextStepTask(db: Db, o: Pick<Opportunity, "id" | "title" | "owner_id" | "next_action" | "next_action_at">, actor: CurrentUser): Promise<void> {
+  if (!o.next_action || !o.next_action_at) return;
+  const due = new Date(o.next_action_at);
+  await createTask(db, {
+    title: o.next_action,
+    assignee_id: o.owner_id,
+    due_at: due,
+    task_type: "follow_up",
+    related_type: "opportunity",
+    related_id: o.id,
+    related_label: o.title,
+    source: "pipeline",
+    idempotency_key: `pipeline-next-step:${o.id}:${o.next_action}:${due.toISOString()}`,
+    actor_id: actor.id,
+  });
+}
+
 export async function create(db: Db, data: OpportunityCreate, actor: CurrentUser, { force = false } = {}): Promise<Opportunity> {
   const p = await ormGet(db, properties, data.property_id);
   if (!p || p.deleted_at) throw new HttpError(404, "Property not found");
@@ -776,13 +766,6 @@ export async function create(db: Db, data: OpportunityCreate, actor: CurrentUser
       existing: existing.map((o) => ({ id: String(o.id), title: o.title, stage: o.stage })),
     });
   }
-
-  // Sourced requires a current buy box evaluation: run one now if the property has none yet.
-  const [{ n: hasEval }] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(buyboxEvaluations)
-    .where(and(eq(buyboxEvaluations.property_id, p.id), eq(buyboxEvaluations.is_current, true)));
-  if (!hasEval) await evaluateProperty(db, p.id, { trigger: "opportunity_created", actor_id: actor.id });
 
   const now = utcnow();
   const { override_reason, title, ...rest } = data;
@@ -810,6 +793,7 @@ export async function create(db: Db, data: OpportunityCreate, actor: CurrentUser
     ip_address: actor.ip_address,
   });
   await events.emit(db, "opportunity.created", { opportunity_id: o.id, actor });
+  await syncNextStepTask(db, o, actor);
   await db.commit();
   return o;
 }
@@ -833,6 +817,7 @@ export async function update(db: Db, o: Opportunity, data: OpportunityUpdate, ac
   await audit.record(db, {
     actor, action: "opportunity.updated", entity_type: ENTITY, entity_id: o.id, changes, ip_address: actor.ip_address,
   });
+  if ("next_action" in changes || "next_action_at" in changes) await syncNextStepTask(db, next, actor);
   await db.commit();
   return o;
 }

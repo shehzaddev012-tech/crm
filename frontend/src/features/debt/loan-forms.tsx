@@ -222,9 +222,8 @@ export function LoanFormSheet({
           </section>
         )}
 
-        <Section title="Identity">
+        <Section title="Loan request">
           <Field label="Loan name" className="col-span-2"><Input {...bind("name")} placeholder="e.g. Senior loan – Main & 5th" /></Field>
-          <Field label="Loan number"><Input {...bind("loan_number")} /></Field>
           <Field label="Status"><Select {...bind("status")} options={opts(LOAN_STATUSES)} /></Field>
           <Field label="Property" className="col-span-2">
             <PropertyPicker value={ids.property_id} onChange={(id) => setIds((s) => ({ ...s, property_id: id }))} />
@@ -233,15 +232,20 @@ export function LoanFormSheet({
             <OrganizationPicker value={ids.lender_organization_id} onChange={(id) => setIds((s) => ({ ...s, lender_organization_id: id }))} />
           </Field>
           <Field label="Lender name" hint="Used when no organization is linked"><Input {...bind("lender_name")} /></Field>
-          <Field label="Loan type"><Select {...bind("loan_type")} options={opts(LOAN_TYPES)} /></Field>
-          <Field label="Owner"><UserPicker value={ids.owner_id} onChange={(id) => setIds((s) => ({ ...s, owner_id: id }))} /></Field>
         </Section>
 
         <Section title="Balance & dates">
-          <Field label="Original balance ($)"><Input {...bind("original_balance")} inputMode="decimal" /></Field>
-          <Field label="Current balance ($)"><Input {...bind("current_balance")} inputMode="decimal" /></Field>
-          <Field label="Originated on"><Input type="date" {...bind("originated_on")} /></Field>
+          <Field label="Loan amount ($)"><Input {...bind("current_balance")} inputMode="decimal" /></Field>
           <Field label="Maturity date"><Input type="date" {...bind("maturity_on")} /></Field>
+        </Section>
+
+        <Disclosure label="More loan terms" hint="rate, loan number, type, owner, hedging, recourse, prepayment, notes">
+        <Section title="Loan details">
+          <Field label="Loan number"><Input {...bind("loan_number")} /></Field>
+          <Field label="Loan type"><Select {...bind("loan_type")} options={opts(LOAN_TYPES)} /></Field>
+          <Field label="Owner"><UserPicker value={ids.owner_id} onChange={(id) => setIds((s) => ({ ...s, owner_id: id }))} /></Field>
+          <Field label="Original balance ($)"><Input {...bind("original_balance")} inputMode="decimal" /></Field>
+          <Field label="Originated on"><Input type="date" {...bind("originated_on")} /></Field>
         </Section>
 
         <Section title="Rate & amortization">
@@ -258,7 +262,6 @@ export function LoanFormSheet({
           <Field label="Interest-only (months)"><Input {...bind("io_months")} inputMode="numeric" /></Field>
         </Section>
 
-        <Disclosure label="More loan terms" hint="hedging, recourse, prepayment, notes">
         {form.rate_type === "floating" && (
           <Section title="Hedging">
             <Field label="Cap strike (%)"><Input {...bind("cap_strike")} inputMode="decimal" /></Field>

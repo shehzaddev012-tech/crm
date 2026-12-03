@@ -2,7 +2,7 @@
 
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, BookOpen, LogOut, Menu as MenuIcon, Search, X } from "lucide-react";
+import { BookOpen, LogOut, Menu as MenuIcon, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
@@ -15,28 +15,6 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ADMIN_ITEMS, SECTIONS, isActivePath, sectionFor, type NavItem } from "@/lib/nav";
 import { cn, initials } from "@/lib/utils";
-
-function AlertBell() {
-  const { can } = useAuth();
-  const { data } = useQuery({
-    queryKey: ["alerts", "summary"],
-    queryFn: () => api.get<{ open: number; critical: number }>("/alerts/summary"),
-    enabled: can("tasks"),
-    refetchInterval: 60_000,
-    retry: false,
-  });
-  const count = data?.open ?? 0;
-  return (
-    <Link href="/tasks" className="relative rounded-md p-2 text-[#d4d0ce] hover:text-white" aria-label="Tasks and alerts">
-      <Bell className="size-[18px]" />
-      {count > 0 && (
-        <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white tabular">
-          {count > 99 ? "99+" : count}
-        </span>
-      )}
-    </Link>
-  );
-}
 
 function AccountMenu() {
   const { user, can, signOut } = useAuth();
@@ -156,7 +134,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link href="/guide" className="hidden items-center gap-2 px-2 text-sm text-[#f3efeb] hover:text-[#ffaf8d] md:flex">
               <BookOpen className="size-[17px]" /> Guide
             </Link>
-            <AlertBell />
             <AccountMenu />
           </div>
         </div>

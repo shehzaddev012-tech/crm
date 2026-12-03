@@ -18,14 +18,11 @@ import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatCurrency, formatDate, formatDateTime, formatPercent, formatRelative, isOverdue, titleCase } from "@/lib/utils";
 
-import { ContractFormSheet } from "@/features/contracts/contract-form";
 import { DDTab } from "@/features/contracts/dd-tab";
 import { useContract, useContractsFor } from "@/features/contracts/api";
 import { RecordCriticalDates } from "@/features/contracts/record-critical-dates";
 import { PropertyDebtTab } from "@/features/debt/property-debt-tab";
 import { RecordDocuments } from "@/features/documents/record-documents";
-import { OfferCreateSheet } from "@/features/offers/offer-form";
-import { OpportunityOffersPanel } from "@/features/offers/opportunity-offers-panel";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
 import {
   DEAD_REASON_LABELS,
@@ -41,7 +38,9 @@ import {
   type ReactivationTypeSpec,
   type Stage,
 } from "@/features/pipeline/api";
-import { DealFactsCard, useDealFacts } from "@/features/pipeline/deal-facts";
+import { CommissionDialog, DealFactsCard, useDealFacts } from "@/features/pipeline/deal-facts";
+import { StartChecklistDialog } from "@/features/contracts/start-checklist";
+import { QuickLoiDialog } from "@/features/offers/quick-loi";
 import { MoveStageDialog } from "@/features/pipeline/move-dialog";
 import { OpportunityEditSheet } from "@/features/pipeline/opportunity-form";
 import { PROPERTY_TYPE_LABELS, useProperty } from "@/features/properties/api";
@@ -174,8 +173,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** The few numbers people look for first, kept beside every tab. */
-function DealSummary({ o }: { o: Opportunity }) {
+function DealSummary({ o, editable = false }: { o: Opportunity; editable?: boolean }) {
   const { can } = useAuth();
+  const [addingCommission, setAddingCommission] = useState(false);
   const { data: prop } = useProperty(o.property_id ?? "");
   const facts = useDealFacts(o.id);
   const gross = (facts.data?.commissions ?? []).reduce((sum, c) => sum + (c.gross ?? 0), 0);
@@ -191,12 +191,23 @@ function DealSummary({ o }: { o: Opportunity }) {
           <Fact label="Estimated value">{o.estimated_value != null ? formatCurrency(o.estimated_value) : null}</Fact>
           <Fact label="Net operating income">{prop?.noi != null ? formatCurrency(prop.noi) : null}</Fact>
           <Fact label="Cap rate">{o.cap_rate != null ? formatPercent(o.cap_rate, 2) : null}</Fact>
-          {can("commissions") && <Fact label="Commission">{gross > 0 ? formatCurrency(gross) : "Not recorded"}</Fact>}
+          {can("commissions") && (
+            <Fact label="Commission">
+              {gross > 0 ? (
+                formatCurrency(gross)
+              ) : editable ? (
+                <button type="button" onClick={() => setAddingCommission(true)} className="font-medium text-accent hover:underline">Add commission</button>
+              ) : (
+                "Not recorded"
+              )}
+            </Fact>
+          )}
           <Fact label="Due diligence deadline">{o.dd_deadline ? formatDate(o.dd_deadline) : null}</Fact>
           <Fact label="Closing date">{o.closing_date ? formatDate(o.closing_date) : null}</Fact>
           <Fact label="Deal lead">{o.owner_name}</Fact>
         </dl>
       </CardBody>
+      {addingCommission && <CommissionDialog id={o.id} open={addingCommission} onOpenChange={setAddingCommission} />}
     </Card>
   );
 }
@@ -255,7 +266,7 @@ function ChecklistSection({ o, editable }: { o: Opportunity; editable: boolean }
           />
         </Card>
       )}
-      <ContractFormSheet open={starting} onOpenChange={setStarting} propertyId={o.property_id ?? undefined} opportunityId={o.id} />
+      <StartChecklistDialog open={starting} onOpenChange={setStarting} deal={o} />
     </div>
   );
 }
@@ -311,9 +322,9 @@ function OpportunityDetail({ id }: { id: string }) {
             <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-2">
               <MapPin className="size-4 text-ink-3" />
               {o.property_id ? (
-                <Link href={`/properties/${o.property_id}`} className="hover:text-accent hover:underline">
+                <span>
                   {place}
-                </Link>
+                </span>
               ) : (
                 place
               )}
@@ -453,7 +464,6 @@ function OpportunityDetail({ id }: { id: string }) {
                   )}
                 </CardBody>
               </Card>
-              {can("offers") && <OpportunityOffersPanel opportunityId={id} />}
               <NextGate o={o} onMove={setMoveTo} />
               {can("documents") && <RecordDocuments entityType="opportunity" entityId={id} />}
               {(o.notes || o.underwriting_notes || o.research_notes) && (
@@ -511,7 +521,7 @@ function OpportunityDetail({ id }: { id: string }) {
         </div>
 
         <aside className="space-y-6">
-          <DealSummary o={o} />
+          <DealSummary o={o} editable={editable} />
           <DealContact o={o} />
           {editable && (
             <button onClick={() => setEditing(true)} className="text-sm font-medium text-accent hover:underline">
@@ -522,7 +532,7 @@ function OpportunityDetail({ id }: { id: string }) {
       </div>
 
       <MoveStageDialog open={!!moveTo} onOpenChange={(v) => !v && setMoveTo(null)} opportunity={o} toStage={moveTo} />
-      {editable && <OfferCreateSheet open={creatingLoi} onOpenChange={setCreatingLoi} opportunityId={id} onCreated={(x) => router.push(`/offers/${x.id}`)} />}
+      {editable && creatingLoi && <QuickLoiDialog open={creatingLoi} onOpenChange={setCreatingLoi} deal={o} seller={o.primary_person_label} />}
       {editable && <OpportunityEditSheet open={editing} onOpenChange={setEditing} opportunity={o} />}
       <ConfirmDialog
         open={deleting}

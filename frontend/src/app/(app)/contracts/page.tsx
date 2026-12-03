@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FileSignature, Plus } from "lucide-react";
+import { FileSignature } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 
@@ -19,7 +19,6 @@ import { useAuth } from "@/lib/auth";
 import { cn, formatCurrency, formatDate, formatRelative, titleCase } from "@/lib/utils";
 
 import { CONTRACT_STATUSES, CONTRACT_TYPE_LABELS, CONTRACT_TYPES, useUserOptions, type ContractFacets, type ContractListItem } from "@/features/contracts/api";
-import { ContractFormSheet } from "@/features/contracts/contract-form";
 
 const STATUS_TONES = { draft: "neutral", executed: "green", closed: "sky", terminated: "red" } as const;
 
@@ -111,7 +110,6 @@ function ContractsView() {
   const { can } = useAuth();
   const list = useListQuery<ContractListItem>("contracts", "/contracts");
   const { url } = list;
-  const [creating, setCreating] = useState(false);
   const cols = useColumnVisibility("contracts", columns);
   const { data: users } = useUserOptions();
   const userName = (id: string) => users?.find((u) => u.id === id)?.full_name ?? "Unknown user";
@@ -144,20 +142,8 @@ function ContractsView() {
   return (
     <>
       <PageHeader
-        title="Contracts & due diligence"
-        description="Executed agreements turned into accountable deadlines and a diligence command center."
-        actions={
-          <>
-            <Link href="/critical-dates">
-              <Button>Critical dates</Button>
-            </Link>
-            {can("contracts", "create") && (
-              <Button variant="primary" onClick={() => setCreating(true)}>
-                <Plus /> New contract
-              </Button>
-            )}
-          </>
-        }
+        title="Checklists"
+        description="Every property's diligence checklist in one place. Open a deal to work its checklist."
       />
       <ListCard
         toolbar={
@@ -170,7 +156,7 @@ function ContractsView() {
                 </>
               }
             >
-              <SearchInput value={url.get("q") ?? ""} onChange={(q) => url.set({ q })} placeholder="Search contracts…" />
+              <SearchInput value={url.get("q") ?? ""} onChange={(q) => url.set({ q })} placeholder="Search checklists…" />
               <FacetFilter
                 label="Status"
                 options={CONTRACT_STATUSES.map((s) => ({ value: s, label: titleCase(s), count: facets?.status[s] ?? 0 }))}
@@ -218,20 +204,12 @@ function ContractsView() {
           empty={
             <EmptyState
               icon={<FileSignature />}
-              title={hasFilters ? "No contracts match these filters" : "No contracts yet"}
-              description={hasFilters ? "Try removing a filter or broadening your search." : "Record an agreement to generate its critical dates and diligence checklist."}
-              action={
-                can("contracts", "create") && !hasFilters ? (
-                  <Button variant="primary" onClick={() => setCreating(true)}>
-                    <Plus /> New contract
-                  </Button>
-                ) : undefined
-              }
+              title={hasFilters ? "No checklists match these filters" : "No checklists yet"}
+              description={hasFilters ? "Try removing a filter or broadening your search." : "Start one from a deal: open the deal, choose Checklist, then Start checklist."}
             />
           }
         />
       </ListCard>
-      <ContractFormSheet open={creating} onOpenChange={setCreating} />
     </>
   );
 }

@@ -18,21 +18,21 @@ const WALKS = [
   {
     title: "Prepare a letter of intent",
     body: "On an active deal choose Create LOI, confirm the buyer, price and terms, then download it as a Word file or merge it into your own Word template.",
-    href: "/offers",
-    cta: "Open Offers & LOIs",
+    href: "/pipeline",
+    cta: "Open Deals",
   },
   {
     title: "Log an owner call",
     body: "Open the deal's Activity tab, log what the owner said and set the next step. It shows up on Home when it is due.",
-    href: "/interactions",
-    cta: "Open Email & calls",
+    href: "/pipeline",
+    cta: "Open Deals",
   },
 ];
 
 const AREAS = [
   ["Home", "What needs attention today, who owns it and when it is due."],
-  ["Deals", "Active acquisitions, plus Properties, Offers, Checklists, Financing and Commissions."],
-  ["Contacts", "People and companies, each tied to their properties and deals. Lenders have their own list."],
+  ["Deals", "Active acquisitions, with their checklists and financing."],
+  ["Contacts", "People tied to their properties and deals. Lenders and documents have their own lists."],
   ["Closed properties", "Each closing with its terms, documents and email history. A closed property can be reopened."],
 ];
 

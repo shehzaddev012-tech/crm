@@ -135,10 +135,10 @@ export function AddDealSheet({ open, onOpenChange }: { open: boolean; onOpenChan
             <ul className="mt-2 space-y-1">
               {duplicates.map((d) => (
                 <li key={d.id}>
-                  <Link href={`/properties/${d.id}`} className="font-medium text-accent hover:underline">
+                  <span className="font-medium text-accent">
                     {d.address_line}
                     {d.city ? `, ${d.city}` : ""}
-                  </Link>{" "}
+                  </span>{" "}
                   <span className="text-ink-3">· {titleCase(d.status)}</span>
                 </li>
               ))}

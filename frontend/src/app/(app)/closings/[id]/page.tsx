@@ -195,8 +195,6 @@ function Overview({ c, onTab }: { c: Closing; onTab: (t: string) => void }) {
               <FieldItem label="Scheduled">{formatDate(c.scheduled_closing_on)}</FieldItem>
               <FieldItem label="Closed on">{c.closed_on ? formatDate(c.closed_on) : null}</FieldItem>
               <FieldItem label="Completed">{c.completed_at ? formatDateTime(c.completed_at) : null}</FieldItem>
-              <FieldItem label="Accepted offer">{c.offer_id ? <Link href={`/offers/${c.offer_id}`} className="text-accent hover:underline">Open offer</Link> : null}</FieldItem>
-              <FieldItem label="Approved underwriting">{c.uw_model_id ? <Link href={`/underwriting/${c.uw_model_id}`} className="text-accent hover:underline">Open model</Link> : null}</FieldItem>
             </FieldGrid>
           </CardBody>
         </Card>
@@ -305,7 +303,7 @@ function ClosingDetail({ id }: { id: string }) {
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-2">
             {c.property_label ? (
               c.property_id ? (
-                <Link href={`/properties/${c.property_id}`} className="hover:text-accent hover:underline">{c.property_label}</Link>
+                <span>{c.property_label}</span>
               ) : (
                 c.property_label
               )

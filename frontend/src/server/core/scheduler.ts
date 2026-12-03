@@ -35,7 +35,6 @@ function jobs(): Job[] {
     { key: "assets.watchlist", everyMinutes: 720, run: async (db, a) => (await import("../modules/assets/service")).scanWatchlist(db, a) },
     { key: "operations.scan", everyMinutes: 720, run: async (db, a) => (await import("../modules/operations/service")).runScan(db, a) },
     { key: "maintenance.pm", everyMinutes: 720, run: async (db, a) => (await import("../modules/maintenance/service")).generatePmWorkOrders(db, a) },
-    { key: "dealroom.compliance", everyMinutes: 720, run: async (db, a) => (await import("../modules/dealroom/service")).scanCompliance(db, a) },
     {
       key: "receivables.delinquency",
       everyMinutes: 720,
@@ -47,7 +46,6 @@ function jobs(): Job[] {
     },
     { key: "commissions.forecast_snapshot", everyMinutes: 1440, run: async (db, a) => (await import("../modules/commissions/service")).ensureSnapshot(db, a) },
     { key: "investors.report_schedules", everyMinutes: 1440, run: async (db, a) => (await import("../modules/investors/service")).runDueSchedules(db, today(), a) },
-    { key: "brokerage.seller_reports", everyMinutes: 1440, run: async (db, a) => (await import("../modules/brokerage/service")).runDueReports(db, a) },
     { key: "webhooks.deliver", everyMinutes: 5, run: async (db, a) => (await import("../modules/platform/service")).deliverPending(db, a) },
   ];
 }

@@ -33,7 +33,7 @@ const ACTIONS = [
 ];
 
 const ENTITY_ROUTES: Record<string, string> = {
-  user: "/admin/users", property: "/properties", person: "/people", organization: "/organizations", import_job: "/imports",
+  user: "/admin/users", person: "/people", organization: "/organizations", import_job: "/imports",
 };
 
 function show(value: unknown): string {

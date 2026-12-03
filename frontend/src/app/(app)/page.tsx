@@ -22,7 +22,6 @@ interface Page<T> {
 const DAY = 86_400_000;
 
 const RELATED_BASE: Record<string, string> = {
-  property: "/properties",
   person: "/people",
   organization: "/organizations",
   opportunity: "/pipeline",
@@ -162,7 +161,7 @@ function UpcomingDates({ query }: { query: string }) {
         <ul className="mt-3 divide-y divide-line border-y border-line">
           {items.map((d) => (
             <li key={d.id}>
-              <Link href="/critical-dates" className="group flex items-center gap-4 py-3">
+              <div className="group flex items-center gap-4 py-3">
                 <span className="grid w-11 shrink-0 place-items-center rounded-lg border border-line bg-surface py-1 leading-none">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">{formatDate(d.due_on, "MMM")}</span>
                   <span className="mt-0.5 text-lg font-semibold text-ink">{formatDate(d.due_on, "dd")}</span>
@@ -171,8 +170,7 @@ function UpcomingDates({ query }: { query: string }) {
                   <span className="block truncate text-[15px] font-semibold text-ink">{d.label}</span>
                   <span className="block truncate text-sm text-ink-3">{d.property_label ?? d.related_label}</span>
                 </span>
-                <ChevronRight className="size-4 shrink-0 text-ink-3 group-hover:text-ink" />
-              </Link>
+              </div>
             </li>
           ))}
         </ul>

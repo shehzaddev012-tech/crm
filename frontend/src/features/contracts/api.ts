@@ -66,11 +66,9 @@ export function relatedHref(d: { related_type: string; related_id: string; prope
   const routes: Record<string, string> = {
     contract: "/contracts",
     opportunity: "/pipeline",
-    property: "/properties",
-    underwriting: "/underwriting",
   };
   if (routes[d.related_type]) return `${routes[d.related_type]}/${d.related_id}`;
-  return d.property_id ? `/properties/${d.property_id}` : null;
+  return null;
 }
 
 export const SEVERITIES = ["low", "medium", "high", "critical"] as const;

@@ -1,5 +1,6 @@
 "use client";
 
+import { RecordDocuments } from "@/features/documents/record-documents";
 import { AlertTriangle, ClipboardList, ClipboardPaste, Flag, Lock, MoreHorizontal, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -176,6 +177,12 @@ function DDItemSheet({ open, onOpenChange, contractId, item, items }: { open: bo
           </div>
         </Field>
       </form>
+      {item && (
+        <div className="mt-6 border-t border-line pt-4">
+          <h3 className="mb-2 text-sm font-semibold text-ink">Files</h3>
+          <RecordDocuments entityType="dd_item" entityId={item.id} />
+        </div>
+      )}
     </Sheet>
   );
 }

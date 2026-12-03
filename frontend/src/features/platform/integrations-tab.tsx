@@ -50,11 +50,8 @@ export function IntegrationsTab() {
 
   return (
     <>
-      <p className="mb-4 max-w-3xl text-sm text-ink-2">
-        Every external system sits behind an internal provider interface, so a vendor can be replaced without changing business logic. Credentials are encrypted at rest and only ever shown masked.
-      </p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {data?.map((cat) => (
+        {data?.filter((cat) => cat.key === "email_calendar").map((cat) => (
           <Card key={cat.key} className="flex flex-col">
             <CardHeader
               title={cat.label}

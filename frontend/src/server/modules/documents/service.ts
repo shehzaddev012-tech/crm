@@ -155,13 +155,14 @@ const TARGETS: Record<string, () => Promise<Target>> = {
   lease: async () => ({ table: (await import("../leases/schema")).leases, label: (r) => r.tenant_name }),
   loan: async () => ({ table: (await import("../debt/schema")).loans, label: (r) => r.lender_name }),
   contract: async () => ({ table: (await import("../contracts/schema")).contracts, label: (r) => r.title }),
+  dd_item: async () => ({ table: (await import("../contracts/schema")).ddItems, label: (r) => r.title }),
   asset: async () => ({ table: (await import("../assets/schema")).assets, label: () => null }),
   uw_model: async () => ({ table: (await import("../underwriting/schema")).uwModels, label: (r) => r.name }),
 };
 // Linked records are only shown to users who can view the owning module.
 const LINK_MODULES: Record<string, string> = {
   property: "properties", person: "contacts", organization: "contacts", opportunity: "pipeline",
-  offer: "offers", contract: "contracts", closing: "closing", asset: "assets", lease: "leases",
+  offer: "offers", contract: "contracts", dd_item: "contracts", closing: "closing", asset: "assets", lease: "leases",
   loan: "debt", disposition: "dispositions", work_order: "maintenance", vendor: "operations",
   capital_project: "operations", insurance_policy: "operations", capital_partner: "investors",
   listing: "brokerage", brokerage_deal: "brokerage", uw_model: "underwriting",

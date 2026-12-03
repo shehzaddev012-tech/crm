@@ -20,7 +20,7 @@ const propColumns: Column<Prop & { id: string }>[] = [
     header: "Property",
     cell: (p) => (
       <div className="min-w-[200px]">
-        <Link href={`/properties/${p.property_id}`} className="font-medium text-ink hover:underline">{p.property_label}</Link>
+        <span className="font-medium text-ink">{p.property_label}</span>
         <p className="text-xs text-ink-3">{[p.city, p.state].filter(Boolean).join(", ") || "—"}</p>
       </div>
     ),
@@ -101,7 +101,7 @@ export function ContextPanel({ kind, id }: { kind: EntityKind; id: string }) {
                     </div>
                     {i.summary && <p className="mt-1 line-clamp-2 text-sm text-ink-2">{i.summary}</p>}
                     <div className="mt-1 flex gap-3 text-xs">
-                      {i.property_id && <Link href={`/properties/${i.property_id}`} className="text-accent hover:underline">Property</Link>}
+                      {i.property_id && <span className="text-accent">Property</span>}
                       {i.opportunity_id && <Link href={`/pipeline/${i.opportunity_id}`} className="text-accent hover:underline">Opportunity</Link>}
                       {i.loop_closed === false && i.next_action_at && (
                         <span className={cn(isOverdue(i.next_action_at) ? "text-negative" : "text-ink-3")}>Follow-up {formatRelative(i.next_action_at)}</span>

@@ -31,6 +31,7 @@ export const DOC_CLASS_LABELS: Record<string, string> = {
   entity: "Entity",
   correspondence: "Correspondence",
   contract: "Contract",
+  dd_item: "Checklist item",
   loi: "LOI",
   other: "Other",
 };
@@ -72,11 +73,9 @@ export const PICKER_ENDPOINTS: Record<string, { endpoint: string; label: (r: Rec
 };
 
 const RECORD_ROUTES: Record<string, string> = {
-  property: "/properties",
   person: "/people",
   organization: "/organizations",
   opportunity: "/pipeline",
-  uw_model: "/underwriting",
 };
 
 export function recordHref(entityType: string, entityId: string): string | null {

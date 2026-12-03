@@ -1,8 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Mail, Pencil, Phone } from "lucide-react";
-import Link from "next/link";
+import { Mail, Pencil, Phone, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -10,7 +9,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Input } from "@/components/ui/input";
+import { Field, Input, Select } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -122,11 +121,72 @@ function TenancyDialog({ id, open, onOpenChange, facts }: { id: string; open: bo
   );
 }
 
+
+const SIDES = [
+  { value: "buyer", label: "Buyer side" },
+  { value: "listing", label: "Listing side" },
+  { value: "tenant", label: "Tenant side" },
+  { value: "landlord", label: "Landlord side" },
+  { value: "dual", label: "Both sides" },
+];
+
+export function CommissionDialog({ id, open, onOpenChange }: { id: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const [gross, setGross] = useState("");
+  const [side, setSide] = useState("buyer");
+  const [expected, setExpected] = useState("");
+  const save = useMutation({
+    mutationFn: async () => {
+      const opp = await api.get<{ title: string; property_id: string | null; owner_id: string | null }>(`/opportunities/${id}`);
+      return api.post("/commissions", {
+        title: opp.title,
+        agent_id: opp.owner_id ?? user?.id,
+        property_id: opp.property_id,
+        side,
+        gross: Number(gross),
+        expected_close_on: expected || null,
+        participants: [],
+        deductions: [],
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["deal-facts", id] });
+      toast.success("Commission recorded");
+      onOpenChange(false);
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Add commission"
+      description="Record the commission for this deal. It shows here under Deal facts."
+      footer={
+        <>
+          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="primary" type="submit" form="commission-form" loading={save.isPending} disabled={!(Number(gross) > 0)}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <form id="commission-form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="grid gap-3 sm:grid-cols-2">
+        <Field label="Commission ($)" required><Input type="number" min="0" step="0.01" value={gross} onChange={(e) => setGross(e.target.value)} /></Field>
+        <Field label="Side"><Select value={side} onChange={(e) => setSide(e.target.value)} options={SIDES} /></Field>
+        <Field label="Expected close" className="sm:col-span-2"><Input type="date" value={expected} onChange={(e) => setExpected(e.target.value)} /></Field>
+      </form>
+    </Dialog>
+  );
+}
+
 /** Commission and tenancy for one deal: the facts a team member looks for first. */
 export function DealFactsCard({ opportunityId, editable, parts = ["commission", "tenancy"] }: { opportunityId: string; editable: boolean; parts?: ("commission" | "tenancy")[] }) {
   const { can } = useAuth();
   const { data, isLoading } = useDealFacts(opportunityId);
   const [editing, setEditing] = useState(false);
+  const [addingCommission, setAddingCommission] = useState(false);
 
   if (isLoading || !data) return <Skeleton className="h-48 w-full" />;
   const t = data.tenancy;
@@ -147,15 +207,15 @@ export function DealFactsCard({ opportunityId, editable, parts = ["commission", 
             <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-3">Commission</h4>
             {data.commissions.length === 0 ? (
               <p className="text-sm text-ink-3">
-                No commission recorded for this property yet.{" "}
-                <Link href="/commissions" className="text-accent hover:underline">Open commissions</Link>
+                No commission recorded yet.{" "}
+                {editable && <button type="button" onClick={() => setAddingCommission(true)} className="font-medium text-accent hover:underline">Add commission</button>}
               </p>
             ) : (
               <ul className="divide-y divide-line border-y border-line">
                 {data.commissions.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                     <div className="min-w-0">
-                      <Link href="/commissions" className="font-medium text-ink hover:text-accent hover:underline">{c.title}</Link>
+                      <span className="font-medium text-ink">{c.title}</span>
                       <p className="text-xs text-ink-3">
                         {[c.agent, c.side ? `${c.side} side` : null, c.expected_close_on ? `expected ${formatDate(c.expected_close_on)}` : null].filter(Boolean).join(" · ")}
                       </p>
@@ -231,6 +291,7 @@ export function DealFactsCard({ opportunityId, editable, parts = ["commission", 
           </>
         )}
       </CardBody>
+      {addingCommission && <CommissionDialog id={opportunityId} open={addingCommission} onOpenChange={setAddingCommission} />}
       {editing && <TenancyDialog id={opportunityId} open={editing} onOpenChange={setEditing} facts={t} />}
     </Card>
   );

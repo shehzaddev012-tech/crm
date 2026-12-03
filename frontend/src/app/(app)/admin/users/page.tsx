@@ -11,15 +11,13 @@ import { SavedViewsMenu } from "@/components/data/saved-views";
 import { TableFooter } from "@/components/data/table-footer";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Avatar, TabList, Tabs } from "@/components/ui/misc";
+import { Avatar } from "@/components/ui/misc";
 import { useListQuery } from "@/hooks/use-list-query";
 import { useUrlState } from "@/hooks/use-url-state";
 import { useAuth } from "@/lib/auth";
 import { formatRelative, titleCase } from "@/lib/utils";
 
 import { USER_STATUSES, useRoles, useTeams, type AdminUser } from "@/features/admin/api";
-import { CredentialsPanel } from "@/features/admin/credentials";
-import { TeamsPanel } from "@/features/admin/teams";
 import { UserFormSheet } from "@/features/admin/user-form";
 
 function UsersTab() {
@@ -148,15 +146,13 @@ function UsersTab() {
 function UsersView() {
   const router = useRouter();
   const { can } = useAuth();
-  const url = useUrlState();
-  const tab = url.get("tab") ?? "users";
   const [creating, setCreating] = useState(false);
 
   return (
     <>
       <PageHeader
         title="Users & access"
-        description="Who can sign in, their role, team and manager, and the integrations allowed to call the API."
+        description="Who can sign in and what each person can open."
         actions={
           can("users", "create") && (
             <Button variant="primary" onClick={() => setCreating(true)}>
@@ -166,19 +162,7 @@ function UsersView() {
           )
         }
       />
-      <Tabs value={tab} onValueChange={(v) => url.replaceAll({ tab: v === "users" ? null : v })}>
-        <TabList
-          className="mb-5"
-          tabs={[
-            { value: "users", label: "Users" },
-            { value: "teams", label: "Teams" },
-            { value: "credentials", label: "Service credentials" },
-          ]}
-        />
-      </Tabs>
-      {tab === "users" && <UsersTab />}
-      {tab === "teams" && <TeamsPanel />}
-      {tab === "credentials" && <CredentialsPanel />}
+      <UsersTab />
 
       <UserFormSheet open={creating} onOpenChange={setCreating} onSaved={(u) => router.push(`/admin/users/${u.id}`)} />
     </>
