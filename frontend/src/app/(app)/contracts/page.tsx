@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FileSignature } from "lucide-react";
+import { FileSignature, Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 
@@ -18,6 +18,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatCurrency, formatDate, formatRelative, titleCase } from "@/lib/utils";
 
+import { StartChecklistDialog } from "@/features/contracts/start-checklist";
 import { CONTRACT_STATUSES, CONTRACT_TYPE_LABELS, CONTRACT_TYPES, useUserOptions, type ContractFacets, type ContractListItem } from "@/features/contracts/api";
 
 const STATUS_TONES = { draft: "neutral", executed: "green", closed: "sky", terminated: "red" } as const;
@@ -108,6 +109,7 @@ const columns: Column<ContractListItem>[] = [
 
 function ContractsView() {
   const { can } = useAuth();
+  const [creating, setCreating] = useState(false);
   const list = useListQuery<ContractListItem>("contracts", "/contracts");
   const { url } = list;
   const cols = useColumnVisibility("contracts", columns);
@@ -143,7 +145,14 @@ function ContractsView() {
     <>
       <PageHeader
         title="Checklists"
-        description="Every property's diligence checklist in one place. Open a deal to work its checklist."
+        description="Every property's diligence checklist in one place. Open one to work its items."
+        actions={
+          can("contracts", "create") ? (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              <Plus /> New checklist
+            </Button>
+          ) : undefined
+        }
       />
       <ListCard
         toolbar={
@@ -205,11 +214,12 @@ function ContractsView() {
             <EmptyState
               icon={<FileSignature />}
               title={hasFilters ? "No checklists match these filters" : "No checklists yet"}
-              description={hasFilters ? "Try removing a filter or broadening your search." : "Start one from a deal: open the deal, choose Checklist, then Start checklist."}
+              description={hasFilters ? "Try removing a filter or broadening your search." : "Choose New checklist, then pick the deal and lease type."}
             />
           }
         />
       </ListCard>
+      {creating && <StartChecklistDialog open onOpenChange={setCreating} />}
     </>
   );
 }
