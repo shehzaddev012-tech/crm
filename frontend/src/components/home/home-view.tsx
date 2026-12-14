@@ -6,8 +6,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ContextBar } from "@/components/context-bar";
 import { dueLabel, matches, searchTerm, shortDate } from "@/lib/dates";
-import type { HomeData, HomeRow, Scope } from "@/lib/home-types";
+import type { HomeData, HomeDeal, HomeRow, Scope } from "@/lib/home-types";
 
+import { DealsTable } from "./deals-table";
 import { DateRow, PriorityCard, QueueRow, responsibility } from "./rows";
 
 const SESSION_ENDED = "Your session ended. Sign in again.";
@@ -83,7 +84,9 @@ export function HomeView({ canViewTeam }: { canViewTeam: boolean }) {
     if (!data) return null;
     const keep = (r: HomeRow) =>
       matches(query, r.title, r.propertyName, r.propertyCity, r.assetType, r.stage, r.assignee, r.waitingOn, responsibility(r), r.due, r.due && shortDate(r.due), dueLabel(r.due, data.today));
-    return { attention: data.attention.filter(keep), upcoming: data.upcoming.filter(keep) };
+    const keepDeal = (d: HomeDeal) =>
+      matches(query, d.propertyName, d.propertyCity, d.assetType, d.stage, d.lead, d.waitingOn, d.nextAction, d.nextAssignee, d.nextDue, d.nextDue && shortDate(d.nextDue), dueLabel(d.nextDue, data.today));
+    return { attention: data.attention.filter(keep), upcoming: data.upcoming.filter(keep), deals: data.deals.filter(keepDeal) };
   }, [data, query]);
 
   const clear = () => {
@@ -106,11 +109,11 @@ export function HomeView({ canViewTeam }: { canViewTeam: boolean }) {
         <button type="button" className="wv-clear" onClick={() => void refetch()}>Try again</button>
       </div>
     );
-  } else if (!visible.attention.length && !visible.upcoming.length) {
+  } else if (!visible.attention.length && !visible.upcoming.length && !visible.deals.length) {
     body = query ? (
       <Empty title="No matching work" detail="Try a property, person, or date." onClear={clear} />
     ) : (
-      <Empty title="No open tasks or upcoming dates" detail={scope === "mine" ? "Tasks assigned to you with a due date appear here." : "Deals with a scheduled task appear here."} />
+      <Empty title="No active deals or upcoming dates" detail={scope === "mine" ? "Deals you lead and tasks assigned to you appear here." : "Active deals and their scheduled tasks appear here."} />
     );
   } else {
     const [first, ...rest] = visible.attention;
@@ -129,6 +132,10 @@ export function HomeView({ canViewTeam }: { canViewTeam: boolean }) {
             {visible.upcoming.length ? visible.upcoming.map((r) => <DateRow key={r.id} row={r} today={today} />) : <Empty title="No upcoming dates" detail={query ? "Try another search." : "There are no scheduled dates in this view."} />}
           </section>
         </div>
+        <section className="wv-section wv-deals-section" aria-labelledby="home-deals-title">
+          <div className="wv-section-head"><h2 id="home-deals-title">Active deals</h2><span className="wv-count">{visible.deals.length}</span></div>
+          {visible.deals.length ? <DealsTable deals={visible.deals} today={today} /> : <Empty title="No active deals" detail={query ? "Try another search." : "There are no active deals in this view."} />}
+        </section>
       </>
     );
   }

@@ -22,7 +22,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
   if (!UUID.test(id)) notFound();
 
   const [deal] = await db
-    .select({ id: deals.id, stage: deals.stage, waitingOn: deals.waiting_on, name: properties.name, city: properties.city, asset: properties.asset_type, lead: users.name })
+    .select({ id: deals.id, propertyId: properties.id, stage: deals.stage, waitingOn: deals.waiting_on, name: properties.name, city: properties.city, asset: properties.asset_type, lead: users.name })
     .from(deals)
     .innerJoin(properties, eq(properties.id, deals.property_id))
     .leftJoin(users, eq(users.id, deals.owner_id))
@@ -48,6 +48,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
           <h1>{deal.name}</h1>
         </div>
         <dl className="record-card">
+          <div><dt>Property</dt><dd><Link href={`/properties/${deal.propertyId}`}>{deal.name}</Link></dd></div>
           <div><dt>Stage</dt><dd>{deal.stage}</dd></div>
           <div><dt>Deal lead</dt><dd>{deal.lead ?? "Unassigned"}</dd></div>
           <div><dt>Waiting on</dt><dd>{deal.waitingOn ?? "Nobody"}</dd></div>
