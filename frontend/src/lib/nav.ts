@@ -1,0 +1,115 @@
+import {
+  Activity,
+  BookUser,
+  Building2,
+  CalendarClock,
+  CheckSquare,
+  ClipboardCheck,
+  Calculator,
+  FileSignature,
+  FileText,
+  GitBranch,
+  Home,
+  KeyRound,
+  Landmark,
+  Percent,
+  Plug,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+
+export interface NavItem {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  /** Permission module required to see this entry. */
+  module?: string;
+}
+
+export interface NavSection {
+  key: string;
+  label: string;
+  /** Where the top tab links to. */
+  href: string;
+  module?: string;
+  /** Path prefixes that belong to this section (the tab stays highlighted on them). */
+  prefixes: string[];
+  /** Second-level links shown under the top bar while inside the section. */
+  items: NavItem[];
+}
+
+/** Four top tabs, like the working demo: Home, Deals, Contacts, Closed properties. */
+export const SECTIONS: NavSection[] = [
+  {
+    key: "home",
+    label: "Home",
+    href: "/",
+    module: "dashboard",
+    prefixes: ["/"],
+    items: [],
+  },
+  {
+    key: "deals",
+    label: "Deals",
+    href: "/pipeline",
+    module: "pipeline",
+    prefixes: ["/pipeline", "/contracts", "/loans"],
+    items: [
+      { label: "Deals", href: "/pipeline", icon: GitBranch, module: "pipeline" },
+      { label: "Checklists", href: "/contracts", icon: ClipboardCheck, module: "contracts" },
+      { label: "Financing", href: "/loans", icon: Landmark, module: "debt" },
+    ],
+  },
+  {
+    key: "contacts",
+    label: "Contacts",
+    href: "/people",
+    module: "contacts",
+    prefixes: ["/people", "/organizations", "/documents"],
+    items: [
+      { label: "People", href: "/people", icon: BookUser, module: "contacts" },
+      { label: "Lenders", href: "/organizations?org_type=lender", icon: Landmark, module: "contacts" },
+      { label: "Documents", href: "/documents", icon: FileText, module: "documents" },
+    ],
+  },
+  {
+    key: "closed",
+    label: "Closed properties",
+    href: "/closings",
+    module: "closing",
+    prefixes: ["/closings"],
+    items: [],
+  },
+];
+
+export const ADMIN_ITEMS: NavItem[] = [
+  { label: "Team", href: "/admin/users", icon: Users, module: "users" },
+  { label: "Integrations", href: "/admin/platform", icon: Plug, module: "platform" },
+];
+
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/** Flat grouping for the command menu. */
+export const NAV: NavGroup[] = [
+  ...SECTIONS.filter((s) => s.items.length > 0).map((s) => ({ label: s.label, items: s.items })),
+  { label: "Closed properties", items: [{ label: "Closed properties", href: "/closings", icon: KeyRound, module: "closing" }] },
+  { label: "Admin", items: ADMIN_ITEMS },
+];
+
+const matches = (path: string, prefix: string) => (prefix === "/" ? path === "/" : path === prefix || path.startsWith(`${prefix}/`));
+
+export function sectionFor(path: string): NavSection | undefined {
+  return SECTIONS.find((s) => s.prefixes.some((p) => matches(path, p)));
+}
+
+/** A link with a query string (like the lender list) is active only when that query is present. */
+export function isActivePath(path: string, href: string, search = ""): boolean {
+  const [base, query] = href.split("?");
+  if (!matches(path, base)) return false;
+  if (query) return search.includes(query);
+  // Plain "/organizations" must not light up while the lender list is open.
+  return !(path === "/organizations" && search.includes("org_type=lender"));
+}
