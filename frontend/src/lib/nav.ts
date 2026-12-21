@@ -12,6 +12,8 @@ import {
   Home,
   KeyRound,
   Landmark,
+  List,
+  FolderOpen,
   Percent,
   Plug,
   Users,
@@ -70,6 +72,16 @@ export const SECTIONS: NavSection[] = [
       { label: "People", href: "/people", icon: BookUser, module: "contacts" },
       { label: "Lenders", href: "/organizations?org_type=lender", icon: Landmark, module: "contacts" },
       { label: "Documents", href: "/documents", icon: FileText, module: "documents" },
+    ],
+  },
+  {
+    key: "transactions",
+    label: "Transactions",
+    href: "/transactions",
+    prefixes: ["/transactions", "/form-library"],
+    items: [
+      { label: "Transactions", href: "/transactions", icon: List },
+      { label: "Form Library", href: "/form-library", icon: FolderOpen },
     ],
   },
   {
