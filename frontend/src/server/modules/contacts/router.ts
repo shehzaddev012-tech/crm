@@ -42,6 +42,8 @@ function peopleFilters(ctx: Ctx): PeopleFilters {
     overdue: q.bool("overdue"),
     touched_before: q.date("touched_before"),
     ids: q.uuids("ids"),
+    buyer_type: q.strs("buyer_type"),
+    buyer_qualified: q.bool("buyer_qualified"),
   };
 }
 
@@ -174,6 +176,7 @@ router.get("/people/facets", async (ctx) => {
     state: await facetCounts(ctx.db, people, w("state"), people.state),
     relationship_strength: await facetCounts(ctx.db, people, w("relationship_strength"), people.relationship_strength),
     responsiveness: await facetCounts(ctx.db, people, w("responsiveness"), people.responsiveness),
+    buyer_type: await facetCounts(ctx.db, people, w("buyer_type"), people.buyer_type),
     role: await service.roleFacets(ctx.db, w("role")),
   };
 });

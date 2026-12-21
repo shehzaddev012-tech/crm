@@ -15,6 +15,11 @@ export const ORG_TYPES = [
 export const PHONE_TYPES = ["mobile", "landline", "voip", "fax", "unknown"] as const;
 export const STRENGTHS = ["none", "weak", "moderate", "strong"] as const;
 export const RESPONSIVENESS = ["unknown", "low", "medium", "high"] as const;
+// Buyer database: who the buyer is and whether they can actually buy.
+export const BUYER_TYPES = ["direct_buyer", "broker", "wholesaler", "jv_partner"] as const;
+export const BUYER_AUTHORITY = ["sole", "shared", "none", "unknown"] as const;
+export const BUYER_FUNDING = ["cash", "financing_approved", "financing_needed", "unknown"] as const;
+export const BUYER_TIMELINE = ["within_3_months", "3_to_6_months", "6_to_12_months", "later"] as const;
 
 export const people = pgTable(
   "people",
@@ -41,6 +46,14 @@ export const people = pgTable(
     relationship_strength: varchar("relationship_strength", { length: 20 }).notNull().$defaultFn(() => "none"),
     preferences: jsonb("preferences").$type<Record<string, any>>().notNull().$defaultFn(() => ({})),
     source: varchar("source", { length: 200 }),
+    linkedin_url: varchar("linkedin_url", { length: 300 }),
+    buyer_type: varchar("buyer_type", { length: 20 }),
+    buyer_authority: varchar("buyer_authority", { length: 20 }),
+    buyer_funding: varchar("buyer_funding", { length: 30 }),
+    buyer_timeline: varchar("buyer_timeline", { length: 20 }),
+    buyer_qualification_notes: text("buyer_qualification_notes"),
+    // Kept by the service: a buyer type, authority to decide, funding in place and a timeline within six months.
+    buyer_qualified: boolean("buyer_qualified").notNull().$defaultFn(() => false),
     notes: text("notes"),
     tags: varchar("tags", { length: 60 }).array().notNull().$defaultFn(() => []),
     merged_into_id: uuid("merged_into_id").references((): any => people.id, { onDelete: "set null" }),
@@ -57,6 +70,7 @@ export const people = pgTable(
     index("ix_people_responsiveness").on(t.responsiveness),
     index("ix_people_relationship_strength").on(t.relationship_strength),
     index("ix_people_merged_into_id").on(t.merged_into_id),
+    index("ix_people_buyer_type").on(t.buyer_type),
   ],
 );
 export type Person = typeof people.$inferSelect;
@@ -78,6 +92,7 @@ export const organizations = pgTable(
     postal_code: varchar("postal_code", { length: 20 }),
     state_of_formation: varchar("state_of_formation", { length: 40 }),
     registered_agent: varchar("registered_agent", { length: 240 }),
+    linkedin_url: varchar("linkedin_url", { length: 300 }),
     owner_id: fk("owner_id", () => users.id),
     last_touch_at: tz("last_touch_at"),
     next_action_at: tz("next_action_at"),

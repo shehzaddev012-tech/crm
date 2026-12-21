@@ -50,6 +50,13 @@ function Profile({ o }: { o: Organization }) {
                   </a>
                 ) : null}
               </FieldItem>
+              <FieldItem label="LinkedIn">
+                {o.linkedin_url ? (
+                  <a href={o.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
+                    Open profile <ExternalLink className="size-3" />
+                  </a>
+                ) : null}
+              </FieldItem>
               <FieldItem label="Main phone" extra={o.masked ? <Lock className="size-3" /> : undefined}>
                 {o.phone ? <span className="font-mono">{o.phone}</span> : null}
               </FieldItem>

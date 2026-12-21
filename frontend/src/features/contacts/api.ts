@@ -18,6 +18,29 @@ export const PHONE_TYPES = ["mobile", "landline", "voip", "fax", "unknown"] as c
 export const STRENGTHS = ["none", "weak", "moderate", "strong"] as const;
 export const RESPONSIVENESS = ["unknown", "low", "medium", "high"] as const;
 
+export const BUYER_TYPE_LABELS: Record<string, string> = {
+  direct_buyer: "Direct buyer", broker: "Broker", wholesaler: "Wholesaler", jv_partner: "JV partner",
+};
+export const BUYER_AUTHORITY_LABELS: Record<string, string> = {
+  sole: "Decides alone", shared: "Decides with partners", none: "Cannot decide", unknown: "Not known yet",
+};
+export const BUYER_FUNDING_LABELS: Record<string, string> = {
+  cash: "Cash", financing_approved: "Financing approved", financing_needed: "Needs financing", unknown: "Not known yet",
+};
+export const BUYER_TIMELINE_LABELS: Record<string, string> = {
+  within_3_months: "Within 3 months", "3_to_6_months": "3 to 6 months", "6_to_12_months": "6 to 12 months", later: "Later than a year",
+};
+
+export interface BuyerFields {
+  linkedin_url: string | null;
+  buyer_type: string | null;
+  buyer_authority: string | null;
+  buyer_funding: string | null;
+  buyer_timeline: string | null;
+  buyer_qualification_notes: string | null;
+  buyer_qualified: boolean;
+}
+
 export const ROLE_LABELS: Record<string, string> = {
   owner: "Owner", principal: "Principal", broker: "Broker", agent: "Agent", tenant_contact: "Tenant contact",
   vendor_contact: "Vendor contact", lender: "Lender", attorney: "Attorney", title_officer: "Title officer",
@@ -116,13 +139,16 @@ export interface PersonListItem {
   tags: string[];
   organization_name: string | null;
   linked_deal: { id: string; title: string; stage: string } | null;
+  linkedin_url: string | null;
+  buyer_type: string | null;
+  buyer_qualified: boolean;
   last_activity: { at: string | null; channel: string | null; summary: string | null } | null;
   roles: string[];
   updated_at: string;
   masked: boolean;
 }
 
-export interface Person extends RelationshipFields {
+export interface Person extends RelationshipFields, BuyerFields {
   id: string;
   first_name: string | null;
   last_name: string | null;
@@ -178,6 +204,7 @@ export interface Organization extends RelationshipFields {
   postal_code: string | null;
   state_of_formation: string | null;
   registered_agent: string | null;
+  linkedin_url: string | null;
   contact_points: ContactPoint[];
   members: Affiliation[];
   masked: boolean;
@@ -191,6 +218,7 @@ export interface PeopleFacets {
   state: Record<string, number>;
   relationship_strength: Record<string, number>;
   responsiveness: Record<string, number>;
+  buyer_type: Record<string, number>;
   role: Record<string, number>;
 }
 

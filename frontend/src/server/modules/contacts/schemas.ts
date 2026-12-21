@@ -75,7 +75,26 @@ export type EnrichmentIn = z.infer<typeof enrichmentIn>;
 
 // ---------------------------------------------------------------- people
 
+const buyerType = z.enum(["direct_buyer", "broker", "wholesaler", "jv_partner"]);
+const buyerAuthority = z.enum(["sole", "shared", "none", "unknown"]);
+const buyerFunding = z.enum(["cash", "financing_approved", "financing_needed", "unknown"]);
+const buyerTimeline = z.enum(["within_3_months", "3_to_6_months", "6_to_12_months", "later"]);
+const linkedin = z
+  .string()
+  .max(300)
+  .refine((v) => v === "" || /^https?:\/\/([a-z0-9-]+\.)*linkedin\.com\//i.test(v), { message: "Enter a linkedin.com address" });
+
+const buyerFields = {
+  linkedin_url: linkedin.nullish(),
+  buyer_type: buyerType.nullish(),
+  buyer_authority: buyerAuthority.nullish(),
+  buyer_funding: buyerFunding.nullish(),
+  buyer_timeline: buyerTimeline.nullish(),
+  buyer_qualification_notes: z.string().nullish(),
+};
+
 const personBase = {
+  ...buyerFields,
   first_name: z.string().max(120).nullish(),
   last_name: z.string().max(120).nullish(),
   full_name: z.string().max(240).nullish(),
@@ -123,6 +142,7 @@ export const personUpdate = z
     source: z.string().nullish(),
     notes: z.string().nullish(),
     tags: z.array(z.string()).nullish(),
+    ...buyerFields,
   })
   .strict();
 export type PersonUpdate = z.infer<typeof personUpdate>;
@@ -142,6 +162,7 @@ const orgBase = {
   postal_code: z.string().nullish(),
   state_of_formation: z.string().nullish(),
   registered_agent: z.string().max(240).nullish(),
+  linkedin_url: linkedin.nullish(),
   owner_id: uuid.nullish(),
   next_action: z.string().nullish(),
   next_action_at: z.coerce.date().nullish(),
@@ -170,6 +191,7 @@ export const organizationUpdate = z
     postal_code: z.string().nullish(),
     state_of_formation: z.string().nullish(),
     registered_agent: z.string().nullish(),
+    linkedin_url: linkedin.nullish(),
     owner_id: uuid.nullish(),
     next_action: z.string().nullish(),
     next_action_at: z.coerce.date().nullish(),
