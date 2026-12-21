@@ -55,9 +55,10 @@ export const SECTIONS: NavSection[] = [
     label: "Deals",
     href: "/pipeline",
     module: "pipeline",
-    prefixes: ["/pipeline", "/contracts", "/loans"],
+    prefixes: ["/pipeline", "/properties", "/contracts", "/loans"],
     items: [
       { label: "Deals", href: "/pipeline", icon: GitBranch, module: "pipeline" },
+      { label: "Properties", href: "/properties", icon: Building2, module: "properties" },
       { label: "Checklists", href: "/contracts", icon: ClipboardCheck, module: "contracts" },
       { label: "Financing", href: "/loans", icon: Landmark, module: "debt" },
     ],

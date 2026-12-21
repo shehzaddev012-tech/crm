@@ -164,7 +164,7 @@ function ClosingDetail({ id }: { id: string }) {
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-2">
             {c.property_label ? (
               c.property_id ? (
-                <span>{c.property_label}</span>
+                <Link href={`/properties/${c.property_id}`} className="hover:text-accent hover:underline">{c.property_label}</Link>
               ) : (
                 c.property_label
               )

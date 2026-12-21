@@ -1,10 +1,12 @@
-import { desc } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 
 import * as audit from "../../common/audit";
 import * as provenance from "../../common/provenance";
 import { applySort, facetCounts, page, paginate } from "../../common/query";
 import { csvResponse, created, HttpError, noContent } from "../../core/http";
 import { Ctx, Router } from "../../core/router";
+import { organizations, people } from "../contacts/schema";
+import { opportunities } from "../pipeline/schema";
 import { PROPERTY_STATUSES, PROPERTY_TYPES, properties } from "./schema";
 import { bulkIn, propertyCreate, propertyUpdate, verifyIn } from "./schemas";
 import * as service from "./service";
@@ -132,6 +134,27 @@ router.delete("/properties/{property_id}", async (ctx) => {
   const user = await ctx.require("properties", "delete");
   await service.archive(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), user);
   return noContent();
+});
+
+// People and companies tied to the property through its deals (the "people" part of the property file).
+router.get("/properties/{property_id}/people", async (ctx) => {
+  await ctx.require("properties", "view");
+  const id = (await service.getProperty(ctx.db, ctx.uuid("property_id"))).id;
+  const live = and(eq(opportunities.property_id, id), isNull(opportunities.deleted_at));
+  const persons = await ctx.db
+    .selectDistinct({ id: people.id, name: people.full_name })
+    .from(opportunities)
+    .innerJoin(people, eq(people.id, opportunities.primary_person_id))
+    .where(live);
+  const orgs = await ctx.db
+    .selectDistinct({ id: organizations.id, name: organizations.name })
+    .from(opportunities)
+    .innerJoin(organizations, eq(organizations.id, opportunities.primary_organization_id))
+    .where(live);
+  return [
+    ...persons.map((r) => ({ type: "person" as const, id: r.id, name: r.name })),
+    ...orgs.map((r) => ({ type: "organization" as const, id: r.id, name: r.name })),
+  ];
 });
 
 router.get("/properties/{property_id}/history", async (ctx) => {

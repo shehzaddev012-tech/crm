@@ -76,6 +76,8 @@ const RECORD_ROUTES: Record<string, string> = {
   person: "/people",
   organization: "/organizations",
   opportunity: "/pipeline",
+  property: "/properties",
+  closing: "/closings",
 };
 
 export function recordHref(entityType: string, entityId: string): string | null {

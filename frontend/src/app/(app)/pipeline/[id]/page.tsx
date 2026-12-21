@@ -313,9 +313,9 @@ function OpportunityDetail({ id }: { id: string }) {
             <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-2">
               <MapPin className="size-4 text-ink-3" />
               {o.property_id ? (
-                <span>
+                <Link href={`/properties/${o.property_id}`} className="hover:text-accent hover:underline">
                   {place}
-                </span>
+                </Link>
               ) : (
                 place
               )}
