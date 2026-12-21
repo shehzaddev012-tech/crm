@@ -2,6 +2,7 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
+  ImageRun,
   Packer,
   Paragraph,
   Table,
@@ -66,8 +67,34 @@ export const MERGE_FIELD_HELP = [
 const run = (text: string, o: { bold?: boolean; size?: number; color?: string; italics?: boolean; allCaps?: boolean } = {}) =>
   new TextRun({ text, font: FONT, size: o.size ?? 22, bold: o.bold, color: o.color, italics: o.italics, allCaps: o.allCaps });
 
+const LOGO_W = 267;
+const LOGO_H = 43;
+
+/** The EquitiFy Assets logo as a PNG for a white page: the site's light-on-dark SVG, recoloured dark. */
+async function logoPng(): Promise<Uint8Array | null> {
+  try {
+    const res = await fetch("/brand/equitify-assets.svg");
+    if (!res.ok) return null;
+    const svg = (await res.text()).replace(/#FBFBFB/gi, `#${SPRUCE}`);
+    const img = new Image();
+    img.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    await img.decode();
+    const scale = 4; // sharp when printed
+    const canvas = document.createElement("canvas");
+    canvas.width = LOGO_W * scale;
+    canvas.height = LOGO_H * scale;
+    canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(img.src);
+    const png = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
+    return png ? new Uint8Array(await png.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Branded EquitiFy letter of intent as a .docx file. */
 export async function buildLoiDocx(loi: LoiPayload): Promise<Blob> {
+  const logo = await logoPng();
   const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
   const hair = { style: BorderStyle.SINGLE, size: 4, color: "D8D2C2" };
 
@@ -119,7 +146,9 @@ export async function buildLoiDocx(loi: LoiPayload): Promise<Blob> {
         children: [
           new Paragraph({
             spacing: { after: 40 },
-            children: [run("EquitiFy", { bold: true, size: 40, color: SPRUCE }), run("  Assets", { size: 24, color: BRASS })],
+            children: logo
+              ? [new ImageRun({ type: "png", data: logo, transformation: { width: 200, height: Math.round((200 * LOGO_H) / LOGO_W) } })]
+              : [run("EquitiFy", { bold: true, size: 40, color: SPRUCE }), run("  Assets", { size: 24, color: BRASS })],
           }),
           new Paragraph({
             spacing: { after: 360 },
