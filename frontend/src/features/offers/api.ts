@@ -59,7 +59,7 @@ export interface OfferListItem {
   owner_name: string | null;
   property_id: string | null;
   property_label: string | null;
-  uw_model_id: string;
+  uw_model_id: string | null;
   uw_model_version: number | null;
   root_offer_id: string | null;
   parent_offer_id: string | null;
@@ -221,7 +221,7 @@ export interface LoiPayload {
   seller_name: string | null;
   property: { id: string; name: string | null; address_line: string; city: string | null; state: string | null; postal_code: string | null } | null;
   paragraphs: LoiParagraph[];
-  underwriting: { uw_model_id: string; version: number | null; model_price: number | null; deviation_pct: number | null };
+  underwriting: { uw_model_id: string | null; version: number | null; model_price: number | null; deviation_pct: number | null };
   approvals: { approver_name: string | null; decided_at: string }[];
 }
 
@@ -302,7 +302,7 @@ export function useSaveOfferSettings() {
 export function useCreateOffer() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: OfferTerms & { opportunity_id: string; uw_model_id: string; price: number }) => api.post<Offer>("/offers", body),
+    mutationFn: (body: OfferTerms & { opportunity_id: string; uw_model_id?: string | null; price: number }) => api.post<Offer>("/offers", body),
     onSuccess: (o) => invalidate(qc, o),
   });
 }

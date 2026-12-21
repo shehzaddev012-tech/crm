@@ -1,7 +1,8 @@
 /**
  * Offers, LOIs & negotiation (spec module 15).
  *
- * Every offer version is tied to an approved underwriting model. Sent / received versions are frozen: a counter
+ * An offer version is tied to an approved underwriting model when one exists; a quick LOI from the deal has none
+ * and always routes for approval. Sent / received versions are frozen: a counter
  * always creates a new version in the same chain (root_offer_id), so the full negotiation history is retained and
  * any two versions can be diffed. Deviations from the approved model route for named, timestamped approval.
  * Offers whose response clock runs out are expired by a scan (and on read) and always raise follow-up work.
@@ -109,9 +110,18 @@ async function opportunity(db: Db, opportunityId: string): Promise<Row> {
   return opp;
 }
 
-/** Offers cannot exist independently of an approved underwriting model. */
-async function approvedModel(db: Db, modelId: string): Promise<Row> {
+/** The approved model, or null for an offer made without one (a quick LOI from the deal). */
+async function approvedModel(db: Db, modelId: string | null | undefined): Promise<Row | null> {
+  if (!modelId) return null;
   return (await getApproved(db, modelId)) as Row;
+}
+
+/** Model-derived fields stored on an offer version. */
+function modelFields(model: Row | null): Row {
+  return {
+    uw_model_id: model?.id ?? null, uw_model_version: model?.version ?? null, model_price: model ? modelPrice(model) : null,
+    model_outputs: toJsonable(model?.outputs || {}),
+  };
 }
 
 function modelPrice(model: Row): number | null {
@@ -175,7 +185,9 @@ export function route(o: Row, s: Row): [number, string[]] {
     && Number(o.price) > Number(s.price_threshold)) {
     need(1, `Price exceeds approval threshold of $${money0(s.price_threshold)}`);
   }
-  if (o.model_price === null || o.model_price === undefined) {
+  if (!o.uw_model_id) {
+    need(1, "No underwriting model to compare the price against");
+  } else if (o.model_price === null || o.model_price === undefined) {
     need(1, "Approved model has no purchase price to compare against");
   } else if (o.deviation_pct !== null && o.deviation_pct !== undefined) {
     if (o.deviation_pct > s.second_approval_deviation_pct) {
@@ -544,11 +556,11 @@ export async function create(db: Db, data: OfferCreate, actor: CurrentUser): Pro
     throw new HttpError(409, `Opportunity is ${opp.stage}; offers cannot be created`);
   }
   const model = await approvedModel(db, data.uw_model_id);
-  const modelOpp = model.opportunity_id ?? null;
-  const modelProp = model.property_id ?? null;
+  const modelOpp = model?.opportunity_id ?? null;
+  const modelProp = model?.property_id ?? null;
   const sameOpp = modelOpp !== null && modelOpp === opp.id;
   const sameProp = modelProp !== null && modelProp === opp.property_id;
-  if (!(sameOpp || sameProp)) {
+  if (model && !(sameOpp || sameProp)) {
     throw new HttpError(422, "The approved underwriting model belongs to a different opportunity / property");
   }
 
@@ -562,16 +574,14 @@ export async function create(db: Db, data: OfferCreate, actor: CurrentUser): Pro
   const now = utcnow();
   const id = randomUUID();
   const draft: Row = {
-    ...values, id, opportunity_id: opp.id, property_id: opp.property_id || modelProp, uw_model_id: model.id,
-    uw_model_version: model.version ?? null, model_price: modelPrice(model),
-    model_outputs: toJsonable(model.outputs || {}), version: 1, origin: "buyer", status: "draft", is_latest: true,
+    ...values, id, opportunity_id: opp.id, property_id: opp.property_id || modelProp, ...modelFields(model), version: 1, origin: "buyer", status: "draft", is_latest: true,
     created_by_id: actor.id, updated_by_id: actor.id, root_offer_id: id, created_at: now,
   };
   await applyRouting(db, draft);
   const o = await insert(db, offers, draft as never);
   await audit.record(db, {
     actor, action: "offer.created", entity_type: ENTITY, entity_id: o.id, summary: label(o, opp.title),
-    changes: { uw_model_id: String(model.id), terms: terms(o), deviation_pct: o.deviation_pct },
+    changes: { uw_model_id: model ? String(model.id) : null, terms: terms(o), deviation_pct: o.deviation_pct },
     ip_address: actor.ip_address,
   });
   await db.commit();
@@ -711,9 +721,7 @@ export async function counter(db: Db, src: Offer, data: CounterIn, actor: Curren
   const respondedAt = aware(data.responded_at) || now;
 
   const draft: Row = {
-    ...values, opportunity_id: src.opportunity_id, property_id: src.property_id, uw_model_id: model.id,
-    uw_model_version: model.version ?? null, model_price: modelPrice(model),
-    model_outputs: toJsonable(model.outputs || {}), root_offer_id: src.root_offer_id || src.id,
+    ...values, opportunity_id: src.opportunity_id, property_id: src.property_id, ...modelFields(model), root_offer_id: src.root_offer_id || src.id,
     parent_offer_id: src.id, version: src.version + 1, is_latest: true, origin: data.origin, created_by_id: actor.id,
     updated_by_id: actor.id,
   };
