@@ -275,3 +275,60 @@ export const debtSettings = pgTable(
   (t) => [unique("uq_debt_settings_key").on(t.key), index("ix_debt_settings_deleted_at").on(t.deleted_at)],
 );
 export type DebtSetting = typeof debtSettings.$inferSelect;
+
+// ---- Loan requests: one financing need sent to several lenders, each with its own follow-up and quote ----
+
+export const LOAN_REQUEST_PURPOSES = ["acquisition", "refinance", "construction", "bridge", "other"] as const;
+export const LOAN_REQUEST_STATUSES = ["open", "won", "closed"] as const;
+export const LENDER_RESPONSES = ["sent", "quoted", "declined", "no_response", "accepted"] as const;
+
+export const loanRequests = pgTable(
+  "loan_requests",
+  {
+    ...entity(),
+    title: varchar("title", { length: 200 }).notNull(),
+    property_id: fk("property_id", () => properties.id),
+    opportunity_id: uuid("opportunity_id"),
+    purpose: varchar("purpose", { length: 20 }).notNull().$defaultFn(() => "acquisition"),
+    amount: numericFloat("amount", 16, 2),
+    needed_by: date("needed_by", { mode: "string" }),
+    status: varchar("status", { length: 12 }).notNull().$defaultFn(() => "open"),
+    owner_id: fk("owner_id", () => users.id),
+    loan_id: fk("loan_id", () => loans.id), // set when a quote is accepted and becomes a loan
+    notes: text("notes"),
+  },
+  (t) => [
+    index("ix_loan_requests_deleted_at").on(t.deleted_at),
+    index("ix_loan_requests_property_id").on(t.property_id),
+    index("ix_loan_requests_opportunity_id").on(t.opportunity_id),
+    index("ix_loan_requests_status").on(t.status),
+  ],
+);
+export type LoanRequest = typeof loanRequests.$inferSelect;
+
+export const loanRequestLenders = pgTable(
+  "loan_request_lenders",
+  {
+    ...entity(),
+    request_id: fkReq("request_id", () => loanRequests.id),
+    lender_organization_id: fk("lender_organization_id", () => organizations.id),
+    lender_name: varchar("lender_name", { length: 200 }).notNull(),
+    contact_name: varchar("contact_name", { length: 160 }),
+    contact_email: varchar("contact_email", { length: 200 }),
+    sent_on: date("sent_on", { mode: "string" }),
+    follow_up_on: date("follow_up_on", { mode: "string" }),
+    response: varchar("response", { length: 12 }).notNull().$defaultFn(() => "sent"),
+    quote_amount: numericFloat("quote_amount", 16, 2),
+    quote_rate: doublePrecision("quote_rate"),
+    quote_term_months: integer("quote_term_months"),
+    quote_amortization_months: integer("quote_amortization_months"),
+    quote_notes: text("quote_notes"),
+    task_id: uuid("task_id"), // the open follow-up task on Home
+  },
+  (t) => [
+    index("ix_loan_request_lenders_deleted_at").on(t.deleted_at),
+    index("ix_loan_request_lenders_request_id").on(t.request_id),
+    index("ix_loan_request_lenders_follow_up_on").on(t.follow_up_on),
+  ],
+);
+export type LoanRequestLender = typeof loanRequestLenders.$inferSelect;

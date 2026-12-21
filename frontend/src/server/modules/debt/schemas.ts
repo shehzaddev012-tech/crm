@@ -202,3 +202,54 @@ export const debtSettingsIn = z.object({
   market: marketTerms.default({}),
 });
 export type DebtSettingsIn = z.infer<typeof debtSettingsIn>;
+
+// ---- Loan requests ----
+
+const purpose = z.enum(["acquisition", "refinance", "construction", "bridge", "other"]);
+const lenderResponse = z.enum(["sent", "quoted", "declined", "no_response", "accepted"]);
+
+export const loanRequestCreate = z.object({
+  title: z.string().min(1).max(200),
+  property_id: optUuid(),
+  opportunity_id: optUuid(),
+  purpose: purpose.default("acquisition"),
+  amount: z.number().min(0).nullable().default(null),
+  needed_by: optDate(),
+  owner_id: optUuid(),
+  notes: optStr(),
+});
+export type LoanRequestCreate = z.infer<typeof loanRequestCreate>;
+
+export const loanRequestUpdate = z
+  .object({
+    title: z.string().min(1).max(200),
+    purpose,
+    amount: z.number().min(0).nullable(),
+    needed_by: date().nullable(),
+    status: z.enum(["open", "won", "closed"]),
+    owner_id: uuid().nullable(),
+    notes: z.string().nullable(),
+  })
+  .partial();
+export type LoanRequestUpdate = z.infer<typeof loanRequestUpdate>;
+
+const lenderFields = {
+  lender_organization_id: uuid().nullable(),
+  lender_name: z.string().max(200).nullable(),
+  contact_name: z.string().max(160).nullable(),
+  contact_email: z.string().max(200).nullable(),
+  sent_on: date().nullable(),
+  follow_up_on: date().nullable(),
+  response: lenderResponse,
+  quote_amount: z.number().min(0).nullable(),
+  quote_rate: z.number().min(0).max(100).nullable(),
+  quote_term_months: z.number().int().min(0).max(600).nullable(),
+  quote_amortization_months: z.number().int().min(0).max(600).nullable(),
+  quote_notes: z.string().nullable(),
+};
+export const requestLenderIn = z
+  .object(lenderFields)
+  .partial()
+  .refine((v) => !!(v.lender_organization_id || v.lender_name), { message: "Choose a lender or type its name" });
+export const requestLenderUpdate = z.object(lenderFields).partial();
+export type RequestLenderIn = z.infer<typeof requestLenderUpdate>;
