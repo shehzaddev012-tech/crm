@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth";
 import { cn, formatCurrency, formatDate, formatNumber, formatPercent, titleCase } from "@/lib/utils";
 
 import type { ClosingListItem } from "@/features/closing/api";
+import { MatchingBuyersCard } from "@/features/buybox/api";
 import { PropertyDebtTab } from "@/features/debt/property-debt-tab";
 import { RecordDocuments } from "@/features/documents/record-documents";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
@@ -254,6 +255,7 @@ function PropertyDetail({ id }: { id: string }) {
         </div>
         <aside className="space-y-6">
           <PeopleCard propertyId={id} deals={dealItems} />
+          <MatchingBuyersCard propertyId={id} />
         </aside>
       </div>
     </>

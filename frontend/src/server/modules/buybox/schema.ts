@@ -1,0 +1,46 @@
+import { boolean, doublePrecision, index, integer, pgTable, text, varchar } from "drizzle-orm/pg-core";
+
+import { numericFloat } from "../../db/columns";
+import { entity, fk } from "../../db/entity";
+import { organizations, people } from "../contacts/schema";
+
+export const TENANT_CREDIT = ["investment_grade", "national", "regional", "local"] as const;
+export const LEASE_TYPES = ["absolute_nnn", "nnn", "ground_lease", "modified_gross", "gross"] as const;
+
+/** A buyer's buying criteria. Every criterion is optional; a property is scored only on the ones that are set. */
+export const buyBoxes = pgTable(
+  "buy_boxes",
+  {
+    ...entity(),
+    name: varchar("name", { length: 200 }).notNull(),
+    person_id: fk("person_id", () => people.id, { onDelete: "cascade" }),
+    organization_id: fk("organization_id", () => organizations.id, { onDelete: "cascade" }),
+    is_active: boolean("is_active").notNull().$defaultFn(() => true),
+    // Areas
+    states: varchar("states", { length: 40 }).array().notNull().$defaultFn(() => []),
+    cities: varchar("cities", { length: 120 }).array().notNull().$defaultFn(() => []),
+    counties: varchar("counties", { length: 120 }).array().notNull().$defaultFn(() => []),
+    // Product
+    property_types: varchar("property_types", { length: 40 }).array().notNull().$defaultFn(() => []),
+    min_price: numericFloat("min_price", 16, 2),
+    max_price: numericFloat("max_price", 16, 2),
+    min_cap_rate: doublePrecision("min_cap_rate"),
+    max_cap_rate: doublePrecision("max_cap_rate"),
+    min_building_sf: numericFloat("min_building_sf", 14, 2),
+    max_building_sf: numericFloat("max_building_sf", 14, 2),
+    // Tenant and lease preferences
+    tenant_credit: varchar("tenant_credit", { length: 30 }).array().notNull().$defaultFn(() => []),
+    lease_types: varchar("lease_types", { length: 30 }).array().notNull().$defaultFn(() => []),
+    min_lease_years: doublePrecision("min_lease_years"),
+    min_occupancy_pct: integer("min_occupancy_pct"),
+    tenant_notes: text("tenant_notes"),
+    notes: text("notes"),
+  },
+  (t) => [
+    index("ix_buy_boxes_deleted_at").on(t.deleted_at),
+    index("ix_buy_boxes_person_id").on(t.person_id),
+    index("ix_buy_boxes_organization_id").on(t.organization_id),
+    index("ix_buy_boxes_is_active").on(t.is_active),
+  ],
+);
+export type BuyBox = typeof buyBoxes.$inferSelect;
