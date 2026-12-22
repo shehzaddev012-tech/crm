@@ -234,6 +234,8 @@ export const ddItems = pgTable(
     key: varchar("key", { length: 80 }),
     category: varchar("category", { length: 60 }).notNull().$defaultFn(() => "general"),
     title: varchar("title", { length: 300 }).notNull(),
+    // One item per suite when a document is needed from each suite (e.g. one estoppel per tenant).
+    suite: varchar("suite", { length: 60 }),
     description: text("description"),
     owner_id: fk("owner_id", () => users.id),
     status: varchar("status", { length: 20 }).notNull().$defaultFn(() => "not_started"),

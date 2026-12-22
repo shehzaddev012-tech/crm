@@ -1,7 +1,8 @@
 "use client";
 
 import { RecordDocuments } from "@/features/documents/record-documents";
-import { AlertTriangle, ClipboardList, ClipboardPaste, Flag, Lock, MoreHorizontal, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertTriangle, ClipboardList, ClipboardPaste, Flag, Lock, MoreHorizontal, Pencil, Plus, Rows3, ShieldAlert, Trash2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -14,7 +15,7 @@ import { ConfirmDialog, Dialog, Sheet } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Avatar, Checkbox, Progress, Skeleton, Tooltip } from "@/components/ui/misc";
-import { errorMessage } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatCurrency, formatDate, titleCase, toNumber } from "@/lib/utils";
 
@@ -54,7 +55,7 @@ function parseWorkbookRows(text: string): Record<string, unknown>[] {
           : "not_started";
     const d = cells[2] ? new Date(cells[2]) : null;
     const due_on = d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : null;
-    out.push({ title, status, due_on, description: cells[3] || null, source: "manual", category: "general" });
+    out.push({ title, status, due_on, description: cells[3] || null, suite: cells[4] || null, source: "manual", category: "general" });
   }
   return out;
 }
@@ -76,7 +77,7 @@ function DDItemSheet({ open, onOpenChange, contractId, item, items }: { open: bo
     setV(
       item
         ? {
-            title: item.title, category: item.category, description: item.description ?? "", owner_id: item.owner_id, status: item.status,
+            title: item.title, suite: item.suite ?? "", category: item.category, description: item.description ?? "", owner_id: item.owner_id, status: item.status,
             due_on: item.due_on ?? "", depends_on: item.depends_on, source: item.source, findings: item.findings ?? "",
             severity: item.severity ?? "", cost_impact: item.cost_impact ?? "", resolution: item.resolution ?? "",
           }
@@ -129,6 +130,9 @@ function DDItemSheet({ open, onOpenChange, contractId, item, items }: { open: bo
       <form id="dd-item-form" onSubmit={submit} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Title" required className="col-span-2">
           <Input value={(v.title as string) ?? ""} onChange={(e) => set("title", e.target.value)} />
+        </Field>
+        <Field label="Suite" hint="When this document is needed from one suite">
+          <Input value={(v.suite as string) ?? ""} onChange={(e) => set("suite", e.target.value)} placeholder="e.g. 104" />
         </Field>
         <Field label="Category">
           <Select value={(v.category as string) ?? "general"} onChange={(e) => set("category", e.target.value)} options={CATEGORY_ORDER.map((c) => ({ value: c, label: DD_CATEGORY_LABELS[c] }))} />
@@ -205,6 +209,18 @@ export function DDTab({ contract }: { contract: Contract }) {
   const [escalating, setEscalating] = useState<DDItem | null>(null);
   const [escalateNote, setEscalateNote] = useState("");
   const [deleting, setDeleting] = useState<DDItem | null>(null);
+  const [splitting, setSplitting] = useState<DDItem | null>(null);
+  const [splitText, setSplitText] = useState("");
+  const qc = useQueryClient();
+  const split = useMutation({
+    mutationFn: (b: { id: string; suites?: string[] }) => api.post(`/dd-items/${b.id}/split-by-suite`, { suites: b.suites }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["contracts"] });
+      toast.success("Split by suite");
+      setSplitting(null);
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const editable = can("contracts", "edit") && !["closed", "terminated"].includes(contract.status);
 
   const items = useMemo(() => data ?? [], [data]);
@@ -309,6 +325,8 @@ export function DDTab({ contract }: { contract: Contract }) {
         )}
       </div>
 
+      {items.length > 0 && <DocumentStatusCard contractId={contract.id} />}
+
       {items.length === 0 ? (
         <Card>
           <EmptyState
@@ -352,6 +370,7 @@ export function DDTab({ contract }: { contract: Contract }) {
                         <button type="button" className={cn("text-left text-sm font-medium text-ink hover:underline", isDone && "line-through decoration-ink-3/50")} onClick={() => editable && setEditing(i)}>
                           {i.title}
                         </button>
+                        {i.suite && <span className="ml-2 rounded bg-subtle px-1.5 py-0.5 text-[11px] font-medium text-ink-2">Suite {i.suite}</span>}
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
                           {i.severity && <StatusBadge status={i.severity} />}
                           {locked && (
@@ -393,6 +412,9 @@ export function DDTab({ contract }: { contract: Contract }) {
                           <MenuContent width={210}>
                             <MenuItem icon={<Pencil />} onSelect={() => setEditing(i)}>
                               Edit…
+                            </MenuItem>
+                            <MenuItem icon={<Rows3 />} onSelect={() => { setSplitText(""); setSplitting(i); }}>
+                              Split by suite…
                             </MenuItem>
                             <MenuItem
                               icon={<Flag />}
@@ -474,7 +496,7 @@ export function DDTab({ contract }: { contract: Contract }) {
         open={pasting}
         onOpenChange={setPasting}
         title="Paste workbook tab"
-        description="Copy the rows from the checklist workbook (Item, Status, Due date, Notes) and paste them here. Each row becomes a checklist item."
+        description="Copy the rows from the checklist workbook (Item, Status, Due date, Notes, Suite) and paste them here. Each row becomes a checklist item."
         footer={
           <>
             <Button onClick={() => setPasting(false)}>Cancel</Button>
@@ -486,6 +508,65 @@ export function DDTab({ contract }: { contract: Contract }) {
       >
         <Textarea rows={10} value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder="Paste rows here: Item, Status, Due date, Notes" className="font-mono text-xs" />
       </Dialog>
+
+      <Dialog
+        open={!!splitting}
+        onOpenChange={(o) => !o && setSplitting(null)}
+        title={`Split "${splitting?.title ?? ""}" by suite`}
+        description="One item per suite, so the document stays open until every suite's copy is in. Leave empty to use the property's suites."
+        footer={
+          <>
+            <Button onClick={() => setSplitting(null)}>Cancel</Button>
+            <Button
+              variant="primary"
+              loading={split.isPending}
+              onClick={() => splitting && split.mutate({ id: splitting.id, suites: splitText.split(/[,\n]/).map((x) => x.trim()).filter(Boolean) })}
+            >
+              Split
+            </Button>
+          </>
+        }
+      >
+        <Field label="Suites" hint="Comma or line separated, e.g. 101, 102, 103">
+          <Textarea rows={3} value={splitText} onChange={(e) => setSplitText(e.target.value)} />
+        </Field>
+      </Dialog>
     </div>
+  );
+}
+
+interface DocPart { id: string; suite: string | null; tenant: string | null; status: string; done: boolean }
+interface DocStatus { document: string; source: string; total: number; done: number; complete: boolean; open: DocPart[] }
+
+/** Per document: how many suites are in, and which suites still owe it. */
+function DocumentStatusCard({ contractId }: { contractId: string }) {
+  const { data } = useQuery({
+    queryKey: ["contracts", contractId, "dd-items", "document-status"],
+    queryFn: () => api.get<{ documents: DocStatus[]; complete: number; total: number; open_suites: { suite: string; documents: string[] }[] }>(`/contracts/${contractId}/document-status`),
+  });
+  const perSuite = (data?.documents ?? []).filter((d) => d.total > 1);
+  if (!data || !perSuite.length) return null;
+  return (
+    <Card>
+      <CardHeader
+        title="By suite"
+        description={data.open_suites.length ? `${data.open_suites.length} suite${data.open_suites.length === 1 ? "" : "s"} still owe documents` : "Every suite's documents are in"}
+      />
+      <ul className="divide-y divide-line">
+        {perSuite.map((d) => (
+          <li key={d.document + d.source} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+            <span className="font-medium text-ink">{d.document}</span>
+            <span className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge tone={d.complete ? "green" : "amber"}>{d.done} of {d.total} in</Badge>
+              {d.open.map((p) => (
+                <span key={p.id} className="rounded bg-subtle px-1.5 py-0.5 text-ink-2">
+                  Open: {p.suite ? `Suite ${p.suite}` : p.tenant}{p.suite && p.tenant ? ` (${p.tenant})` : ""}
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

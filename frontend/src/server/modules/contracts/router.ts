@@ -13,11 +13,13 @@ import {
 } from "./schema";
 import {
   applyTemplateIn, bulkDatesIn, confirmIn, contractCreate, contractUpdate, criticalDateCreate, criticalDateUpdate,
-  ddItemCreate, ddItemUpdate, ddTemplateCreate, ddTemplateUpdate, decisionCreate, escalateIn, estoppelCreate,
+  ddItemCreate,
+  splitSuitesIn, ddItemUpdate, ddTemplateCreate, ddTemplateUpdate, decisionCreate, escalateIn, estoppelCreate,
   estoppelUpdate, executeIn, holidayCalendarCreate, holidayIn, noteIn, reportCreate, reportUpdate, requiredNoteIn,
   rescheduleIn, riskCreate, riskDecideIn, riskUpdate, titleExceptionCreate, titleExceptionUpdate,
 } from "./schemas";
 import * as service from "./service";
+import * as suites from "./suites";
 import type { ContractFilters, DateFilters } from "./service";
 
 export const router = new Router();
@@ -176,6 +178,19 @@ router.post("/contracts/{contract_id}/dd-items", async (ctx) => {
   const body = await ctx.body(ddItemCreate);
   const i = await service.createDdItem(ctx.db, await service.getContract(ctx.db, ctx.uuid("contract_id")), body, user);
   return created((await service.ddOuts(ctx.db, [i]))[0]);
+});
+
+/** Status per document and suite: which suites still owe each document. */
+router.get("/contracts/{contract_id}/document-status", async (ctx) => {
+  await ctx.require("contracts", "view");
+  return suites.documentStatus(ctx.db, await service.getContract(ctx.db, ctx.uuid("contract_id")));
+});
+
+router.post("/dd-items/{item_id}/split-by-suite", async (ctx) => {
+  const user = await ctx.require("contracts", "edit");
+  const body = await ctx.body(splitSuitesIn);
+  const item = await service.getDdItem(ctx.db, ctx.uuid("item_id"));
+  return suites.splitBySuite(ctx.db, await service.getContract(ctx.db, item.contract_id), item, body.suites, user);
 });
 
 router.patch("/dd-items/{item_id}", async (ctx) => {

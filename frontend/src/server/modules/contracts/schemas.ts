@@ -194,6 +194,7 @@ export type ApplyTemplateIn = z.infer<typeof applyTemplateIn>;
 export const ddItemCreate = z.object({
   category: z.string().max(60).default("general"),
   title: z.string().min(1).max(300),
+  suite: z.string().max(60).nullish(),
   description: z.string().nullish(),
   owner_id: uuid().nullish(),
   status: ddStatus.default("not_started"),
@@ -211,6 +212,7 @@ export const ddItemUpdate = z
   .object({
     category: z.string().max(60).nullish(),
     title: z.string().min(1).max(300).nullish(),
+    suite: z.string().max(60).nullish(),
     description: z.string().nullish(),
     owner_id: uuid().nullish(),
     status: ddStatus.nullish(),
@@ -224,6 +226,8 @@ export const ddItemUpdate = z
   })
   .strict();
 export type DDItemUpdate = z.infer<typeof ddItemUpdate>;
+
+export const splitSuitesIn = z.object({ suites: z.array(z.string().min(1).max(60)).max(500).optional() });
 
 export const escalateIn = z.object({ note: z.string().min(1).max(2000) });
 export type EscalateIn = z.infer<typeof escalateIn>;

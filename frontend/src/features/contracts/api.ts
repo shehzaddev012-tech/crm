@@ -345,6 +345,7 @@ export interface DDItem {
   key: string | null;
   category: string;
   title: string;
+  suite: string | null;
   description: string | null;
   owner_id: string | null;
   owner_name: string | null;
