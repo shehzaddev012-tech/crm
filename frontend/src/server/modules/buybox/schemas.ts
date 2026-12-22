@@ -71,3 +71,10 @@ export const interestUpdate = z
   })
   .strict();
 export type InterestUpdate = z.infer<typeof interestUpdate>;
+
+export const milestoneIn = z.object({
+  kind: z.enum(["brochure_sent", "nda_sent", "nda_signed", "tour_booked", "tour_done", "tour_cancelled", "clear_brochure", "clear_nda"]),
+  at: z.coerce.date().nullish(),
+  document_id: z.string().uuid().nullish(),
+});
+export type MilestoneIn = z.infer<typeof milestoneIn>;

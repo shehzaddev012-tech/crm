@@ -2,7 +2,7 @@ import { created, HttpError, noContent } from "../../core/http";
 import { Router } from "../../core/router";
 import * as propertyService from "../properties/service";
 import * as interests from "./interests";
-import { buyBoxCreate, buyBoxUpdate, interestCreate, interestUpdate } from "./schemas";
+import { buyBoxCreate, buyBoxUpdate, interestCreate, interestUpdate, milestoneIn } from "./schemas";
 import * as service from "./service";
 
 export const router = new Router();
@@ -82,4 +82,11 @@ router.delete("/property-interests/{interest_id}", async (ctx) => {
   const user = await ctx.require("buybox", "edit");
   await interests.archive(ctx.db, await interests.get(ctx.db, ctx.uuid("interest_id")), user);
   return noContent();
+});
+
+router.post("/property-interests/{interest_id}/milestone", async (ctx) => {
+  const user = await ctx.require("buybox", "edit");
+  const body = await ctx.body(milestoneIn);
+  const r = await interests.milestone(ctx.db, await interests.get(ctx.db, ctx.uuid("interest_id")), body, user);
+  return (await interests.toOuts(ctx.db, [r]))[0];
 });

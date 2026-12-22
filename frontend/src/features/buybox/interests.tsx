@@ -41,6 +41,11 @@ export interface Interest {
   pass_notes: string | null;
   notes: string | null;
   status_changed_at: string;
+  brochure_sent_at: string | null;
+  nda_sent_at: string | null;
+  nda_signed_at: string | null;
+  tour_at: string | null;
+  tour_status: string | null;
   buyer_label: string | null;
   buyer_href: string | null;
   property_label: string | null;
@@ -140,8 +145,77 @@ function PassNote({ i }: { i: Interest }) {
   );
 }
 
+const shortDate = (s: string) => formatDate(s, "MMM d");
+
+/** Brochure, NDA and tour for one buyer on one property: what was sent and when. */
+function Milestones({ i, brochureApproved }: { i: Interest; brochureApproved: boolean }) {
+  const { can } = useAuth();
+  const qc = useQueryClient();
+  const [touring, setTouring] = useState(false);
+  const [tourAt, setTourAt] = useState("");
+  const go = useMutation({
+    mutationFn: (b: { kind: string; at?: string | null }) => api.post<Interest>(`/property-interests/${i.id}/milestone`, b),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["property-interests"] }),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const edit = can("buybox", "edit");
+  const chip = (on: boolean, label: string) => (
+    <span className={on ? "rounded bg-green-50 px-1.5 py-0.5 text-green-700" : "rounded bg-subtle px-1.5 py-0.5 text-ink-3"}>{label}</span>
+  );
+  const btn = (label: string, kind: string, disabled = false, title?: string) =>
+    edit && (
+      <button key={kind} disabled={disabled || go.isPending} title={title} onClick={() => go.mutate({ kind })} className="text-accent hover:underline disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline">
+        {label}
+      </button>
+    );
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      {i.brochure_sent_at ? chip(true, `Brochure sent ${shortDate(i.brochure_sent_at)}`) : btn("Brochure sent", "brochure_sent", !brochureApproved, brochureApproved ? undefined : "Approve the brochure first")}
+      {i.nda_signed_at ? chip(true, `NDA signed ${shortDate(i.nda_signed_at)}`) : i.nda_sent_at ? (
+        <>
+          {chip(false, `NDA sent ${shortDate(i.nda_sent_at)}`)}
+          {btn("NDA signed", "nda_signed")}
+        </>
+      ) : (
+        <>
+          {btn("NDA sent", "nda_sent")}
+          {btn("NDA signed", "nda_signed")}
+        </>
+      )}
+      {i.tour_status === "booked" && i.tour_at ? (
+        <>
+          {chip(false, `Tour ${formatDate(i.tour_at, "MMM d, h:mm a")}`)}
+          {btn("Tour done", "tour_done")}
+          {btn("Cancel tour", "tour_cancelled")}
+        </>
+      ) : i.tour_status === "done" ? (
+        chip(true, `Toured ${i.tour_at ? shortDate(i.tour_at) : ""}`)
+      ) : (
+        edit && <button onClick={() => setTouring(true)} className="text-accent hover:underline">Book tour</button>
+      )}
+      <Dialog
+        open={touring}
+        onOpenChange={setTouring}
+        title="Book a tour"
+        footer={
+          <>
+            <Button onClick={() => setTouring(false)}>Cancel</Button>
+            <Button variant="primary" disabled={!tourAt} loading={go.isPending} onClick={() => go.mutate({ kind: "tour_booked", at: new Date(tourAt).toISOString() }, { onSuccess: () => { setTouring(false); toast.success("Tour booked"); } })}>
+              Book
+            </Button>
+          </>
+        }
+      >
+        <Field label="Tour date and time" required>
+          <input type="datetime-local" value={tourAt} onChange={(e) => setTourAt(e.target.value)} className="h-9 w-full rounded-md border border-line-strong bg-surface px-2 text-sm" />
+        </Field>
+      </Dialog>
+    </div>
+  );
+}
+
 /** Every buyer tracked on a property, with their status. Property page "Buyers" tab. */
-export function PropertyBuyersTab({ propertyId }: { propertyId: string }) {
+export function PropertyBuyersTab({ propertyId, brochureApproved = false }: { propertyId: string; brochureApproved?: boolean }) {
   const { can } = useAuth();
   const { data = [], isLoading } = useInterests({ property_id: propertyId });
   const save = useInterestMutation();
@@ -189,6 +263,7 @@ export function PropertyBuyersTab({ propertyId }: { propertyId: string }) {
                   {i.buyer_href ? <Link href={i.buyer_href} className="font-medium text-ink hover:text-accent">{i.buyer_label}</Link> : <span className="font-medium">{i.buyer_label}</span>}
                   <p className="text-xs text-ink-3">Since {formatDate(i.status_changed_at)}</p>
                   <PassNote i={i} />
+                  <Milestones i={i} brochureApproved={brochureApproved} />
                 </div>
                 <div className="flex items-center gap-1">
                   <InterestStatus interest={i} />

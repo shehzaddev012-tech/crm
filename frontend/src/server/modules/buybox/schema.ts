@@ -1,4 +1,4 @@
-import { boolean, doublePrecision, index, integer, pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { boolean, doublePrecision, index, integer, pgTable, text, uuid, varchar } from "drizzle-orm/pg-core";
 
 import { numericFloat, tz } from "../../db/columns";
 import { entity, fk } from "../../db/entity";
@@ -65,6 +65,13 @@ export const propertyInterests = pgTable(
     pass_notes: text("pass_notes"),
     notes: text("notes"),
     status_changed_at: tz("status_changed_at").notNull().$defaultFn(() => new Date()),
+    // What went to the buyer and when: the approved brochure, the NDA, a tour.
+    brochure_sent_at: tz("brochure_sent_at"),
+    nda_sent_at: tz("nda_sent_at"),
+    nda_signed_at: tz("nda_signed_at"),
+    nda_document_id: uuid("nda_document_id"),
+    tour_at: tz("tour_at"),
+    tour_status: varchar("tour_status", { length: 12 }),
   },
   (t) => [
     index("ix_property_interests_deleted_at").on(t.deleted_at),

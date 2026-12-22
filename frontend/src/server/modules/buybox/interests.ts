@@ -13,7 +13,7 @@ import { insert, patch } from "../../db/orm";
 import { organizations, people } from "../contacts/schema";
 import { properties } from "../properties/schema";
 import { propertyInterests, type PropertyInterest } from "./schema";
-import type { InterestCreate, InterestUpdate } from "./schemas";
+import type { InterestCreate, InterestUpdate, MilestoneIn } from "./schemas";
 
 const ENTITY = "property_interest";
 
@@ -120,4 +120,60 @@ export async function archive(db: Db, r: PropertyInterest, actor: CurrentUser): 
 export async function statusByBuyer(db: Db, propertyId: string) {
   const rows = await db.select().from(propertyInterests).where(buildWhere({ property_id: propertyId }));
   return new Map(rows.map((r) => [r.person_id ?? r.organization_id ?? "", r]));
+}
+
+const STAGE_ORDER = ["suggested", "contacted", "interested", "touring", "offer"];
+const atLeast = (cur: string, want: string) => (cur === "passed" || STAGE_ORDER.indexOf(cur) >= STAGE_ORDER.indexOf(want) ? cur : want);
+
+/** Record what went to the buyer: brochure (only once approved), NDA sent/signed, tour booked/done/cancelled. */
+export async function milestone(db: Db, r: PropertyInterest, m: MilestoneIn, actor: CurrentUser): Promise<PropertyInterest> {
+  const at = m.at ?? utcnow();
+  const set: Record<string, unknown> = {};
+  let summary = "";
+  switch (m.kind) {
+    case "brochure_sent": {
+      const [p] = await db.select({ ok: properties.brochure_approved_at }).from(properties).where(eq(properties.id, r.property_id));
+      if (!p?.ok) throw new HttpError(422, "The brochure isn't approved yet, so it can't be sent");
+      Object.assign(set, { brochure_sent_at: at, status: atLeast(r.status, "contacted") });
+      summary = "Brochure sent";
+      break;
+    }
+    case "clear_brochure":
+      Object.assign(set, { brochure_sent_at: null });
+      summary = "Brochure sent date cleared";
+      break;
+    case "nda_sent":
+      Object.assign(set, { nda_sent_at: at, status: atLeast(r.status, "contacted") });
+      summary = "NDA sent";
+      break;
+    case "nda_signed":
+      Object.assign(set, { nda_signed_at: at, nda_sent_at: r.nda_sent_at ?? at, nda_document_id: m.document_id ?? r.nda_document_id, status: atLeast(r.status, "interested") });
+      summary = "NDA signed";
+      break;
+    case "clear_nda":
+      Object.assign(set, { nda_sent_at: null, nda_signed_at: null, nda_document_id: null });
+      summary = "NDA cleared";
+      break;
+    case "tour_booked":
+      if (!m.at) throw new HttpError(422, "Pick the tour date");
+      Object.assign(set, { tour_at: m.at, tour_status: "booked", status: atLeast(r.status, "touring") });
+      summary = "Tour booked";
+      break;
+    case "tour_done":
+      Object.assign(set, { tour_at: r.tour_at ?? at, tour_status: "done", status: atLeast(r.status, "touring") });
+      summary = "Tour done";
+      break;
+    case "tour_cancelled":
+      Object.assign(set, { tour_status: "cancelled" });
+      summary = "Tour cancelled";
+      break;
+  }
+  if (set.status && set.status !== r.status) set.status_changed_at = utcnow();
+  else delete set.status;
+  const changes = audit.diff(r, set);
+  await patch(db, propertyInterests, r, { ...set, updated_by_id: actor.id } as never);
+  await audit.record(db, { actor, action: `property_interest.${m.kind}`, entity_type: ENTITY, entity_id: r.id, summary, changes, ip_address: actor.ip_address });
+  await audit.record(db, { actor, action: `property.buyer_${m.kind}`, entity_type: "property", entity_id: r.property_id, summary, ip_address: actor.ip_address });
+  await db.commit();
+  return r;
 }

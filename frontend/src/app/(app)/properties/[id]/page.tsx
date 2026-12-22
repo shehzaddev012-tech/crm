@@ -256,7 +256,7 @@ function PropertyDetail({ id }: { id: string }) {
               <ClosingsCard closings={closings.data?.items ?? []} />
             </>
           )}
-          {tab === "buyers" && <PropertyBuyersTab propertyId={id} />}
+          {tab === "buyers" && <PropertyBuyersTab propertyId={id} brochureApproved={!!p.brochure_approved_at} />}
           {tab === "financing" && <PropertyDebtTab propertyId={id} />}
           {tab === "documents" && <RecordDocuments entityType="property" entityId={id} />}
           {tab === "emails" && <RecordInteractions filter={{ property_id: id }} emailImport={{ links: { property_id: id }, document: { entity_type: "property", entity_id: id } }} />}
