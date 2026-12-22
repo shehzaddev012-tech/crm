@@ -11,6 +11,7 @@ import {
   affiliationIn, affiliationUpdate, bulkIn, contactPointIn, contactPointUpdate, enrichmentIn, mergeIn,
   organizationCreate, organizationUpdate, personCreate, personUpdate,
 } from "./schemas";
+import * as importer from "./import";
 import * as service from "./service";
 import type { OrgFilters, PeopleFilters } from "./service";
 
@@ -218,6 +219,19 @@ router.post("/people", async (ctx) => {
   const body = await ctx.body(personCreate);
   const force = ctx.query.bool("force") ?? false;
   return created(await service.personOut(ctx.db, await service.createPerson(ctx.db, body, user, force), user));
+});
+
+router.post("/people/import/preview", async (ctx) => {
+  await ctx.require("contacts", "create");
+  const { rows } = await ctx.body(importer.previewIn);
+  return importer.preview(ctx.db, rows);
+});
+
+router.post("/people/import", async (ctx) => {
+  const user = await ctx.require("contacts", "create");
+  const body = await ctx.body(importer.importIn);
+  // "Create anyway" over a match is allowed; the pair always lands in the duplicate review queue.
+  return importer.runImport(ctx.db, body, user);
 });
 
 router.post("/people/bulk", async (ctx) => {

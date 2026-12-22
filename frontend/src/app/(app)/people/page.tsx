@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BookUser, Download, GitMerge, Lock, MoreHorizontal, Plus, Tag, UserCog } from "lucide-react";
+import { BookUser, Download, GitMerge, Lock, MoreHorizontal, Plus, Tag, Upload, UserCog } from "lucide-react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -150,6 +151,7 @@ const columns: Column<PersonListItem>[] = [
 
 function PeopleView() {
   const { can } = useAuth();
+  const router = useRouter();
   const list = useListQuery<PersonListItem>("people", "/people");
   const { url } = list;
   const cols = useColumnVisibility("people", columns);
@@ -226,6 +228,7 @@ function PeopleView() {
               </MenuTrigger>
               <MenuContent>
                 <MenuItem icon={<GitMerge />} onSelect={() => setDupesOpen(true)}>Review duplicates</MenuItem>
+                {can("contacts", "create") && <MenuItem icon={<Upload />} onSelect={() => router.push("/people/import")}>Import contacts</MenuItem>}
                 {can("contacts", "export") && <MenuItem icon={<Download />} onSelect={exportCsv}>Export CSV</MenuItem>}
               </MenuContent>
             </Menu>
