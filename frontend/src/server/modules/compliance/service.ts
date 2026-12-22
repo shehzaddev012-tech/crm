@@ -18,7 +18,7 @@ import { utcnow } from "../../core/security";
 import type { Db } from "../../db";
 import { get as ormGet, insert, patch } from "../../db/orm";
 import { contactPoints, people } from "../contacts/schema";
-import { sequenceEnrollments } from "../outreach/schema";
+import { callAssignments, sequenceEnrollments, sequences } from "../outreach/schema";
 import { recordRuleRun, ruleConfig } from "../tasks/service";
 import {
   CHANNELS,
@@ -492,6 +492,81 @@ async function applyOptOut(
   }
   await events.emit(db, "compliance.opted_out", { person_id: personId, channel, value: norm, actor });
   return { record: rec, propagated, enrollments_exited: exited };
+}
+
+// --------------------------------------------------------------------------- stop by channel
+
+export const STOP_CHANNELS = ["phone", "sms", "email"] as const;
+const STOP_LABEL: Record<string, string> = { phone: "calls", sms: "texts", email: "emails" };
+const STEP_CHANNEL: Record<string, string> = { phone: "call", sms: "sms", email: "email" };
+
+/** Per channel, the person's numbers or addresses and whether each may be used. */
+export async function personChannels(db: Db, person_id: string) {
+  const values = await personContactValues(db, person_id);
+  const out = [];
+  for (const channel of STOP_CHANNELS) {
+    const kind = channel === "email" ? "email" : "phone";
+    const items = [];
+    for (const [k, v, label] of values) {
+      if (k !== kind) continue;
+      const s = await statusFor(db, channel, v);
+      items.push({ value: v, label, allowed: s.allowed, consent_state: s.consent_state, suppressed: s.suppressed, reasons: s.reasons });
+    }
+    out.push({ channel, label: STOP_LABEL[channel], values: items, stopped: items.length > 0 && items.every((i) => i.consent_state === "revoked") });
+  }
+  return out;
+}
+
+/**
+ * The person asked to stop one channel. Every number or address of theirs is restricted on that channel only (calls stay
+ * open after "no texts", email stays open after "no calls"), and that channel's open work is cleared: queued calls for
+ * phone, queued emails for email, and sequences that use the channel.
+ */
+export async function stopChannel(db: Db, person_id: string, channel: string, source: string, actor: CurrentUser) {
+  const kind = channel === "email" ? "email" : "phone";
+  const values = (await personContactValues(db, person_id)).filter(([k]) => k === kind);
+  if (!values.length) throw new HttpError(422, `There is no ${kind === "email" ? "email address" : "phone number"} on file to stop`);
+  const now = utcnow();
+  let restricted = 0;
+  for (const [, v] of values) {
+    const norm = normalizeValue(channel, v);
+    if (!norm) continue;
+    const rec = await upsert(db, channel, norm, v, person_id, actor.id);
+    if (rec.consent_state === "revoked") continue;
+    await patch(db, complianceRecords, rec, {
+      person_id: rec.person_id ?? person_id, consent_state: "revoked", opted_out_at: now, opt_out_count: (rec.opt_out_count || 0) + 1,
+      internal_suppression: true, suppression_reason: `Asked to stop ${STOP_LABEL[channel]} (${source})`.slice(0, 200),
+      suppressed_at: now, suppressed_until: null, updated_by_id: actor.id,
+    });
+    await addEvent(db, rec, "opt_out", { source, evidence: null, actor, details: { scope: "channel_only" } });
+    restricted += 1;
+  }
+  const kinds = channel === "phone" ? ["call", "callback"] : channel === "email" ? ["email"] : [];
+  const cancelled = kinds.length
+    ? await db
+        .update(callAssignments)
+        .set({ status: "cancelled", completed_at: now, outcome: `stopped_${channel}`, updated_by_id: actor.id } as never)
+        .where(and(eq(callAssignments.person_id, person_id), eq(callAssignments.status, "open"), inArray(callAssignments.kind, kinds), isNull(callAssignments.deleted_at)))
+        .returning({ id: callAssignments.id })
+    : [];
+  const active = await db
+    .select({ id: sequenceEnrollments.id, steps: sequences.steps })
+    .from(sequenceEnrollments)
+    .innerJoin(sequences, eq(sequences.id, sequenceEnrollments.sequence_id))
+    .where(and(eq(sequenceEnrollments.person_id, person_id), inArray(sequenceEnrollments.status, ["active", "paused"])));
+  const exit = active.filter((e) => (e.steps ?? []).some((s) => s.channel === STEP_CHANNEL[channel])).map((e) => e.id);
+  if (exit.length) {
+    await db
+      .update(sequenceEnrollments)
+      .set({ status: "exited", exit_reason: `stopped_${channel}`, exited_at: now, next_step_at: null } as never)
+      .where(inArray(sequenceEnrollments.id, exit));
+  }
+  await audit.record(db, {
+    actor, action: "person.channel_stopped", entity_type: "person", entity_id: person_id, summary: `Asked to stop ${STOP_LABEL[channel]}`,
+    changes: { channel, source, restricted, calls_cancelled: cancelled.length, enrollments_exited: exit.length }, ip_address: actor.ip_address,
+  });
+  await db.commit();
+  return { restricted, calls_cancelled: cancelled.length, enrollments_exited: exit.length };
 }
 
 export async function optOut(db: Db, data: OptOutIn, actor: CurrentUser) {

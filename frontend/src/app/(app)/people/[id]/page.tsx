@@ -21,6 +21,7 @@ import { formatDateTime, titleCase } from "@/lib/utils";
 
 import { BuyBoxesCard } from "@/features/buybox/api";
 import { BuyerPropertiesCard } from "@/features/buybox/interests";
+import { ChannelsCard } from "@/features/contacts/channels-card";
 import { AffiliationsCard } from "@/features/contacts/affiliations";
 import {
   BUYER_AUTHORITY_LABELS,
@@ -113,6 +114,7 @@ function Profile({ p }: { p: Person }) {
         <BuyerCard p={p} />
         <BuyBoxesCard personId={p.id} />
         <BuyerPropertiesCard personId={p.id} />
+        <ChannelsCard personId={p.id} />
         <ContactPointsCard kind="person" ownerId={p.id} points={p.contact_points} compliance={p.compliance} masked={p.masked} />
         <AffiliationsCard mode="person" ownerId={p.id} items={p.affiliations} />
       </div>

@@ -88,8 +88,9 @@ export async function pauseReasons(db: Db, rows: CallAssignment[], blocked: Map<
     const wrong = mine.find((e) => e.disposition === "wrong_number");
     if (wrong && r.kind !== "email") why.push(`Wrong number on ${ymd(wrong.at)}`);
     for (const b of blocked.get(r.person_id) ?? []) {
-      const isEmail = /^(Opted out on email|Email )/.test(b);
-      if (isEmail === (r.kind === "email")) why.push(b);
+      // Only the touch's own channel counts: a stop on texts or email leaves calls open, and the other way round.
+      const re = r.kind === "email" ? /^(Opted out on email|Email )/ : /^(Asked not to be called|Opted out on phone|Phone )/;
+      if (re.test(b)) why.push(b);
     }
     const l = r.property_id ? listing.get(r.property_id) : undefined;
     if (l?.paused) why.push(`Listing paused: ${l.why ?? "no reason"}`);
