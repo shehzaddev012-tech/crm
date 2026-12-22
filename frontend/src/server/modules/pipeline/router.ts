@@ -16,6 +16,7 @@ import {
 import * as dealfacts from "./dealfacts";
 import { moveIn, opportunityCreate, opportunityUpdate, stageSettingsIn } from "./schemas";
 import * as service from "./service";
+import * as sheet from "./sheet-import";
 import type { OpportunityFilters } from "./service";
 
 export const router = new Router();
@@ -106,6 +107,19 @@ router.put("/opportunities/stage-settings", async (ctx) => {
   const user = await ctx.require("pipeline", "approve");
   const body = await ctx.body(stageSettingsIn);
   return service.saveThresholds(ctx.db, body.stall_days, user);
+});
+
+/** Commercial sheet: check rows (matches, problems) before anything is written. */
+router.post("/opportunities/import/preview", async (ctx) => {
+  await ctx.require("pipeline", "approve");
+  const { rows } = await ctx.body(sheet.sheetPreviewIn);
+  return sheet.preview(ctx.db, rows);
+});
+
+/** Commercial sheet: import the chosen rows onto deals, properties, buyers, loans and commissions. */
+router.post("/opportunities/import", async (ctx) => {
+  const user = await ctx.require("pipeline", "approve");
+  return sheet.runImport(ctx.db, await ctx.body(sheet.sheetImportIn), user);
 });
 
 router.post("/opportunities", async (ctx) => {

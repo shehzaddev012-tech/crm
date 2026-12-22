@@ -11,6 +11,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { parseTable } from "@/lib/table";
 
 const FIELDS = [
   ["first_name", "First name"], ["last_name", "Last name"], ["full_name", "Full name"], ["email", "Email"], ["phone", "Phone"],
@@ -23,31 +24,6 @@ const GUESS: Record<FieldKey, RegExp> = {
   email: /e-?mail/i, phone: /(phone|mobile|cell|tel)/i, title: /^(title|job|position)/i, city: /^city/i, state: /^(state|province|st)$/i,
   buyer_type: /(buyer ?type|type)/i, linkedin_url: /linkedin/i, tags: /^(tags?|labels?)/i, notes: /^(notes?|comments?)/i,
 };
-
-/** CSV or tab-separated text (Google Sheets copy) -> rows of cells. Handles quoted cells with commas and newlines. */
-function parseTable(text: string): string[][] {
-  const sep = text.split("\n")[0].includes("\t") ? "\t" : ",";
-  const rows: string[][] = [];
-  let row: string[] = [], cell = "", q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (q) {
-      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') q = false;
-      else cell += c;
-    } else if (c === '"' && cell === "") q = true;
-    else if (c === sep) { row.push(cell); cell = ""; }
-    else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(cell); cell = "";
-      if (row.some((x) => x.trim())) rows.push(row);
-      row = [];
-    } else cell += c;
-  }
-  row.push(cell);
-  if (row.some((x) => x.trim())) rows.push(row);
-  return rows;
-}
 
 interface PreviewRow {
   index: number; name: string; email: string | null; phone: string | null; problems: string[]; warnings: string[];

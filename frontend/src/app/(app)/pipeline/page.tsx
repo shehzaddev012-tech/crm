@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { GitBranch, KanbanSquare, Plus, Table2 } from "lucide-react";
+import { GitBranch, KanbanSquare, Plus, Table2, Upload } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 
@@ -384,6 +384,14 @@ function PipelineView() {
               </button>
             ))}
           </div>
+          {can("pipeline", "approve") && (
+            <Link href="/pipeline/import">
+              <Button>
+                <Upload />
+                Import sheet
+              </Button>
+            </Link>
+          )}
           {can("pipeline", "create") && (
             <Button variant="primary" onClick={() => setCreating(true)}>
               <Plus />
