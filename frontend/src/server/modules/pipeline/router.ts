@@ -17,6 +17,7 @@ import * as dealfacts from "./dealfacts";
 import { moveIn, opportunityCreate, opportunityUpdate, stageSettingsIn } from "./schemas";
 import * as service from "./service";
 import * as sheet from "./sheet-import";
+import { opportunityScope } from "../../common/access";
 import type { OpportunityFilters } from "./service";
 
 export const router = new Router();
@@ -31,6 +32,7 @@ const SORTS = {
 function filters(ctx: Ctx): OpportunityFilters {
   const q = ctx.query;
   return {
+    scope: opportunityScope(ctx.user, opportunities.id),
     q: q.str("q", { max: 200 }),
     stage: q.strs("stage"),
     owner_id: q.uuids("owner_id"),

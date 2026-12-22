@@ -1,4 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
+import { propertyScope } from "../../common/access";
 
 import { applySort, page } from "../../common/query";
 import { created, noContent } from "../../core/http";
@@ -22,6 +23,7 @@ const SORTS = {
 function filters(ctx: Ctx): OfferFilters {
   const q = ctx.query;
   return {
+    scope: propertyScope(ctx.user, offers.property_id),
     q: q.str("q", { max: 200 }),
     status: q.strs("status"),
     origin: q.strs("origin"),

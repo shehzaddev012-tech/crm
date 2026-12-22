@@ -462,6 +462,8 @@ export async function get(db: Db, opportunity_id: string): Promise<Opportunity> 
 // ----------------------------------------------------------------------------- queries
 
 export interface OpportunityFilters {
+  /** Record limit for the person asking (common/access). */
+  scope?: SQL;
   q?: string;
   stage?: string[];
   owner_id?: string[];
@@ -481,6 +483,7 @@ export function buildWhere(f: OpportunityFilters, thresholds: Record<string, num
   const p = properties;
   return and(
     isNull(o.deleted_at),
+    f.scope,
     applySearch(f.q, [o.title, o.source, o.next_action, p.name, p.address_line, p.city, p.county]),
     skip.has("stage") ? undefined : inFilter(o.stage, f.stage),
     skip.has("owner_id") ? undefined : inFilter(o.owner_id, f.owner_id),

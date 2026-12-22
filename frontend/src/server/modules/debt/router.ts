@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { propertyScope } from "../../common/access";
 
 import { applySort, facetCounts, page, paginate } from "../../common/query";
 import { created, HttpError, noContent } from "../../core/http";
@@ -97,6 +98,7 @@ const MATURITY_ASC = sql`${t.maturity_on} asc nulls last`;
 function filters(ctx: Ctx): LoanFilters {
   const q = ctx.query;
   return {
+    scope: propertyScope(ctx.user, loans.property_id),
     q: q.str("q", { max: 200 }),
     status: q.strs("status"),
     rate_type: q.strs("rate_type"),

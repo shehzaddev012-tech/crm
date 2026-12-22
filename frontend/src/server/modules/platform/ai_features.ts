@@ -22,6 +22,7 @@ import { get, insert, patch } from "../../db/orm";
 import * as ai from "../documents/ai";
 import { PROPERTY_STATUSES, PROPERTY_TYPES, properties } from "../properties/schema";
 import { buildWhere } from "../properties/service";
+import { propertyScope } from "../../common/access";
 import type { PropertyFilters } from "../properties/service";
 import { aiSuggestions, type AISuggestion } from "./schema";
 import { nlFilters, type AcceptIn, type NLFilters } from "./schemas";
@@ -184,7 +185,7 @@ export async function nlQuery(db: Db, question: string, page: number, page_size:
   delete values.sort;
   const params: ListParams = { q: undefined, page, page_size, sort: undefined };
   const [rows, total] = await paginate(
-    db, properties, buildWhere(values as PropertyFilters), applySort(sort, SORTS, desc(t.updated_at)), params,
+    db, properties, buildWhere({ ...(values as PropertyFilters), scope: propertyScope(user, properties.id) }), applySort(sort, SORTS, desc(t.updated_at)), params,
   );
   return {
     question,

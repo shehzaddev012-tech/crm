@@ -72,6 +72,8 @@ export interface PropertyFilters {
   near_lng?: number;
   radius_miles?: number;
   ids?: string[];
+  /** Record limit for the person asking (common/access). */
+  scope?: SQL;
 }
 
 /** WHERE clause for the filters; `skip` leaves a facet's own filter out (for facet counts). */
@@ -79,6 +81,7 @@ export function buildWhere(f: PropertyFilters, skip: Set<string> = new Set()): S
   const t = properties;
   return and(
     isNull(t.deleted_at),
+    f.scope,
     applySearch(f.q, [t.name, t.address_line, t.city, t.county, t.normalized_address, t.corridor]),
     skip.has("status") ? undefined : inFilter(t.status, f.status),
     inFilter(t.listing_status, f.listing_status),

@@ -8,6 +8,7 @@ import { Ctx, Router } from "../../core/router";
 import { organizations, people } from "../contacts/schema";
 import { opportunities } from "../pipeline/schema";
 import { PROPERTY_STATUSES, PROPERTY_TYPES, properties } from "./schema";
+import { propertyScope } from "../../common/access";
 import { brochureIn, bulkIn, outreachPauseIn, propertyCreate, propertyUpdate, verifyIn } from "./schemas";
 import * as service from "./service";
 import type { PropertyFilters } from "./service";
@@ -24,6 +25,7 @@ const SORTS = {
 function filters(ctx: Ctx): PropertyFilters {
   const q = ctx.query;
   return {
+    scope: propertyScope(ctx.user, properties.id),
     q: q.str("q", { max: 200 }),
     status: q.strs("status"),
     listing_status: q.strs("listing_status"),

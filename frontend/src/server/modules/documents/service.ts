@@ -14,6 +14,7 @@ import * as provenance from "../../common/provenance";
 import { applySearch, facetCounts, inFilter } from "../../common/query";
 import { settings } from "../../config";
 import { loadUser, type CurrentUser as CurrentUserT } from "../../core/deps";
+import { documentScope } from "../../common/access";
 import * as events from "../../core/events";
 import { HttpError } from "../../core/http";
 import type { ListParams } from "../../core/router";
@@ -328,6 +329,7 @@ export function visible(user: CurrentUserT): SQL | undefined {
   return and(
     user.can("documents", "view_sensitive") ? undefined : eq(documents.is_sensitive, false),
     user.can("offers", "view") ? undefined : notInArray(documents.doc_class, OFFER_FILE_CLASSES),
+    documentScope(user, ROOT),
   );
 }
 

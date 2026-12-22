@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { propertyScope } from "../../common/access";
 
 import { applySort, page } from "../../common/query";
 import { created, HttpError, noContent } from "../../core/http";
@@ -26,6 +27,7 @@ const SORTS = {
 function filters(ctx: Ctx): ClosingFilters {
   const q = ctx.query;
   return {
+    scope: propertyScope(ctx.user, closings.property_id),
     q: q.str("q", { max: 200 }),
     status: q.strs("status"),
     coordinator_id: q.uuids("coordinator_id"),

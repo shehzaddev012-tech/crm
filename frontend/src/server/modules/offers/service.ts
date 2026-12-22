@@ -240,6 +240,8 @@ export async function approvalsReceived(db: Db, o: Offer): Promise<number> {
 // --- query -------------------------------------------------------------------------------------
 
 export interface OfferFilters {
+  /** Record limit for the person asking (common/access). */
+  scope?: SQL;
   q?: string;
   status?: string[];
   origin?: string[];
@@ -273,6 +275,7 @@ export function buildWhere(f: OfferFilters, o: { skip?: Set<string> } = {}): SQL
   const t = offers;
   return and(
     isNull(t.deleted_at),
+    f.scope,
     applySearch(f.q, [
       opportunities.title, properties.name, properties.address_line, properties.city, t.seller_name, t.buyer_entity,
       t.sent_to,
