@@ -19,6 +19,7 @@ import {
   PhoneOff,
   Plug,
   ScrollText,
+  BarChart3,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -90,6 +91,7 @@ export const SECTIONS: NavSection[] = [
       { label: "Call queue", href: "/calls", icon: Phone, module: "outreach" },
       { label: "Team dashboard", href: "/calls/team", icon: Activity, module: "outreach" },
       { label: "Scripts", href: "/calls/scripts", icon: ScrollText, module: "outreach" },
+      { label: "30-day results", href: "/calls/results", icon: BarChart3, module: "outreach" },
     ],
   },
   {

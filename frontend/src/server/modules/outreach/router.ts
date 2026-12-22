@@ -161,6 +161,18 @@ router.get("/calls/dashboard", async (ctx) => {
   return calls.dashboard(ctx.db, start, end);
 });
 
+/** 30 day results review by track. Default: the last 30 days, by listing. */
+router.get("/calls/results", async (ctx) => {
+  await ctx.require("outreach", "approve");
+  const to = ctx.query.date("date_to");
+  const from = ctx.query.date("date_from");
+  const end = to ? endOfDay(to) : utcnow();
+  const start = from ? startOfDay(from) : new Date(end.getTime() - 30 * 24 * 3600 * 1000);
+  const t = ctx.query.str("track") ?? "listing";
+  if (!(calls.RESULT_TRACKS as readonly string[]).includes(t)) throw new HttpError(422, "Unknown track");
+  return calls.results(ctx.db, start, end, t as calls.ResultTrack);
+});
+
 router.post("/calls", async (ctx) => {
   const user = await ctx.require("outreach", "create");
   const body = await ctx.body(callAssign);

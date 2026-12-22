@@ -473,3 +473,65 @@ export async function dashboard(db: Db, start: Date, end: Date) {
     by_listing: byListing,
   };
 }
+
+export const RESULT_TRACKS = ["listing", "buyer_type", "caller", "touch"] as const;
+export type ResultTrack = (typeof RESULT_TRACKS)[number];
+
+/**
+ * 30 day results review, by track (listing, buyer type, caller, or first call vs follow-up): attempts, connects per
+ * attempt, qualified buyers reached, OM requests and OMs sent, and opt-outs.
+ */
+export async function results(db: Db, start: Date, end: Date, track: ResultTrack) {
+  const S = start.toISOString(), E = end.toISOString();
+  const trackExpr = {
+    listing: sql`coalesce(pr.name, pr.address_line, 'General calls')`,
+    buyer_type: sql`coalesce(p.buyer_type, 'unknown')`,
+    caller: sql`coalesce(u.full_name, 'Unknown')`,
+    touch: sql`case when exists (select 1 from interactions e where e.deleted_at is null and e.channel = 'call' and e.person_id = i.person_id
+                 and e.occurred_at < i.occurred_at and (e.property_id is not distinct from i.property_id)) then 'Follow-up call' else 'First call' end`,
+  }[track];
+  const rows = await raw<Record<string, any>>(db, sql`
+    select ${trackExpr} as track,
+           count(*)::int as attempts,
+           count(*) filter (where i.disposition in ${CONNECTS})::int as connects,
+           count(distinct i.person_id)::int as people,
+           count(distinct i.person_id) filter (where i.disposition in ${CONNECTS} and p.buyer_qualified)::int as qualified,
+           count(*) filter (where i.disposition = 'information_requested')::int as om_requests,
+           count(*) filter (where i.disposition = 'offer_requested')::int as offer_requests,
+           count(*) filter (where i.disposition = 'do_not_call')::int as opt_outs,
+           count(*) filter (where i.disposition = 'not_interested')::int as passes
+    from interactions i
+    join people p on p.id = i.person_id
+    left join properties pr on pr.id = i.property_id
+    left join users u on u.id = i.logged_by_id
+    where i.deleted_at is null and i.channel = 'call' and i.direction = 'outbound'
+      and i.occurred_at >= ${S}::timestamptz and i.occurred_at < ${E}::timestamptz
+    group by 1 order by attempts desc`);
+  // OMs (brochures) sent in the period, on the same track where it can be told.
+  const omExpr = { listing: sql`coalesce(pr.name, pr.address_line)`, buyer_type: sql`coalesce(p.buyer_type, 'unknown')`, caller: null, touch: null }[track];
+  const oms = omExpr
+    ? await raw<{ track: string; n: number }>(db, sql`
+        select ${omExpr} as track, count(*)::int as n from property_interests pi
+        join properties pr on pr.id = pi.property_id left join people p on p.id = pi.person_id
+        where pi.deleted_at is null and pi.brochure_sent_at >= ${S}::timestamptz and pi.brochure_sent_at < ${E}::timestamptz group by 1`)
+    : [];
+  const omBy = new Map(oms.map((o) => [o.track, o.n]));
+  const [stops] = await raw<{ n: number }>(db, sql`
+    select count(*)::int as n from consent_events where event_type = 'opt_out' and occurred_at >= ${S}::timestamptz and occurred_at < ${E}::timestamptz`);
+  const items = rows.map((r) => ({
+    ...r,
+    connect_rate: r.attempts ? Math.round((r.connects / r.attempts) * 1000) / 10 : null,
+    oms_sent: omExpr ? omBy.get(r.track) ?? 0 : null,
+  }));
+  const sum = (k: string) => items.reduce((a, r) => a + (Number((r as Record<string, unknown>)[k]) || 0), 0);
+  const attempts = sum("attempts"), connects = sum("connects");
+  return {
+    track, date_from: S.slice(0, 10), date_to: E.slice(0, 10),
+    totals: {
+      attempts, connects, connect_rate: attempts ? Math.round((connects / attempts) * 1000) / 10 : null,
+      qualified: sum("qualified"), om_requests: sum("om_requests"), offer_requests: sum("offer_requests"),
+      oms_sent: oms.reduce((a, o) => a + o.n, 0), opt_outs: sum("opt_outs"), passes: sum("passes"), channel_stops: stops?.n ?? 0,
+    },
+    items,
+  };
+}
