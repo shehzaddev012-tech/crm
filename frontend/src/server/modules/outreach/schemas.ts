@@ -73,3 +73,32 @@ export type EnrollIn = z.infer<typeof enrollIn>;
 
 export const exitIn = z.object({ reason: z.string().min(2).max(200) });
 export type ExitIn = z.infer<typeof exitIn>;
+
+export const callAssign = z.object({
+  caller_id: uuid.nullish(),
+  person_ids: z.array(uuid).min(1).max(500),
+  property_id: uuid.nullish(),
+  due_at: dt,
+  kind: z.enum(["call", "callback"]).default("call"),
+  notes: z.string().max(4000).nullish(),
+});
+export type CallAssign = z.infer<typeof callAssign>;
+
+export const callUpdate = z
+  .object({
+    caller_id: uuid.nullish(),
+    property_id: uuid.nullish(),
+    due_at: dt.nullish(),
+    notes: z.string().max(4000).nullish(),
+    status: z.enum(["open", "cancelled"]).nullish(),
+  })
+  .strict();
+export type CallUpdate = z.infer<typeof callUpdate>;
+
+export const callLog = z.object({
+  disposition,
+  summary: z.string().max(20000).nullish(),
+  duration_seconds: z.number().int().min(0).nullish(),
+  callback_at: dt.nullish(),
+});
+export type CallLog = z.infer<typeof callLog>;

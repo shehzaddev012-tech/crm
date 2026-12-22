@@ -15,6 +15,7 @@ import {
   List,
   FolderOpen,
   Percent,
+  Phone,
   Plug,
   Users,
   type LucideIcon,
@@ -74,6 +75,14 @@ export const SECTIONS: NavSection[] = [
       { label: "Lenders", href: "/organizations?org_type=lender", icon: Landmark, module: "contacts" },
       { label: "Documents", href: "/documents", icon: FileText, module: "documents" },
     ],
+  },
+  {
+    key: "calls",
+    label: "Calls",
+    href: "/calls",
+    module: "outreach",
+    prefixes: ["/calls"],
+    items: [{ label: "Calls", href: "/calls", icon: Phone, module: "outreach" }],
   },
   {
     key: "transactions",

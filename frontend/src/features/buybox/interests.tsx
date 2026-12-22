@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
 
 import { OrganizationPicker, PersonPicker } from "@/features/contacts/pickers";
+import { AssignCallsDialog } from "@/features/outreach/calls";
 
 export const INTEREST_STATUSES = ["suggested", "contacted", "interested", "touring", "offer", "passed"] as const;
 export const INTEREST_LABELS: Record<string, string> = {
@@ -147,6 +148,8 @@ export function PropertyBuyersTab({ propertyId }: { propertyId: string }) {
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<"person" | "organization">("person");
   const [buyer, setBuyer] = useState<string | null>(null);
+  const [calling, setCalling] = useState(false);
+  const callable = data.filter((i) => i.person_id && i.status !== "passed").map((i) => i.person_id!);
   const counts = INTEREST_STATUSES.map((s) => [s, data.filter((i) => i.status === s).length] as const).filter(([, n]) => n > 0);
 
   const add = () =>
@@ -160,11 +163,18 @@ export function PropertyBuyersTab({ propertyId }: { propertyId: string }) {
       <CardHeader
         title="Buyers"
         description={counts.length ? counts.map(([s, n]) => `${n} ${INTEREST_LABELS[s].toLowerCase()}`).join(" · ") : "Buyers you have offered this property to, and where each one stands."}
-        actions={can("buybox", "edit") && (
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus className="size-3.5" /> Add buyer
-          </Button>
-        )}
+        actions={
+          <div className="flex gap-2">
+            {can("outreach", "create") && callable.length > 0 && (
+              <Button size="sm" onClick={() => setCalling(true)}>Assign calls ({callable.length})</Button>
+            )}
+            {can("buybox", "edit") && (
+              <Button size="sm" onClick={() => setAdding(true)}>
+                <Plus className="size-3.5" /> Add buyer
+              </Button>
+            )}
+          </div>
+        }
       />
       <CardBody className="text-sm">
         {isLoading ? (
@@ -193,6 +203,7 @@ export function PropertyBuyersTab({ propertyId }: { propertyId: string }) {
           </ul>
         )}
       </CardBody>
+      <AssignCallsDialog open={calling} onOpenChange={setCalling} personIds={callable} propertyId={propertyId} />
       <Dialog
         open={adding}
         onOpenChange={setAdding}

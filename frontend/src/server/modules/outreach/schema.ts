@@ -124,3 +124,32 @@ export const sequenceEnrollments = pgTable(
   ],
 );
 export type SequenceEnrollment = typeof sequenceEnrollments.$inferSelect;
+
+export const CALL_KINDS = ["call", "callback"] as const;
+export const CALL_STATUSES = ["open", "done", "cancelled"] as const;
+
+/** A call someone is assigned to make: caller, buyer, the listing it is about, and when. Callbacks come first when overdue. */
+export const callAssignments = pgTable(
+  "call_assignments",
+  {
+    ...entity(),
+    caller_id: fk("caller_id", () => users.id),
+    person_id: fk("person_id", () => people.id, { notNull: true, onDelete: "cascade" }),
+    property_id: fk("property_id", () => properties.id),
+    kind: varchar("kind", { length: 10 }).notNull().$defaultFn(() => "call"),
+    status: varchar("status", { length: 12 }).notNull().$defaultFn(() => "open"),
+    due_at: tz("due_at").notNull(),
+    notes: text("notes"),
+    interaction_id: uuid("interaction_id"),
+    completed_at: tz("completed_at"),
+  },
+  (t) => [
+    index("ix_call_assignments_deleted_at").on(t.deleted_at),
+    index("ix_call_assignments_caller_id").on(t.caller_id),
+    index("ix_call_assignments_person_id").on(t.person_id),
+    index("ix_call_assignments_property_id").on(t.property_id),
+    index("ix_call_assignments_status").on(t.status),
+    index("ix_call_assignments_due_at").on(t.due_at),
+  ],
+);
+export type CallAssignment = typeof callAssignments.$inferSelect;
