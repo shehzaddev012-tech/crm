@@ -83,6 +83,16 @@ export interface OfferListItem {
   tags: string[];
   created_at: string;
   updated_at: string;
+  financing_contingency: boolean;
+  financing_days: number | null;
+  responded_at: string | null;
+  version_count: number;
+  contract_start_on: string | null;
+  diligence_ends_on: string | null;
+  closing_id: string | null;
+  closing_status: string | null;
+  closing_on: string | null;
+  closing_on_estimated: boolean;
 }
 
 export interface OfferTerms {

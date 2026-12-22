@@ -23,6 +23,8 @@ import { utcnow } from "../../core/security";
 import type { Db } from "../../db";
 import { get as ormGet, insert, patch, raw } from "../../db/orm";
 import { users } from "../auth/schema";
+import { closings } from "../closing/schema";
+import { contracts as contractRows } from "../contracts/schema";
 import * as contracts from "../contracts/service";
 import { opportunities } from "../pipeline/schema";
 import * as pipeline from "../pipeline/service";
@@ -370,7 +372,38 @@ export async function toItems(db: Db, rows: Offer[]) {
   );
   const names = await userNames(db, [...opps.values()].map((r: Row) => r.owner_id));
   const now = utcnow();
+  // Deal-level dates: the signed contract starts the clock; the closing record holds the scheduled date.
+  const oppIds = [...new Set(rows.map((o) => o.opportunity_id))];
+  const contractByOpp = new Map(
+    (await db
+      .select({ opp: contractRows.opportunity_id, effective_on: contractRows.effective_on, executed_on: contractRows.executed_on })
+      .from(contractRows)
+      .where(and(inArray(contractRows.opportunity_id, oppIds), isNull(contractRows.deleted_at)))).map((c) => [c.opp, c]),
+  );
+  const closingByOpp = new Map(
+    (await db
+      .select({ id: closings.id, opp: closings.opportunity_id, status: closings.status, on: closings.scheduled_closing_on })
+      .from(closings)
+      .where(and(inArray(closings.opportunity_id, oppIds), isNull(closings.deleted_at)))).map((c) => [c.opp, c]),
+  );
+  const roots = [...new Set(rows.map((o) => o.root_offer_id ?? o.id))];
+  const versionCounts = new Map(
+    (await db
+      .select({ root: sql<string>`coalesce(${offers.root_offer_id}, ${offers.id})`, n: sql<number>`count(*)::int` })
+      .from(offers)
+      .where(and(isNull(offers.deleted_at), sql`coalesce(${offers.root_offer_id}, ${offers.id}) in ${roots}`))
+      .groupBy(sql`coalesce(${offers.root_offer_id}, ${offers.id})`)).map((r) => [r.root, r.n]),
+  );
+  const addDays = (d: string | null, n: number | null) => {
+    if (!d || n == null) return null;
+    const x = new Date(`${d.slice(0, 10)}T00:00:00Z`);
+    x.setUTCDate(x.getUTCDate() + n);
+    return x.toISOString().slice(0, 10);
+  };
   return rows.map((o) => {
+    const contract = contractByOpp.get(o.opportunity_id);
+    const closing = closingByOpp.get(o.opportunity_id);
+    const start = contract?.effective_on ?? contract?.executed_on ?? (o.status === "accepted" && o.responded_at ? o.responded_at.toISOString() : null);
     const opp = opps.get(o.opportunity_id) as Row | undefined;
     const p = o.property_id ? props.get(o.property_id) : undefined;
     const [hours, overdue] = clock(o, now);
@@ -406,6 +439,16 @@ export async function toItems(db: Db, rows: Offer[]) {
       tags: o.tags,
       created_at: o.created_at,
       updated_at: o.updated_at,
+      financing_contingency: o.financing_contingency,
+      financing_days: o.financing_days,
+      responded_at: o.responded_at,
+      version_count: versionCounts.get(o.root_offer_id ?? o.id) ?? 1,
+      contract_start_on: start ? start.slice(0, 10) : null,
+      diligence_ends_on: addDays(start, o.feasibility_days),
+      closing_id: closing?.id ?? null,
+      closing_status: closing?.status ?? null,
+      closing_on: closing?.on ?? addDays(start, o.closing_days),
+      closing_on_estimated: !closing?.on,
     };
   });
 }
