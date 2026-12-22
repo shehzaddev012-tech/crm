@@ -1,6 +1,7 @@
 "use client";
 
 import { RecordDocuments } from "@/features/documents/record-documents";
+import { WorkbookLinkCard } from "@/features/google/workbook-link";
 import { AlertTriangle, ClipboardList, ClipboardPaste, Flag, Lock, MoreHorizontal, Pencil, Plus, Rows3, ShieldAlert, Trash2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -54,7 +55,7 @@ function parseWorkbookRows(text: string): Record<string, unknown>[] {
           ? "waived"
           : "not_started";
     const d = cells[2] ? new Date(cells[2]) : null;
-    const due_on = d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : null;
+    const due_on = d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : null;
     out.push({ title, status, due_on, description: cells[3] || null, suite: cells[4] || null, source: "manual", category: "general" });
   }
   return out;
@@ -323,6 +324,7 @@ export function DDTab({ contract }: { contract: Contract }) {
         )}
       </div>
 
+      <WorkbookLinkCard contractId={contract.id} editable={editable} />
       <ConflictsCard contractId={contract.id} editable={editable} />
       {items.length > 0 && <DocumentStatusCard contractId={contract.id} />}
 

@@ -432,6 +432,9 @@ export async function toOut(db: Db, o: Opportunity) {
     primary_organization_label,
     research_missing_fields: o.research_missing_fields,
     research_notes: o.research_notes,
+    purchase_check_needed: o.purchase_check_needed,
+    purchase_confirmed_at: o.purchase_confirmed_at,
+    purchase_confirm_note: o.purchase_confirm_note,
     estimated_value: o.estimated_value,
     cap_rate: o.cap_rate,
     underwriting_notes: o.underwriting_notes,
@@ -844,6 +847,9 @@ export async function move(db: Db, o: Opportunity, data: MoveIn, actor: CurrentU
   const frm = o.stage;
   if (frm === "closed") throw new HttpError(409, "Closed opportunities cannot change stage");
   if (to === frm) throw new HttpError(400, `Opportunity is already in ${label(to)}`);
+  if (to === "closed" && o.purchase_check_needed && !o.purchase_confirmed_at) {
+    throw new HttpError(409, "This deal was built from old email. Confirm the purchase before marking it closed.");
+  }
 
   const values: Record<string, any> = Object.fromEntries(Object.entries(data.fields).filter(([, v]) => v !== undefined));
   if ("title" in values && !values.title) delete values.title;
@@ -895,4 +901,23 @@ export async function archive(db: Db, o: Opportunity, actor: CurrentUser): Promi
     ip_address: actor.ip_address,
   });
   await db.commit();
+}
+
+/** A person confirms that a deal built from old email really closed (price and date), so it may be marked closed. */
+export async function confirmPurchase(
+  db: Db, o: Opportunity, data: { closed_price?: number | null; closed_on?: string | null; note?: string | null }, actor: CurrentUser,
+): Promise<Opportunity> {
+  if (o.stage === "closed") throw new HttpError(409, "The deal is already closed");
+  const values: Record<string, unknown> = {
+    purchase_confirmed_at: utcnow(), purchase_confirmed_by_id: actor.id, purchase_confirm_note: data.note?.trim() || null, updated_by_id: actor.id,
+  };
+  if (data.closed_price != null) values.closed_price = data.closed_price;
+  if (data.closed_on) values.closed_on = data.closed_on;
+  await patch(db, opportunities, o, values as never);
+  await audit.record(db, {
+    actor, action: "opportunity.purchase_confirmed", entity_type: "opportunity", entity_id: o.id,
+    summary: "Purchase confirmed", changes: audit.diff(o, values), ip_address: actor.ip_address,
+  });
+  await db.commit();
+  return get(db, o.id);
 }

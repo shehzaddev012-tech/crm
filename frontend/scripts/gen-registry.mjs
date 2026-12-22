@@ -18,7 +18,7 @@ const MODULES = [
   // Release 5 — Operations & Brokerage
   "maintenance", "operations", "investors", "brokerage", "dealroom", "commissions",
   // Release 6 — Leverage / platform
-  "map", "reports", "platform",
+  "map", "reports", "platform", "google",
 ];
 
 const routers = MODULES.filter((m) => existsSync(join(root, "modules", m, "router.ts")));
