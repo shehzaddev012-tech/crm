@@ -229,7 +229,8 @@ async function applyDispositionEffects(db: Db, it: Interaction, actor: CurrentUs
       .update(callAssignments)
       .set({ status: "cancelled", completed_at: utcnow(), updated_by_id: actor.id })
       .where(and(eq(callAssignments.person_id, it.person_id), eq(callAssignments.status, "open"), isNull(callAssignments.deleted_at)));
-  } else if (it.disposition === "not_interested" && it.person_id) {
+  } else if (it.disposition === "not_interested" && it.person_id && !it.property_id) {
+    // Only a general "not interested" pauses the person. One about a listing is a pass on that listing (property_interests).
     const settings = await compliance.getSettings(db);
     const days = settings.not_interested_suppression_days || 0;
     if (days > 0) {

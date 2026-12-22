@@ -17,6 +17,8 @@ import { dayBounds, userNames } from "../tasks/service";
 import { callAssignments, type CallAssignment } from "./schema";
 import type { CallAssign, CallLog, CallUpdate } from "./schemas";
 import { logInteraction } from "./service";
+import * as interests from "../buybox/interests";
+import { propertyInterests } from "../buybox/schema";
 
 const ENTITY = "call_assignment";
 
@@ -159,6 +161,10 @@ export async function logResult(db: Db, r: CallAssignment, data: CallLog, actor:
   if (r.status !== "open") throw new HttpError(422, "This call is already closed");
   if (data.callback_at && data.callback_at <= utcnow()) throw new HttpError(422, "Pick a callback time in the future");
   if (data.disposition === "do_not_call" && data.callback_at) throw new HttpError(422, "A buyer who asked not to be called gets no callback");
+  // "Not interested" on a listing call is a pass on that listing; the buyer stays open for others.
+  const interest = data.interest_status ?? (data.disposition === "not_interested" && r.property_id ? "passed" : null);
+  if (interest && !r.property_id) throw new HttpError(422, "This call is not about a listing");
+  if (interest === "passed" && !data.pass_reason) throw new HttpError(422, "Say why the buyer passed on this listing");
   const callback = data.disposition === "callback" || !!data.callback_at;
   if (callback && !data.callback_at) throw new HttpError(422, "Pick when to call back");
   const it = await logInteraction(
@@ -179,6 +185,20 @@ export async function logResult(db: Db, r: CallAssignment, data: CallLog, actor:
       caller_id: r.caller_id ?? actor.id, person_id: r.person_id, property_id: r.property_id, kind: "callback", status: "open",
       due_at: data.callback_at, notes: data.summary ?? null, created_by_id: actor.id, updated_by_id: actor.id,
     } as never);
+  }
+  if (interest && r.property_id) {
+    await interests.upsert(
+      db,
+      { property_id: r.property_id, person_id: r.person_id, status: interest, pass_reason: interest === "passed" ? data.pass_reason : null, pass_notes: data.pass_notes ?? null },
+      actor,
+    );
+  } else if (r.property_id && ["connected", "callback", "information_requested", "offer_requested", "voicemail"].includes(data.disposition)) {
+    // First touch on a listing marks the buyer as contacted, without overwriting a further stage.
+    const [cur] = await db
+      .select({ s: propertyInterests.status })
+      .from(propertyInterests)
+      .where(and(eq(propertyInterests.property_id, r.property_id), eq(propertyInterests.person_id, r.person_id), isNull(propertyInterests.deleted_at)));
+    if (!cur || cur.s === "suggested") await interests.upsert(db, { property_id: r.property_id, person_id: r.person_id, status: "contacted" }, actor);
   }
   await audit.record(db, {
     actor, action: "call.logged", entity_type: ENTITY, entity_id: r.id,

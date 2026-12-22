@@ -100,5 +100,9 @@ export const callLog = z.object({
   summary: z.string().max(20000).nullish(),
   duration_seconds: z.number().int().min(0).nullish(),
   callback_at: dt.nullish(),
+  // Interest in the call's listing, kept apart from the call result.
+  interest_status: z.enum(["contacted", "interested", "touring", "offer", "passed"]).nullish(),
+  pass_reason: z.enum(["price", "cap_rate", "location", "tenant", "lease_term", "size", "property_type", "timing", "already_bought", "other"]).nullish(),
+  pass_notes: z.string().max(4000).nullish(),
 });
 export type CallLog = z.infer<typeof callLog>;

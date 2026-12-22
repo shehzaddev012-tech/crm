@@ -13,6 +13,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 import { PersonPicker } from "@/features/contacts/pickers";
+import { INTEREST_LABELS, PASS_REASON_LABELS } from "@/features/buybox/interests";
 import { DISPOSITION_LABELS } from "./api";
 
 export interface Call {
@@ -169,18 +170,31 @@ export function LogCallDialog({ call, onOpenChange }: { call: Call | null; onOpe
   const [outcome, setOutcome] = useState("");
   const [summary, setSummary] = useState("");
   const [callback, setCallback] = useState("");
+  const [interest, setInterest] = useState("");
+  const [reason, setReason] = useState("");
+  const [passNotes, setPassNotes] = useState("");
   const save = useCallMutation((b: Record<string, unknown>) => api.post(`/calls/${call!.id}/log`, b));
   useEffect(() => {
     if (call) {
       setOutcome("");
       setSummary("");
       setCallback("");
+      setInterest("");
+      setReason("");
+      setPassNotes("");
     }
   }, [call]);
   const needsCallback = outcome === "callback";
+  const listing = !!call?.property_id;
+  // "Not interested" on a listing call means a pass on that listing only.
+  const effInterest = interest || (listing && outcome === "not_interested" ? "passed" : "");
+  const needsReason = effInterest === "passed";
   const submit = () =>
     save.mutate(
-      { disposition: outcome, summary: summary.trim() || null, callback_at: fromLocalInput(callback) },
+      {
+        disposition: outcome, summary: summary.trim() || null, callback_at: fromLocalInput(callback),
+        interest_status: effInterest || null, pass_reason: needsReason ? reason : null, pass_notes: needsReason ? passNotes.trim() || null : null,
+      },
       { onSuccess: () => { toast.success(callback ? "Call logged, callback booked" : "Call logged"); onOpenChange(false); } },
     );
   return (
@@ -192,7 +206,7 @@ export function LogCallDialog({ call, onOpenChange }: { call: Call | null; onOpe
       footer={
         <>
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button variant="primary" disabled={!outcome || (needsCallback && !callback)} loading={save.isPending} onClick={submit}>
+          <Button variant="primary" disabled={!outcome || (needsCallback && !callback) || (needsReason && !reason)} loading={save.isPending} onClick={submit}>
             Save
           </Button>
         </>
@@ -214,6 +228,28 @@ export function LogCallDialog({ call, onOpenChange }: { call: Call | null; onOpe
         <Field label="Notes">
           <Textarea rows={3} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="What was said" />
         </Field>
+        {listing && outcome !== "do_not_call" && (
+          <div className="space-y-3 border-t border-line pt-3">
+            <Field label={`Interest in ${call?.property_label ?? "this listing"}`} hint="Separate from the call result. A pass closes only this listing; the buyer stays open for others.">
+              <Select
+                value={effInterest}
+                onChange={(e) => setInterest(e.target.value)}
+                placeholder="No change"
+                options={["contacted", "interested", "touring", "offer", "passed"].map((s) => ({ value: s, label: INTEREST_LABELS[s] }))}
+              />
+            </Field>
+            {needsReason && (
+              <>
+                <Field label="Why did they pass?" required>
+                  <Select value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Choose a reason" options={Object.entries(PASS_REASON_LABELS).map(([value, label]) => ({ value, label }))} />
+                </Field>
+                <Field label="Pass notes">
+                  <Input value={passNotes} onChange={(e) => setPassNotes(e.target.value)} placeholder="What they said about this listing" />
+                </Field>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </Dialog>
   );
