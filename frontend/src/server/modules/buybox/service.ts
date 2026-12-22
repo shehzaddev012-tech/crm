@@ -14,6 +14,7 @@ import { insert, patch } from "../../db/orm";
 import { organizations, people } from "../contacts/schema";
 import { properties, type Property } from "../properties/schema";
 import { buyBoxes, LEASE_TYPES, TENANT_CREDIT, type BuyBox } from "./schema";
+import { statusByBuyer } from "./interests";
 import type { BuyBoxCreate, BuyBoxUpdate } from "./schemas";
 
 const ENTITY = "buy_box";
@@ -166,6 +167,7 @@ export async function propertiesFor(db: Db, b: BuyBox, o: { include_fail?: boole
 /** Active buy boxes scored against one property: which buyers it fits. */
 export async function buyersFor(db: Db, p: Property, o: { include_fail?: boolean } = {}) {
   const boxes = await list(db, buildWhere({ active: true }), 5000);
+  const interest = await statusByBuyer(db, p.id);
   return boxes
     .map((b) => ({ b, ...evaluate(b, p) }))
     .filter((x) => o.include_fail || x.result !== "fail")
@@ -173,5 +175,7 @@ export async function buyersFor(db: Db, p: Property, o: { include_fail?: boolean
     .map(({ b, result, checks }) => ({
       buy_box_id: b.id, buy_box_name: b.name, person_id: b.person_id, organization_id: b.organization_id,
       buyer_label: b.buyer_label, buyer_href: b.buyer_href, result, checks,
+      interest_id: interest.get(b.person_id ?? b.organization_id ?? "")?.id ?? null,
+      interest_status: interest.get(b.person_id ?? b.organization_id ?? "")?.status ?? null,
     }));
 }

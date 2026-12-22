@@ -18,6 +18,8 @@ import { formatCurrency, formatNumber, toNumber } from "@/lib/utils";
 
 import { PROPERTY_TYPE_LABELS, PROPERTY_TYPES } from "@/features/properties/api";
 
+import { INTEREST_LABELS, INTEREST_TONES, InterestStatus } from "./interests";
+
 export const TENANT_CREDIT_LABELS: Record<string, string> = {
   investment_grade: "Investment grade", national: "National", regional: "Regional", local: "Local",
 };
@@ -62,6 +64,7 @@ export interface PropertyMatch {
 export interface BuyerMatch {
   buy_box_id: string; buy_box_name: string; person_id: string | null; organization_id: string | null;
   buyer_label: string | null; buyer_href: string | null; result: string; checks: Check[];
+  interest_id: string | null; interest_status: string | null;
 }
 
 type Owner = { personId?: string; organizationId?: string };
@@ -321,9 +324,18 @@ export function MatchingBuyersCard({ propertyId }: { propertyId: string }) {
                   )}
                   <Link href={`/buy-boxes/${m.buy_box_id}`} className="block truncate text-xs text-ink-3 hover:text-accent">{m.buy_box_name}</Link>
                 </span>
-                <Badge tone={RESULT_TONES[m.result]}>{RESULT_LABELS[m.result]}</Badge>
+                <span className="flex shrink-0 items-center gap-1">
+                  {m.interest_status && <Badge tone={INTEREST_TONES[m.interest_status]}>{INTEREST_LABELS[m.interest_status]}</Badge>}
+                  <Badge tone={RESULT_TONES[m.result]}>{RESULT_LABELS[m.result]}</Badge>
+                </span>
               </summary>
-              <div className="mt-2"><ChecksList checks={m.checks} /></div>
+              <div className="mt-2 space-y-2">
+                <ChecksList checks={m.checks} />
+                <InterestStatus
+                  interest={m.interest_id ? { id: m.interest_id, status: m.interest_status! } : null}
+                  create={{ property_id: propertyId, person_id: m.person_id, organization_id: m.person_id ? null : m.organization_id, buy_box_id: m.buy_box_id }}
+                />
+              </div>
             </details>
           ))
         )}

@@ -42,3 +42,32 @@ export type BuyBoxCreate = z.infer<typeof buyBoxCreate>;
 
 export const buyBoxUpdate = z.object(fields).partial().strict().refine(ranges, { message: "A minimum is above its maximum" });
 export type BuyBoxUpdate = z.infer<typeof buyBoxUpdate>;
+
+const INTEREST = ["suggested", "contacted", "interested", "touring", "offer", "passed"] as const;
+const REASONS = ["price", "cap_rate", "location", "tenant", "lease_term", "size", "property_type", "timing", "already_bought", "other"] as const;
+const passRule = (v: { status?: string | null; pass_reason?: string | null }) => v.status !== "passed" || !!v.pass_reason;
+
+export const interestCreate = z
+  .object({
+    property_id: z.string().uuid(),
+    person_id: z.string().uuid().nullish(),
+    organization_id: z.string().uuid().nullish(),
+    buy_box_id: z.string().uuid().nullish(),
+    status: z.enum(INTEREST).default("suggested"),
+    pass_reason: z.enum(REASONS).nullish(),
+    pass_notes: z.string().max(4000).nullish(),
+    notes: z.string().max(4000).nullish(),
+  })
+  .refine((v) => !!(v.person_id || v.organization_id), { message: "Choose the buyer: a person or a company" })
+  .refine(passRule, { message: "Say why the buyer passed" });
+export type InterestCreate = z.infer<typeof interestCreate>;
+
+export const interestUpdate = z
+  .object({
+    status: z.enum(INTEREST).nullish(),
+    pass_reason: z.enum(REASONS).nullish(),
+    pass_notes: z.string().max(4000).nullish(),
+    notes: z.string().max(4000).nullish(),
+  })
+  .strict();
+export type InterestUpdate = z.infer<typeof interestUpdate>;

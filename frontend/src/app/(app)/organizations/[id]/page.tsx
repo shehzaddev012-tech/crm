@@ -20,6 +20,7 @@ import { useAuth } from "@/lib/auth";
 import { formatDateTime, titleCase } from "@/lib/utils";
 
 import { BuyBoxesCard } from "@/features/buybox/api";
+import { BuyerPropertiesCard } from "@/features/buybox/interests";
 import { AffiliationsCard } from "@/features/contacts/affiliations";
 import { ORG_TYPE_LABELS, STRENGTH_TONE, useOrganization, type Organization } from "@/features/contacts/api";
 import { ContactPointsCard } from "@/features/contacts/contact-points";
@@ -76,6 +77,7 @@ function Profile({ o }: { o: Organization }) {
         <AffiliationsCard mode="organization" ownerId={o.id} items={o.members} />
         <ContactPointsCard kind="organization" ownerId={o.id} points={o.contact_points} masked={o.masked} />
         <BuyBoxesCard organizationId={o.id} />
+        <BuyerPropertiesCard organizationId={o.id} />
       </div>
       <div className="space-y-5">
         <RelationshipCard kind="organization" id={o.id} record={o} />

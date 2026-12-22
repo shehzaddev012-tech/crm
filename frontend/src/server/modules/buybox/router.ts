@@ -1,7 +1,8 @@
 import { created, HttpError, noContent } from "../../core/http";
 import { Router } from "../../core/router";
 import * as propertyService from "../properties/service";
-import { buyBoxCreate, buyBoxUpdate } from "./schemas";
+import * as interests from "./interests";
+import { buyBoxCreate, buyBoxUpdate, interestCreate, interestUpdate } from "./schemas";
 import * as service from "./service";
 
 export const router = new Router();
@@ -52,4 +53,33 @@ router.get("/properties/{property_id}/buyers", async (ctx) => {
   await ctx.require("properties", "view");
   const p = await propertyService.getProperty(ctx.db, ctx.uuid("property_id"));
   return service.buyersFor(ctx.db, p, { include_fail: ctx.query.bool("include_fail") ?? false });
+});
+
+// ---- buyer interest per property ----
+
+router.get("/property-interests", async (ctx) => {
+  await ctx.require("buybox", "view");
+  const q = ctx.query;
+  return interests.list(ctx.db, {
+    property_id: q.uuid("property_id"), person_id: q.uuid("person_id"), organization_id: q.uuid("organization_id"), status: q.strs("status"),
+  });
+});
+
+router.post("/property-interests", async (ctx) => {
+  const user = await ctx.require("buybox", "edit");
+  const r = await interests.upsert(ctx.db, await ctx.body(interestCreate), user);
+  return created((await interests.toOuts(ctx.db, [r]))[0]);
+});
+
+router.patch("/property-interests/{interest_id}", async (ctx) => {
+  const user = await ctx.require("buybox", "edit");
+  const body = await ctx.body(interestUpdate);
+  const r = await interests.update(ctx.db, await interests.get(ctx.db, ctx.uuid("interest_id")), body, user);
+  return (await interests.toOuts(ctx.db, [r]))[0];
+});
+
+router.delete("/property-interests/{interest_id}", async (ctx) => {
+  const user = await ctx.require("buybox", "edit");
+  await interests.archive(ctx.db, await interests.get(ctx.db, ctx.uuid("interest_id")), user);
+  return noContent();
 });
