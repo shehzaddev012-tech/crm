@@ -15,12 +15,86 @@ import { people } from "../contacts/schema";
 import { properties } from "../properties/schema";
 import { dayBounds, userNames } from "../tasks/service";
 import { callAssignments, type CallAssignment } from "./schema";
-import type { CallAssign, CallLog, CallUpdate } from "./schemas";
+import type { CallAssign, CallLog, CallUpdate, EmailSent } from "./schemas";
 import { logInteraction } from "./service";
 import * as interests from "../buybox/interests";
 import { propertyInterests } from "../buybox/schema";
 
 const ENTITY = "call_assignment";
+const DAY = 86_400_000;
+
+/**
+ * 30 day cadence. Touch days 0, 3 or 4, 10, 15, 24 and 30. At most three calls and two emails, one touch a day.
+ * After no answer the next touch is a call on day 3; after a voicemail it is the relevance email on day 4.
+ * One email is kept for the close-the-loop email on day 30. A conversation, pass, wrong number or do-not-call ends the run;
+ * a booked callback keeps the run and picks it up again if the callback goes unanswered.
+ */
+export const CADENCE_DAYS = [0, 3, 10, 15, 24, 30] as const;
+export const MAX_CALLS = 3;
+export const MAX_EMAILS = 2;
+const CONTINUE = new Set(["no_answer", "voicemail", "gatekeeper"]);
+export const TEMPLATE_LABELS: Record<string, string> = {
+  voicemail: "Voicemail", relevance: "Relevance email", close_loop: "Close-the-loop email", live_pass: "Live pass script",
+};
+
+/** First free day at or after `due` with no other open touch for this person (one touch a day). */
+async function nextFreeDay(db: Db, personId: string, due: Date): Promise<Date> {
+  let d = due;
+  for (let i = 0; i < 30; i++) {
+    const [s, e] = dayBounds(d);
+    const [hit] = await db
+      .select({ id: callAssignments.id })
+      .from(callAssignments)
+      .where(and(buildWhere({ person_id: personId }), sql`${callAssignments.due_at} >= ${s.toISOString()}::timestamptz`, sql`${callAssignments.due_at} < ${e.toISOString()}::timestamptz`))
+      .limit(1);
+    if (!hit) return d;
+    d = new Date(d.getTime() + DAY);
+  }
+  return d;
+}
+
+/** Book the cadence's next touch after `r` closed with `outcome`. Returns the new touch, or null when the run ends. */
+async function scheduleNext(db: Db, r: CallAssignment, outcome: string, actor: CurrentUser): Promise<CallAssignment | null> {
+  if (!r.cadence_id || !CONTINUE.has(outcome)) return null;
+  const done = await db
+    .select({ kind: callAssignments.kind })
+    .from(callAssignments)
+    .where(and(isNull(callAssignments.deleted_at), eq(callAssignments.cadence_id, r.cadence_id), eq(callAssignments.status, "done")));
+  const calls = done.filter((d) => d.kind !== "email").length;
+  const emails = done.length - calls;
+  const left = Math.max(0, MAX_CALLS - calls) + Math.max(0, MAX_EMAILS - emails);
+  const step = (r.cadence_step ?? 0) + 1;
+  if (!left || step >= CADENCE_DAYS.length) return null;
+  let kind: "call" | "email";
+  let template: string | null = null;
+  let toStep = step;
+  if (left === 1) {
+    // Last touch: the close-the-loop email on day 30 (a call if the emails are used up).
+    kind = emails < MAX_EMAILS ? "email" : "call";
+    template = kind === "email" ? "close_loop" : null;
+    toStep = CADENCE_DAYS.length - 1;
+  } else if ((outcome === "voicemail" || calls >= MAX_CALLS) && emails < MAX_EMAILS - 1) {
+    kind = "email";
+    template = "relevance";
+  } else if (calls < MAX_CALLS) {
+    kind = "call";
+  } else {
+    kind = "email";
+    template = "close_loop";
+    toStep = CADENCE_DAYS.length - 1;
+  }
+  const start = (r.cadence_started_at ?? r.created_at).getTime();
+  const offset = CADENCE_DAYS[toStep] + (toStep === 1 && outcome === "voicemail" ? 1 : 0);
+  let due = new Date(start + offset * DAY);
+  const now = utcnow();
+  if (due <= now) due = new Date(now.getTime() + DAY);
+  due = await nextFreeDay(db, r.person_id, due);
+  return insert(db, callAssignments, {
+    caller_id: r.caller_id ?? actor.id, person_id: r.person_id, property_id: r.property_id, kind, status: "open", due_at: due,
+    notes: null, cadence_id: r.cadence_id, cadence_step: toStep, cadence_started_at: r.cadence_started_at, template,
+    created_by_id: actor.id, updated_by_id: actor.id,
+  } as never);
+}
 
 export interface CallFilters {
   caller_id?: string;
@@ -83,6 +157,8 @@ export async function toOuts(db: Db, rows: CallAssignment[]) {
         phone: person.get(r.person_id)?.phone ?? null,
         property_label: r.property_id ? prop.get(r.property_id) ?? null : null,
         caller_name: r.caller_id ? users.get(r.caller_id) ?? null : null,
+        cadence_day: r.cadence_id && r.cadence_started_at ? Math.max(0, Math.round((r.due_at.getTime() - r.cadence_started_at.getTime()) / DAY)) : null,
+        template_label: r.template ? TEMPLATE_LABELS[r.template] ?? r.template : null,
         blocked_reasons: blocked.get(r.person_id) ?? [],
       };
     })
@@ -121,12 +197,14 @@ export async function assign(db: Db, data: CallAssign, actor: CurrentUser) {
     .where(and(inArray(people.id, data.person_ids), isNotNull(people.do_not_call_at)));
   for (const d of dnc) skip.add(d.id);
   const made: CallAssignment[] = [];
+  const cadence = data.cadence && data.kind === "call";
   for (const pid of new Set(data.person_ids)) {
     if (skip.has(pid)) continue;
     made.push(
       await insert(db, callAssignments, {
         caller_id: data.caller_id ?? null, person_id: pid, property_id: data.property_id ?? null, kind: data.kind, status: "open",
         due_at: data.due_at, notes: data.notes ?? null, created_by_id: actor.id, updated_by_id: actor.id,
+        ...(cadence ? { cadence_id: crypto.randomUUID(), cadence_step: 0, cadence_started_at: data.due_at } : {}),
       } as never),
     );
   }
@@ -159,6 +237,7 @@ export async function update(db: Db, r: CallAssignment, data: CallUpdate, actor:
 /** Log the call's result: interaction on the buyer (and listing), close this call, book a callback if one was given. */
 export async function logResult(db: Db, r: CallAssignment, data: CallLog, actor: CurrentUser) {
   if (r.status !== "open") throw new HttpError(422, "This call is already closed");
+  if (r.kind === "email") throw new HttpError(422, "This touch is an email: mark it sent instead");
   if (data.callback_at && data.callback_at <= utcnow()) throw new HttpError(422, "Pick a callback time in the future");
   if (data.disposition === "do_not_call" && data.callback_at) throw new HttpError(422, "A buyer who asked not to be called gets no callback");
   // "Not interested" on a listing call is a pass on that listing; the buyer stays open for others.
@@ -178,13 +257,17 @@ export async function logResult(db: Db, r: CallAssignment, data: CallLog, actor:
     },
     actor,
   );
-  await patch(db, callAssignments, r, { status: "done", completed_at: utcnow(), interaction_id: it.id, updated_by_id: actor.id } as never);
+  await patch(db, callAssignments, r, { status: "done", completed_at: utcnow(), interaction_id: it.id, outcome: data.disposition, updated_by_id: actor.id } as never);
   let next: CallAssignment | null = null;
   if (callback && data.callback_at) {
+    // The callback keeps the cadence: if it goes unanswered the run carries on from the same step.
     next = await insert(db, callAssignments, {
       caller_id: r.caller_id ?? actor.id, person_id: r.person_id, property_id: r.property_id, kind: "callback", status: "open",
       due_at: data.callback_at, notes: data.summary ?? null, created_by_id: actor.id, updated_by_id: actor.id,
+      cadence_id: r.cadence_id, cadence_step: r.cadence_step, cadence_started_at: r.cadence_started_at,
     } as never);
+  } else if (interest !== "passed") {
+    next = await scheduleNext(db, r, data.disposition, actor);
   }
   if (interest && r.property_id) {
     await interests.upsert(
@@ -202,10 +285,35 @@ export async function logResult(db: Db, r: CallAssignment, data: CallLog, actor:
   }
   await audit.record(db, {
     actor, action: "call.logged", entity_type: ENTITY, entity_id: r.id,
-    summary: `Call logged: ${data.disposition}${next ? ", callback booked" : ""}`, ip_address: actor.ip_address,
+    summary: `Call logged: ${data.disposition}${next ? (next.kind === "callback" ? ", callback booked" : `, next ${next.kind} booked`) : ""}`,
+    ip_address: actor.ip_address,
   });
   await db.commit();
-  return { interaction_id: it.id, callback_id: next?.id ?? null };
+  return { interaction_id: it.id, callback_id: next?.kind === "callback" ? next.id : null, next_id: next?.id ?? null, next_kind: next?.kind ?? null, next_due_at: next?.due_at ?? null };
+}
+
+/** Mark a cadence email as sent: logs the outbound email (compliance-checked) and books the next touch. */
+export async function emailSent(db: Db, r: CallAssignment, data: EmailSent, actor: CurrentUser) {
+  if (r.status !== "open") throw new HttpError(422, "This touch is already closed");
+  if (r.kind !== "email") throw new HttpError(422, "This touch is a call: log the call result instead");
+  const it = await logInteraction(
+    db,
+    {
+      channel: "email", direction: "outbound", person_id: r.person_id, property_id: r.property_id,
+      subject: r.template ? TEMPLATE_LABELS[r.template] ?? null : null, summary: data.summary ?? null,
+      loop_closed: true, closed_reason: "Sent from the call queue",
+    } as never,
+    actor,
+  );
+  await patch(db, callAssignments, r, { status: "done", completed_at: utcnow(), interaction_id: it.id, outcome: "sent", updated_by_id: actor.id } as never);
+  // A sent email is never answered on the spot: the run goes on as after an unanswered call.
+  const next = await scheduleNext(db, r, "no_answer", actor);
+  await audit.record(db, {
+    actor, action: "call.email_sent", entity_type: ENTITY, entity_id: r.id,
+    summary: `${r.template ? TEMPLATE_LABELS[r.template] : "Email"} sent${next ? `, next ${next.kind} booked` : ""}`, ip_address: actor.ip_address,
+  });
+  await db.commit();
+  return { interaction_id: it.id, next_id: next?.id ?? null, next_kind: next?.kind ?? null, next_due_at: next?.due_at ?? null };
 }
 
 // --------------------------------------------------------------------------- manager dashboard

@@ -81,6 +81,8 @@ export const callAssign = z.object({
   due_at: dt,
   kind: z.enum(["call", "callback"]).default("call"),
   notes: z.string().max(4000).nullish(),
+  // Start the 30 day cadence: the next touch is booked from each result.
+  cadence: z.boolean().default(true),
 });
 export type CallAssign = z.infer<typeof callAssign>;
 
@@ -106,3 +108,6 @@ export const callLog = z.object({
   pass_notes: z.string().max(4000).nullish(),
 });
 export type CallLog = z.infer<typeof callLog>;
+
+export const emailSent = z.object({ summary: z.string().max(20000).nullish() });
+export type EmailSent = z.infer<typeof emailSent>;

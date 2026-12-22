@@ -142,8 +142,15 @@ export const callAssignments = pgTable(
     notes: text("notes"),
     interaction_id: uuid("interaction_id"),
     completed_at: tz("completed_at"),
+    // 30 day cadence: every touch of one run shares cadence_id; step indexes CADENCE_DAYS.
+    cadence_id: uuid("cadence_id"),
+    cadence_step: integer("cadence_step"),
+    cadence_started_at: tz("cadence_started_at"),
+    template: varchar("template", { length: 20 }),
+    outcome: varchar("outcome", { length: 30 }),
   },
   (t) => [
+    index("ix_call_assignments_cadence_id").on(t.cadence_id),
     index("ix_call_assignments_deleted_at").on(t.deleted_at),
     index("ix_call_assignments_caller_id").on(t.caller_id),
     index("ix_call_assignments_person_id").on(t.person_id),

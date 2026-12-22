@@ -80,6 +80,7 @@ function CallsView() {
   const [assigning, setAssigning] = useState(false);
   const [logging, setLogging] = useState<Call | null>(null);
   const [changing, setChanging] = useState<Call | null>(null);
+  const sent = useCallMutation((id: string) => api.post(`/calls/${id}/sent`, {}));
   const items = data?.items ?? [];
   const c = data?.counts;
   const SCOPES = [{ value: "mine", label: "My calls" }, ...(manager ? [{ value: "all", label: "Everyone" }, { value: "unassigned", label: "Unassigned" }] : [])];
@@ -151,11 +152,13 @@ function CallsView() {
                     <Badge tone={BUCKET_TONES[r.bucket]}>{r.bucket_label}</Badge>
                     <p className="mt-1 text-xs text-ink-2">{formatDateTime(r.due_at)}</p>
                     {r.kind === "callback" && <p className="text-xs text-ink-3">Callback</p>}
+                    {r.kind === "email" && <p className="text-xs font-medium text-ink-2">Email: {r.template_label ?? "follow-up"}</p>}
+                    {r.cadence_day != null && <p className="text-xs text-ink-3">30 day follow-up, day {r.cadence_day}</p>}
                   </td>
                   <td className="px-4 py-3">
                     <Link href={`/people/${r.person_id}`} className="font-medium text-ink hover:text-accent">{r.person_name}</Link>
                     {r.phone && <a href={`tel:${r.phone}`} className="block text-xs text-accent hover:underline">{r.phone}</a>}
-                    {r.blocked_reasons.length > 0 && <p className="mt-1 text-xs text-negative">Do not call: {r.blocked_reasons[0]}</p>}
+                    {r.kind !== "email" && r.blocked_reasons.length > 0 && <p className="mt-1 text-xs text-negative">Do not call: {r.blocked_reasons[0]}</p>}
                     {r.notes && <p className="mt-1 max-w-xs text-xs text-ink-3">{r.notes}</p>}
                   </td>
                   <td className="px-4 py-3">
@@ -164,7 +167,12 @@ function CallsView() {
                   <td className="px-4 py-3 text-ink-2">{r.caller_name ?? <span className="text-amber-600">Unassigned</span>}</td>
                   <td className="py-3 pl-4">
                     <div className="flex justify-end gap-2">
-                      {can("outreach", "create") && (
+                      {can("outreach", "create") && r.kind === "email" && (
+                        <Button size="sm" variant="primary" loading={sent.isPending && sent.variables === r.id} onClick={() => sent.mutate(r.id)}>
+                          Mark sent
+                        </Button>
+                      )}
+                      {can("outreach", "create") && r.kind !== "email" && (
                         <Button size="sm" variant="primary" disabled={r.blocked_reasons.length > 0} onClick={() => setLogging(r)}>
                           Log call
                         </Button>

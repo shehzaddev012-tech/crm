@@ -9,6 +9,7 @@ import { PropertyPicker, UserPicker } from "@/components/data/entity-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -25,7 +26,12 @@ export interface Call {
   phone: string | null;
   property_id: string | null;
   property_label: string | null;
-  kind: "call" | "callback";
+  kind: "call" | "callback" | "email";
+  cadence_id: string | null;
+  cadence_step: number | null;
+  cadence_day: number | null;
+  template: string | null;
+  template_label: string | null;
   status: string;
   due_at: string;
   notes: string | null;
@@ -78,6 +84,7 @@ export function AssignCallsDialog({
   const [property, setProperty] = useState<string | null>(null);
   const [due, setDue] = useState("");
   const [notes, setNotes] = useState("");
+  const [cadence, setCadence] = useState(true);
   const save = useCallMutation((b: Record<string, unknown>) => api.post<{ created: number; skipped: number; do_not_call: number }>("/calls", b));
   const ids = personIds.join(",");
 
@@ -88,11 +95,12 @@ export function AssignCallsDialog({
     setProperty(propertyId ?? null);
     setDue(tomorrowNine());
     setNotes("");
+    setCadence(true);
   }, [open, user?.id, ids, propertyId]);
 
   const submit = () =>
     save.mutate(
-      { caller_id: caller, person_ids: people, property_id: property, due_at: fromLocalInput(due), notes: notes.trim() || null },
+      { caller_id: caller, person_ids: people, property_id: property, due_at: fromLocalInput(due), notes: notes.trim() || null, cadence },
       {
         onSuccess: (r) => {
           const { created, skipped, do_not_call } = r as { created: number; skipped: number; do_not_call: number };
@@ -157,6 +165,9 @@ export function AssignCallsDialog({
         </Field>
         <Field label="Notes for the caller">
           <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+        <Field label="Follow-up" hint="Books each next touch from the result: days 0, 3 or 4, 10, 15, 24 and 30. At most three calls and two emails, one touch a day. A conversation, pass, wrong number or do not call ends it.">
+          <Checkbox checked={cadence} onChange={setCadence} label="Follow up for 30 days" />
         </Field>
       </div>
     </Dialog>

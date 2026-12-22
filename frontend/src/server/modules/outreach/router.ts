@@ -18,7 +18,7 @@ import {
   sequences,
 } from "./schema";
 import * as calls from "./calls";
-import { callAssign, callLog, callUpdate, enrollIn, exitIn, interactionCreate, interactionUpdate, sequenceIn } from "./schemas";
+import { callAssign, callLog, callUpdate, emailSent, enrollIn, exitIn, interactionCreate, interactionUpdate, sequenceIn } from "./schemas";
 import * as service from "./service";
 
 export const router = new Router();
@@ -183,6 +183,12 @@ router.post("/calls/{call_id}/log", async (ctx) => {
   const user = await ctx.require("outreach", "create");
   const body = await ctx.body(callLog);
   return calls.logResult(ctx.db, await calls.get(ctx.db, ctx.uuid("call_id")), body, user);
+});
+
+router.post("/calls/{call_id}/sent", async (ctx) => {
+  const user = await ctx.require("outreach", "create");
+  const body = await ctx.body(emailSent);
+  return calls.emailSent(ctx.db, await calls.get(ctx.db, ctx.uuid("call_id")), body, user);
 });
 
 // --------------------------------------------------------------------------- sequences
