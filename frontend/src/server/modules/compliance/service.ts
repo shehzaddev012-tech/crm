@@ -574,6 +574,8 @@ export async function personSuppressionReasons(db: Db, person_id: string): Promi
       ),
     );
   const reasons: string[] = [];
+  const [person] = await db.select({ dnc: people.do_not_call_at }).from(people).where(eq(people.id, person_id));
+  if (person?.dnc) reasons.push(`Asked not to be called (${person.dnc.toISOString().slice(0, 10)})`);
   for (const r of rows) {
     if (r.consent_state === "revoked") reasons.push(`Opted out on ${r.channel} ${r.value}`);
     else if (suppressionActive(r, now)) {

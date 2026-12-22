@@ -2,7 +2,7 @@
  * Call queue: assigned calls (caller, buyer, listing, when). Order: overdue callbacks, overdue calls, due today, later.
  * Logging a result writes the interaction, closes the assignment and, for a callback date, books the callback.
  */
-import { and, asc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
 
 import * as audit from "../../common/audit";
 import type { CurrentUser } from "../../core/deps";
@@ -113,8 +113,13 @@ export async function assign(db: Db, data: CallAssign, actor: CurrentUser) {
       ),
     );
   const skip = new Set(existing.map((e) => e.person_id));
+  const dnc = await db
+    .select({ id: people.id })
+    .from(people)
+    .where(and(inArray(people.id, data.person_ids), isNotNull(people.do_not_call_at)));
+  for (const d of dnc) skip.add(d.id);
   const made: CallAssignment[] = [];
-  for (const pid of data.person_ids) {
+  for (const pid of new Set(data.person_ids)) {
     if (skip.has(pid)) continue;
     made.push(
       await insert(db, callAssignments, {
@@ -132,7 +137,7 @@ export async function assign(db: Db, data: CallAssign, actor: CurrentUser) {
     });
   }
   await db.commit();
-  return { created: made.length, skipped: skip.size };
+  return { created: made.length, skipped: skip.size, do_not_call: dnc.length };
 }
 
 export async function update(db: Db, r: CallAssignment, data: CallUpdate, actor: CurrentUser): Promise<CallAssignment> {
@@ -153,6 +158,7 @@ export async function update(db: Db, r: CallAssignment, data: CallUpdate, actor:
 export async function logResult(db: Db, r: CallAssignment, data: CallLog, actor: CurrentUser) {
   if (r.status !== "open") throw new HttpError(422, "This call is already closed");
   if (data.callback_at && data.callback_at <= utcnow()) throw new HttpError(422, "Pick a callback time in the future");
+  if (data.disposition === "do_not_call" && data.callback_at) throw new HttpError(422, "A buyer who asked not to be called gets no callback");
   const callback = data.disposition === "callback" || !!data.callback_at;
   if (callback && !data.callback_at) throw new HttpError(422, "Pick when to call back");
   const it = await logInteraction(

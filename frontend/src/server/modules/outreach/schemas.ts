@@ -8,7 +8,7 @@ export const channel = z.enum(["call", "email", "sms", "meeting", "tour", "lette
 export const direction = z.enum(["outbound", "inbound", "internal"]);
 export const disposition = z.enum([
   "connected", "voicemail", "no_answer", "wrong_number", "gatekeeper", "not_interested", "callback",
-  "information_requested", "offer_requested",
+  "information_requested", "offer_requested", "do_not_call",
 ]);
 
 export const interactionCreate = z.object({

@@ -39,6 +39,7 @@ export interface BuyerFields {
   buyer_timeline: string | null;
   buyer_qualification_notes: string | null;
   buyer_qualified: boolean;
+  do_not_call_at: string | null;
 }
 
 export const ROLE_LABELS: Record<string, string> = {
@@ -142,6 +143,7 @@ export interface PersonListItem {
   linkedin_url: string | null;
   buyer_type: string | null;
   buyer_qualified: boolean;
+  do_not_call_at: string | null;
   last_activity: { at: string | null; channel: string | null; summary: string | null } | null;
   roles: string[];
   updated_at: string;

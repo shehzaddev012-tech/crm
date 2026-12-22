@@ -66,6 +66,7 @@ const columns: Column<PersonListItem>[] = [
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
           <span className="text-ink-2">{BUYER_TYPE_LABELS[p.buyer_type] ?? p.buyer_type}</span>
           {p.buyer_qualified && <Badge tone="green">Qualified</Badge>}
+          {p.do_not_call_at && <Badge tone="red">Do not call</Badge>}
         </span>
       ) : (
         <span className="text-ink-3">—</span>

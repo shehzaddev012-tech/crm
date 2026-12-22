@@ -183,6 +183,7 @@ function PersonDetail({ id }: { id: string }) {
               <Badge key={r} tone="outline">{ROLE_LABELS[r] ?? r}</Badge>
             ))}
             <Badge tone={STRENGTH_TONE[p.relationship_strength] ?? "neutral"} dot>{titleCase(p.relationship_strength)} relationship</Badge>
+            {p.do_not_call_at && <Badge tone="red">Do not call · since {formatDateTime(p.do_not_call_at)}</Badge>}
             {p.masked && (
               <Badge tone="neutral">
                 <Lock className="size-3" /> Contact details masked

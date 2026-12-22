@@ -12,13 +12,13 @@ export const CHANNELS = ["call", "email", "sms", "meeting", "tour", "letter", "n
 export const DIRECTIONS = ["outbound", "inbound", "internal"] as const;
 export const DISPOSITIONS = [
   "connected", "voicemail", "no_answer", "wrong_number", "gatekeeper", "not_interested", "callback",
-  "information_requested", "offer_requested",
+  "information_requested", "offer_requested", "do_not_call",
 ] as const;
 export const MEANINGFUL_DISPOSITIONS = new Set(["connected", "callback", "information_requested", "offer_requested"]);
 export const MEANINGFUL_CHANNELS = new Set(["meeting", "tour"]);
 // Any of these ends an automated sequence for the person (a human conversation has happened or must not continue).
 export const EXIT_DISPOSITIONS = new Set([
-  "connected", "callback", "information_requested", "offer_requested", "not_interested", "wrong_number",
+  "connected", "callback", "information_requested", "offer_requested", "not_interested", "wrong_number", "do_not_call",
 ]);
 // Outreach channel -> compliance channel for send-time checks.
 export const COMPLIANCE_CHANNEL: Record<string, string> = { call: "phone", sms: "sms", email: "email" };

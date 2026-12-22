@@ -54,6 +54,8 @@ export const people = pgTable(
     buyer_qualification_notes: text("buyer_qualification_notes"),
     // Kept by the service: a buyer type, authority to decide, funding in place and a timeline within six months.
     buyer_qualified: boolean("buyer_qualified").notNull().$defaultFn(() => false),
+    // Set when the person asks not to be called; blocks calls and texts to any number, including ones added later.
+    do_not_call_at: tz("do_not_call_at"),
     notes: text("notes"),
     tags: varchar("tags", { length: 60 }).array().notNull().$defaultFn(() => []),
     merged_into_id: uuid("merged_into_id").references((): any => people.id, { onDelete: "set null" }),

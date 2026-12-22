@@ -77,7 +77,7 @@ export function AssignCallsDialog({
   const [property, setProperty] = useState<string | null>(null);
   const [due, setDue] = useState("");
   const [notes, setNotes] = useState("");
-  const save = useCallMutation((b: Record<string, unknown>) => api.post<{ created: number; skipped: number }>("/calls", b));
+  const save = useCallMutation((b: Record<string, unknown>) => api.post<{ created: number; skipped: number; do_not_call: number }>("/calls", b));
   const ids = personIds.join(",");
 
   useEffect(() => {
@@ -94,8 +94,11 @@ export function AssignCallsDialog({
       { caller_id: caller, person_ids: people, property_id: property, due_at: fromLocalInput(due), notes: notes.trim() || null },
       {
         onSuccess: (r) => {
-          const { created, skipped } = r as { created: number; skipped: number };
-          toast.success(`${created} call${created === 1 ? "" : "s"} assigned${skipped ? `, ${skipped} already in the queue` : ""}`);
+          const { created, skipped, do_not_call } = r as { created: number; skipped: number; do_not_call: number };
+          const queued = skipped - do_not_call;
+          toast.success(
+            `${created} call${created === 1 ? "" : "s"} assigned` + (queued ? `, ${queued} already in the queue` : "") + (do_not_call ? `, ${do_not_call} skipped (do not call)` : ""),
+          );
           onOpenChange(false);
         },
       },
@@ -159,7 +162,7 @@ export function AssignCallsDialog({
   );
 }
 
-export const CALL_OUTCOMES = ["connected", "voicemail", "no_answer", "callback", "not_interested", "wrong_number", "gatekeeper", "information_requested", "offer_requested"] as const;
+export const CALL_OUTCOMES = ["connected", "voicemail", "no_answer", "callback", "not_interested", "wrong_number", "gatekeeper", "information_requested", "offer_requested", "do_not_call"] as const;
 
 /** Log what happened on a call; a callback date books the next call in the queue. */
 export function LogCallDialog({ call, onOpenChange }: { call: Call | null; onOpenChange: (o: boolean) => void }) {
@@ -199,9 +202,15 @@ export function LogCallDialog({ call, onOpenChange }: { call: Call | null; onOpe
         <Field label="Call result" required>
           <Select value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="What happened?" options={CALL_OUTCOMES.map((d) => ({ value: d, label: DISPOSITION_LABELS[d] ?? d }))} />
         </Field>
-        <Field label="Call back on" required={needsCallback} hint="Leave empty if no callback is needed.">
-          <Input type="datetime-local" value={callback} onChange={(e) => setCallback(e.target.value)} />
-        </Field>
+        {outcome === "do_not_call" ? (
+          <p className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-ink-2">
+            Every phone number of this buyer will be blocked for calls and texts with no end date, and their queued calls are cancelled.
+          </p>
+        ) : (
+          <Field label="Call back on" required={needsCallback} hint="Leave empty if no callback is needed.">
+            <Input type="datetime-local" value={callback} onChange={(e) => setCallback(e.target.value)} />
+          </Field>
+        )}
         <Field label="Notes">
           <Textarea rows={3} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="What was said" />
         </Field>
