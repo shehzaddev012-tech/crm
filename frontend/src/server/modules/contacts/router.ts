@@ -12,6 +12,7 @@ import {
   organizationCreate, organizationUpdate, personCreate, personUpdate,
 } from "./schemas";
 import * as importer from "./import";
+import { doNotCallIn } from "./schemas";
 import * as service from "./service";
 import type { OrgFilters, PeopleFilters } from "./service";
 
@@ -45,6 +46,7 @@ function peopleFilters(ctx: Ctx): PeopleFilters {
     ids: q.uuids("ids"),
     buyer_type: q.strs("buyer_type"),
     buyer_qualified: q.bool("buyer_qualified"),
+    do_not_call: q.bool("do_not_call"),
   };
 }
 
@@ -193,12 +195,17 @@ router.get("/people/export", async (ctx) => {
     .where(service.buildPeopleWhere(f, { sensitive }))
     .orderBy(...applySort(p.sort, PEOPLE_SORTS, desc(people.updated_at)))
     .limit(50_000);
+  // Opted-out people stay out of exports unless explicitly included (then flagged in a column).
+  const includeOptedOut = ctx.query.bool("include_opted_out") ?? false;
+  const blocked = await service.optedOutPeople(ctx.db, rows.map((r) => r.id));
+  const kept = includeOptedOut ? rows : rows.filter((r) => !blocked.has(r.id));
   const cols = [
     "id", "full_name", "title", "primary_email", "primary_phone", "mailing_address", "city", "state", "postal_code",
-    "relationship_strength", "responsiveness", "last_touch_at", "next_action_at",
+    "relationship_strength", "responsiveness", "last_touch_at", "next_action_at", "do_not_contact",
   ];
-  const out = rows.map((r) => {
+  const out = kept.map((r) => {
     const vals: Record<string, unknown> = Object.fromEntries(cols.map((c) => [c, (r as Record<string, any>)[c]]));
+    vals.do_not_contact = blocked.get(r.id) ?? "";
     if (!sensitive) {
       vals.primary_email = service.maskEmail(r.primary_email);
       vals.primary_phone = service.maskPhone(r.primary_phone);
@@ -207,8 +214,8 @@ router.get("/people/export", async (ctx) => {
     return vals;
   });
   await audit.record(ctx.db, {
-    actor: user, action: "person.exported", entity_type: "person", summary: `${rows.length} rows`,
-    changes: { sensitive_included: sensitive }, ip_address: user.ip_address,
+    actor: user, action: "person.exported", entity_type: "person", summary: `${kept.length} rows`,
+    changes: { sensitive_included: sensitive, opted_out_left_out: rows.length - kept.length, opted_out_included: includeOptedOut }, ip_address: user.ip_address,
   });
   await ctx.db.commit();
   return csvResponse(csvText(cols, out), "people.csv");
@@ -255,6 +262,16 @@ router.delete("/people/{person_id}", async (ctx) => {
   const user = await ctx.require("contacts", "delete");
   await service.archivePerson(ctx.db, await service.getPerson(ctx.db, ctx.uuid("person_id")), user);
   return noContent();
+});
+
+/** Mark or clear "asked not to be called". Clearing needs compliance approval and written evidence of new consent. */
+router.post("/people/{person_id}/do-not-call", async (ctx) => {
+  const user = await ctx.authed();
+  const body = await ctx.body(doNotCallIn);
+  if (body.on && !(user.can("compliance", "edit") || user.can("outreach", "create"))) throw new HttpError(403, "Not allowed");
+  if (!body.on && !user.can("compliance", "approve")) throw new HttpError(403, "Clearing do-not-call requires compliance approval permission");
+  const p = await service.setDoNotCall(ctx.db, await service.getPerson(ctx.db, ctx.uuid("person_id")), body.on, body.evidence ?? null, user);
+  return { id: p.id, do_not_call_at: p.do_not_call_at };
 });
 
 router.post("/people/{person_id}/contact-points", async (ctx) => {

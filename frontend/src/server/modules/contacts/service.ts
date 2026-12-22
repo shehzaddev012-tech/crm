@@ -13,6 +13,7 @@ import { utcnow } from "../../core/security";
 import type { Db } from "../../db";
 import { get, insert, patch, raw } from "../../db/orm";
 import { checkSend } from "../compliance/service";
+import { complianceRecords } from "../compliance/schema";
 import { properties } from "../properties/schema";
 import { interactionsRef, opportunitiesRef, tasksRef } from "./refs";
 import {
@@ -147,6 +148,7 @@ export interface PeopleFilters {
   ids?: string[];
   buyer_type?: string[];
   buyer_qualified?: boolean;
+  do_not_call?: boolean;
 }
 
 export function buildPeopleWhere(
@@ -164,6 +166,7 @@ export function buildPeopleWhere(
     skip.has("responsiveness") ? undefined : inFilter(people.responsiveness, f.responsiveness),
     skip.has("buyer_type") ? undefined : inFilter(people.buyer_type, f.buyer_type),
     f.buyer_qualified === undefined ? undefined : eq(people.buyer_qualified, f.buyer_qualified),
+    f.do_not_call === undefined ? undefined : f.do_not_call ? isNotNull(people.do_not_call_at) : isNull(people.do_not_call_at),
     inFilter(people.id, f.ids),
     f.role?.length && !skip.has("role")
       ? sql`exists (select 1 from ${affiliations} where ${affiliations.person_id} = ${people.id}
@@ -1470,4 +1473,37 @@ export async function mergeHistory(db: Db, entityType?: string, recordId?: strin
   }
   out.sort((a, b) => b.merged_at.getTime() - a.merged_at.getTime());
   return out;
+}
+
+/** People in `ids` who opted out, are suppressed with no end date, or asked not to be called -> reason. */
+export async function optedOutPeople(db: Db, ids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!ids.length) return out;
+  for (let i = 0; i < ids.length; i += 1000) {
+    const chunk = ids.slice(i, i + 1000);
+    for (const p of await db.select({ id: people.id }).from(people).where(and(inArray(people.id, chunk), isNotNull(people.do_not_call_at)))) {
+      out.set(p.id, "Asked not to be called");
+    }
+    const recs = await db
+      .select({ pid: complianceRecords.person_id, state: complianceRecords.consent_state, until: complianceRecords.suppressed_until, sup: complianceRecords.internal_suppression, ch: complianceRecords.channel })
+      .from(complianceRecords)
+      .where(and(inArray(complianceRecords.person_id, chunk), isNull(complianceRecords.deleted_at)));
+    for (const r of recs) {
+      if (!r.pid || out.has(r.pid)) continue;
+      if (r.state === "revoked") out.set(r.pid, `Opted out (${r.ch})`);
+      else if (r.sup && (!r.until || r.until > utcnow())) out.set(r.pid, `Suppressed (${r.ch})`);
+    }
+  }
+  return out;
+}
+
+export async function setDoNotCall(db: Db, p: Person, on: boolean, evidence: string | null, actor: CurrentUser): Promise<Person> {
+  if (on === !!p.do_not_call_at) return p;
+  await patch(db, people, p, { do_not_call_at: on ? utcnow() : null, updated_by_id: actor.id } as never);
+  await audit.record(db, {
+    actor, action: on ? "person.do_not_call" : "person.do_not_call_cleared", entity_type: "person", entity_id: p.id,
+    summary: on ? "Marked do not call" : `Do not call cleared: ${evidence}`, ip_address: actor.ip_address,
+  });
+  await db.commit();
+  return p;
 }

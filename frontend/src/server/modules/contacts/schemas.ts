@@ -225,3 +225,7 @@ export const mergeIn = z.object({
   reason: z.string().nullish(),
 });
 export type MergeIn = z.infer<typeof mergeIn>;
+
+export const doNotCallIn = z
+  .object({ on: z.boolean(), evidence: z.string().max(4000).nullish() })
+  .refine((v) => v.on || (v.evidence ?? "").trim().length >= 10, { message: "Describe the evidence of new consent (at least 10 characters)" });

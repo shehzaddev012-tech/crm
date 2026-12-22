@@ -16,6 +16,7 @@ import {
   FolderOpen,
   Percent,
   Phone,
+  PhoneOff,
   Plug,
   Users,
   type LucideIcon,
@@ -70,11 +71,12 @@ export const SECTIONS: NavSection[] = [
     label: "Contacts",
     href: "/people",
     module: "contacts",
-    prefixes: ["/people", "/organizations", "/documents"],
+    prefixes: ["/people", "/organizations", "/documents", "/do-not-call"],
     items: [
       { label: "People", href: "/people", icon: BookUser, module: "contacts" },
       { label: "Lenders", href: "/organizations?org_type=lender", icon: Landmark, module: "contacts" },
       { label: "Documents", href: "/documents", icon: FileText, module: "documents" },
+      { label: "Do not call", href: "/do-not-call", icon: PhoneOff, module: "compliance" },
     ],
   },
   {
