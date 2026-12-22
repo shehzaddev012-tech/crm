@@ -162,3 +162,12 @@ export const callAssignments = pgTable(
   ],
 );
 export type CallAssignment = typeof callAssignments.$inferSelect;
+
+/** Caller scripts, one per key (voicemail, relevance, close_loop, live_pass). Missing keys fall back to built-in text. */
+export const callScripts = pgTable("call_scripts", {
+  ...entity(),
+  key: varchar("key", { length: 20 }).notNull(),
+  subject: varchar("subject", { length: 300 }),
+  body: text("body").notNull(),
+});
+export type CallScript = typeof callScripts.$inferSelect;

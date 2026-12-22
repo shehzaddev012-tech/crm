@@ -17,7 +17,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDateTime } from "@/lib/utils";
 
-import { AssignCallsDialog, fromLocalInput, LogCallDialog, toLocalInput, useCallMutation, useCalls, type Call } from "@/features/outreach/calls";
+import { AssignCallsDialog, EmailTouchDialog, fromLocalInput, LogCallDialog, toLocalInput, useCallMutation, useCalls, type Call } from "@/features/outreach/calls";
 
 const BUCKET_TONES = ["red", "red", "amber", "neutral", "neutral"] as const;
 
@@ -81,7 +81,7 @@ function CallsView() {
   const [logging, setLogging] = useState<Call | null>(null);
   const [changing, setChanging] = useState<Call | null>(null);
   const resume = useCallMutation((id: string) => api.patch(`/calls/${id}`, { resume: true }));
-  const sent = useCallMutation((id: string) => api.post(`/calls/${id}/sent`, {}));
+  const [emailing, setEmailing] = useState<Call | null>(null);
   const items = data?.items ?? [];
   const c = data?.counts;
   const SCOPES = [{ value: "mine", label: "My calls" }, ...(manager ? [{ value: "all", label: "Everyone" }, { value: "unassigned", label: "Unassigned" }] : [])];
@@ -173,8 +173,8 @@ function CallsView() {
                   <td className="py-3 pl-4">
                     <div className="flex justify-end gap-2">
                       {can("outreach", "create") && r.kind === "email" && (
-                        <Button size="sm" variant="primary" disabled={r.paused_reasons.length > 0} loading={sent.isPending && sent.variables === r.id} onClick={() => sent.mutate(r.id)}>
-                          Mark sent
+                        <Button size="sm" variant="primary" disabled={r.paused_reasons.length > 0} onClick={() => setEmailing(r)}>
+                          Write email
                         </Button>
                       )}
                       {can("outreach", "create") && r.kind !== "email" && (
@@ -199,6 +199,7 @@ function CallsView() {
 
       <AssignCallsDialog open={assigning} onOpenChange={setAssigning} />
       <LogCallDialog call={logging} onOpenChange={(o) => !o && setLogging(null)} />
+      <EmailTouchDialog call={emailing} onOpenChange={(o) => !o && setEmailing(null)} />
       <Reschedule call={changing} onOpenChange={(o) => !o && setChanging(null)} />
     </>
   );

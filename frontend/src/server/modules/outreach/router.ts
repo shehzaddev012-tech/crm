@@ -18,7 +18,8 @@ import {
   sequences,
 } from "./schema";
 import * as calls from "./calls";
-import { callAssign, callLog, callUpdate, emailSent, enrollIn, exitIn, interactionCreate, interactionUpdate, sequenceIn } from "./schemas";
+import * as scripts from "./scripts";
+import { callAssign, callLog, callUpdate, emailSent, scriptIn, enrollIn, exitIn, interactionCreate, interactionUpdate, sequenceIn } from "./schemas";
 import * as service from "./service";
 
 export const router = new Router();
@@ -189,6 +190,28 @@ router.post("/calls/{call_id}/sent", async (ctx) => {
   const user = await ctx.require("outreach", "create");
   const body = await ctx.body(emailSent);
   return calls.emailSent(ctx.db, await calls.get(ctx.db, ctx.uuid("call_id")), body, user);
+});
+
+/** The caller scripts filled in for this touch's buyer, listing and caller. */
+router.get("/calls/{call_id}/scripts", async (ctx) => {
+  const user = await ctx.require("outreach", "view");
+  return scripts.forCall(ctx.db, await calls.get(ctx.db, ctx.uuid("call_id")), user.id);
+});
+
+router.get("/call-scripts", async (ctx) => {
+  await ctx.require("outreach", "view");
+  return { items: await scripts.list(ctx.db), fields: scripts.SCRIPT_FIELDS };
+});
+
+router.put("/call-scripts/{key}", async (ctx) => {
+  const user = await ctx.require("outreach", "approve");
+  const body = await ctx.body(scriptIn);
+  return scripts.save(ctx.db, ctx.params.key, body, user);
+});
+
+router.delete("/call-scripts/{key}", async (ctx) => {
+  const user = await ctx.require("outreach", "approve");
+  return scripts.reset(ctx.db, ctx.params.key, user);
 });
 
 // --------------------------------------------------------------------------- sequences

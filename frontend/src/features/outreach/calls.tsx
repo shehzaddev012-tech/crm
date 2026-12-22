@@ -175,6 +175,76 @@ export function AssignCallsDialog({
   );
 }
 
+interface FilledScript { key: string; title: string; is_email: boolean; subject: string | null; body: string }
+
+export function useCallScripts(callId: string | undefined) {
+  return useQuery({
+    queryKey: ["calls", callId, "scripts"],
+    queryFn: () => api.get<{ to: string | null; scripts: FilledScript[] }>(`/calls/${callId}/scripts`),
+    enabled: !!callId,
+  });
+}
+
+function copy(text: string) {
+  navigator.clipboard.writeText(text).then(() => toast.success("Copied"), () => toast.error("Could not copy"));
+}
+
+/** One filled-in script, folded until opened. */
+function ScriptBox({ s, open = false }: { s: FilledScript; open?: boolean }) {
+  return (
+    <details open={open} className="rounded-md border border-line bg-subtle/40">
+      <summary className="flex cursor-pointer items-center justify-between px-3 py-2 text-sm font-medium text-ink">
+        {s.title}
+        <button type="button" className="text-xs font-normal text-accent hover:underline" onClick={(e) => { e.preventDefault(); copy(s.body); }}>
+          Copy
+        </button>
+      </summary>
+      <p className="whitespace-pre-wrap border-t border-line px-3 py-2 text-sm leading-relaxed text-ink-2">{s.body}</p>
+    </details>
+  );
+}
+
+/** A cadence email: the filled-in template to copy or open in the mail app, then mark it sent. */
+export function EmailTouchDialog({ call, onOpenChange }: { call: Call | null; onOpenChange: (o: boolean) => void }) {
+  const { data } = useCallScripts(call?.id);
+  const s = data?.scripts.find((x) => x.key === (call?.template ?? "relevance"));
+  const sent = useCallMutation(() => api.post(`/calls/${call!.id}/sent`, {}));
+  const mailto = s && data?.to ? `mailto:${data.to}?subject=${encodeURIComponent(s.subject ?? "")}&body=${encodeURIComponent(s.body)}` : null;
+  return (
+    <Dialog
+      open={!!call}
+      onOpenChange={onOpenChange}
+      title={`${call?.template_label ?? "Email"} to ${call?.person_name ?? "buyer"}`}
+      description="Send it from your mailbox, then mark it sent. The next touch is booked from here."
+      footer={
+        <>
+          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="primary" loading={sent.isPending} onClick={() => sent.mutate(undefined, { onSuccess: () => { toast.success("Email marked sent"); onOpenChange(false); } })}>
+            Mark sent
+          </Button>
+        </>
+      }
+    >
+      {!s ? (
+        <p className="text-sm text-ink-3">Loading…</p>
+      ) : (
+        <div className="space-y-3 text-sm">
+          <p className="text-ink-2">To: {data?.to ?? <span className="text-negative">no email address on file</span>}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-medium text-ink">{s.subject}</p>
+            <button type="button" className="shrink-0 text-xs text-accent hover:underline" onClick={() => copy(s.subject ?? "")}>Copy subject</button>
+          </div>
+          <p className="max-h-80 overflow-y-auto whitespace-pre-wrap rounded-md border border-line bg-subtle/40 p-3 leading-relaxed text-ink-2">{s.body}</p>
+          <div className="flex gap-3">
+            <button type="button" className="text-xs text-accent hover:underline" onClick={() => copy(s.body)}>Copy email</button>
+            {mailto && <a href={mailto} className="text-xs text-accent hover:underline">Open in mail app</a>}
+          </div>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
 export const CALL_OUTCOMES = ["connected", "voicemail", "no_answer", "callback", "not_interested", "wrong_number", "gatekeeper", "information_requested", "offer_requested", "do_not_call"] as const;
 
 /** Log what happened on a call; a callback date books the next call in the queue. */
@@ -186,6 +256,8 @@ export function LogCallDialog({ call, onOpenChange }: { call: Call | null; onOpe
   const [reason, setReason] = useState("");
   const [passNotes, setPassNotes] = useState("");
   const save = useCallMutation((b: Record<string, unknown>) => api.post(`/calls/${call!.id}/log`, b));
+  const scripts = useCallScripts(call?.id).data?.scripts ?? [];
+  const script = (k: string) => scripts.find((x) => x.key === k);
   useEffect(() => {
     if (call) {
       setOutcome("");
@@ -225,6 +297,12 @@ export function LogCallDialog({ call, onOpenChange }: { call: Call | null; onOpe
       }
     >
       <div className="space-y-4">
+        {scripts.length > 0 && (
+          <div className="space-y-2">
+            {script("voicemail") && <ScriptBox s={script("voicemail")!} open={outcome === "voicemail"} />}
+            {script("live_pass") && <ScriptBox s={script("live_pass")!} open={outcome === "not_interested" || interest === "passed"} />}
+          </div>
+        )}
         <Field label="Call result" required>
           <Select value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="What happened?" options={CALL_OUTCOMES.map((d) => ({ value: d, label: DISPOSITION_LABELS[d] ?? d }))} />
         </Field>

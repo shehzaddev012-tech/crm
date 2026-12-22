@@ -112,3 +112,5 @@ export type CallLog = z.infer<typeof callLog>;
 
 export const emailSent = z.object({ summary: z.string().max(20000).nullish() });
 export type EmailSent = z.infer<typeof emailSent>;
+
+export const scriptIn = z.object({ subject: z.string().max(300).nullish(), body: z.string().min(1).max(20000) });
