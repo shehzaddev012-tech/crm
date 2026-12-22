@@ -782,7 +782,7 @@ export async function normalizeRule(db: Db, ruleType: string | null | undefined,
 
 type FilterKind = "str" | "list" | "uuids" | "float" | "int";
 const PROPERTY_FILTER_KINDS: Record<keyof PropertyFilters, FilterKind> = {
-  q: "str", status: "list", property_type: "list", state: "list", county: "str", city: "str", tag: "list",
+  q: "str", status: "list", listing_status: "list", property_type: "list", state: "list", county: "str", city: "str", tag: "list",
   min_area: "float", max_area: "float", min_acres: "float", max_acres: "float", min_price: "float", max_price: "float",
   min_year: "int", max_year: "int", min_completeness: "float", near_lat: "float", near_lng: "float", radius_miles: "float",
   ids: "uuids",

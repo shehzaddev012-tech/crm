@@ -3,11 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, MapPin } from "lucide-react";
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/data/page";
 import { RecordTimeline } from "@/components/data/timeline";
-import { StatusBadge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/misc";
 import { useUrlState } from "@/hooks/use-url-state";
@@ -21,7 +22,11 @@ import { PropertyDebtTab } from "@/features/debt/property-debt-tab";
 import { RecordDocuments } from "@/features/documents/record-documents";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
 import { stageLabel, type OpportunityListItem } from "@/features/pipeline/api";
-import { PROPERTY_TYPE_LABELS, propertyTitle, useProperty, type Property } from "@/features/properties/api";
+import {
+  LEASE_TYPE_LABELS, LISTING_STATUS_LABELS, LISTING_TONES, PROPERTY_TYPE_LABELS, propertyTitle, TENANT_CREDIT_LABELS, useProperty, type Property,
+} from "@/features/properties/api";
+import { BrochureCard } from "@/features/properties/brochure-card";
+import { PropertySheet } from "@/features/properties/property-form";
 
 type Deal = OpportunityListItem;
 type Linked = { type: "person" | "organization"; id: string; name: string };
@@ -60,6 +65,10 @@ function Terms({ p }: { p: Property }) {
     ["Cap rate", cap != null ? formatPercent(cap, 2) : null],
     ["Occupancy", p.occupancy_pct != null ? formatPercent(p.occupancy_pct) : null],
     ["WALE", p.wale_years != null ? `${formatNumber(p.wale_years, 1)} years` : null],
+    ["Tenant", p.tenant_name],
+    ["Tenant credit", p.tenant_credit ? TENANT_CREDIT_LABELS[p.tenant_credit] : null],
+    ["Lease type", p.lease_type ? LEASE_TYPE_LABELS[p.lease_type] : null],
+    ["Lease ends", p.lease_expiration ? formatDate(p.lease_expiration) : null],
     ["Building", p.building_area_sf != null ? `${formatNumber(p.building_area_sf)} SF` : null],
     ["Land", p.land_area_acres != null ? `${formatNumber(p.land_area_acres, 2)} acres` : null],
     ["Year built", p.year_built],
@@ -184,6 +193,7 @@ function PropertyDetail({ id }: { id: string }) {
   const { data: p, isLoading } = useProperty(id);
   const deals = usePropertyDeals(id, can("pipeline"));
   const closings = usePropertyClosings(id, can("closing"));
+  const [editing, setEditing] = useState(false);
 
   const TABS = [
     { value: "overview", label: "Overview" },
@@ -216,8 +226,11 @@ function PropertyDetail({ id }: { id: string }) {
         <div className="flex items-center gap-2">
           <span className="text-sm text-ink-2">{PROPERTY_TYPE_LABELS[p.property_type] ?? titleCase(p.property_type)}</span>
           <StatusBadge status={p.status} />
+          <Badge tone={LISTING_TONES[p.listing_status] ?? "neutral"}>{LISTING_STATUS_LABELS[p.listing_status] ?? p.listing_status}</Badge>
+          {can("properties", "edit") && <Button onClick={() => setEditing(true)}>Edit</Button>}
         </div>
       </div>
+      <PropertySheet open={editing} onOpenChange={setEditing} property={p} />
 
       <nav className="-mb-px mt-5 flex gap-6 border-b border-line" aria-label="Property sections">
         {TABS.map((t) => (
@@ -254,6 +267,7 @@ function PropertyDetail({ id }: { id: string }) {
           )}
         </div>
         <aside className="space-y-6">
+          <BrochureCard p={p} />
           <PeopleCard propertyId={id} deals={dealItems} />
           <MatchingBuyersCard propertyId={id} />
         </aside>

@@ -7,7 +7,7 @@ import { API_URL, api, type Page, type Params } from "@/lib/api";
 export const DOC_CLASSES = [
   "acquisition", "lease", "amendment", "estoppel", "snda", "debt", "loan_agreement", "tax", "insurance",
   "closing", "settlement_statement", "survey", "title", "environmental", "pca", "appraisal", "bov", "entity",
-  "correspondence", "contract", "loi", "other",
+  "correspondence", "contract", "loi", "brochure", "other",
 ] as const;
 
 export const DOC_CLASS_LABELS: Record<string, string> = {
@@ -33,6 +33,7 @@ export const DOC_CLASS_LABELS: Record<string, string> = {
   contract: "Contract",
   dd_item: "Checklist item",
   loi: "LOI",
+  brochure: "Brochure / offering memo",
   other: "Other",
 };
 

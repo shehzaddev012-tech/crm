@@ -118,7 +118,7 @@ function BuyBoxDetail({ id }: { id: string }) {
             {b.tenant_notes && <p className="mt-4 whitespace-pre-wrap border-t border-line pt-3 text-sm text-ink-2">{b.tenant_notes}</p>}
             {b.notes && <p className="mt-4 whitespace-pre-wrap border-t border-line pt-3 text-sm text-ink-2">{b.notes}</p>}
             <p className="mt-4 border-t border-line pt-3 text-xs text-ink-3">
-              Tenant credit and lease type are read from the property&apos;s tags (for example &quot;nnn&quot; or &quot;investment_grade&quot;).
+              Tenant credit and lease type come from the propertyTenant credit and lease type are read from the property&apos;s tags (for example &quot;nnn&quot; or &quot;investment_grade&quot;).apos;s lease fields (or tags like Tenant credit and lease type are read from the property&apos;s tags (for example &quot;nnn&quot; or &quot;investment_grade&quot;).quot;nnnTenant credit and lease type are read from the property&apos;s tags (for example &quot;nnn&quot; or &quot;investment_grade&quot;).quot; on older records).
             </p>
           </CardBody>
         </Card>

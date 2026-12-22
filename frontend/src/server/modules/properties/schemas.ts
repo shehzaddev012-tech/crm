@@ -32,7 +32,13 @@ const base = {
   traffic_count: z.number().int().min(0).nullish(),
   corridor: z.string().nullish(),
   notes: z.string().nullish(),
+  tenant_name: z.string().max(200).nullish(),
+  tenant_credit: z.enum(["investment_grade", "national", "regional", "local"]).nullish(),
+  lease_type: z.enum(["absolute_nnn", "nnn", "ground_lease", "modified_gross", "gross"]).nullish(),
+  lease_expiration: z.string().date().nullish(),
+  listed_on: z.string().date().nullish(),
 };
+const listingStatus = z.enum(["off_market", "coming_soon", "active", "under_contract", "sold", "withdrawn"]);
 
 export const propertyCreate = z.object({
   ...base,
@@ -40,6 +46,7 @@ export const propertyCreate = z.object({
   address_line: z.string().min(1).max(255),
   alternate_addresses: z.array(z.string()).default([]),
   status: status.default("tracked"),
+  listing_status: listingStatus.default("off_market"),
   tags: z.array(z.string()).default([]),
   provenance: provenanceIn.default({}),
 });
@@ -53,6 +60,7 @@ export const propertyUpdate = z
     address_line: z.string().min(1).max(255).nullish(),
     alternate_addresses: z.array(z.string()).nullish(),
     status: status.nullish(),
+    listing_status: listingStatus.nullish(),
     tags: z.array(z.string()).nullish(),
     provenance: provenanceIn.default({}),
   })
@@ -68,3 +76,5 @@ export const bulkIn = z.object({
   remove_tags: z.array(z.string()).default([]),
 });
 export type BulkIn = z.infer<typeof bulkIn>;
+
+export const brochureIn = z.object({ document_id: z.string().uuid() });

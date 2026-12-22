@@ -10,7 +10,7 @@ import { users } from "../auth/schema";
 export const DOC_CLASSES = [
   "acquisition", "lease", "amendment", "estoppel", "snda", "debt", "loan_agreement", "tax", "insurance",
   "closing", "settlement_statement", "survey", "title", "environmental", "pca", "appraisal", "bov", "entity",
-  "correspondence", "contract", "loi", "other",
+  "correspondence", "contract", "loi", "brochure", "other",
 ];
 export const EXTRACTION_STATUSES = ["none", "queued", "running", "completed", "skipped", "failed"];
 export const JOB_STATUSES = ["queued", "running", "completed", "skipped", "failed"];

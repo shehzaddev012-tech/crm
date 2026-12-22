@@ -8,7 +8,7 @@ import { Ctx, Router } from "../../core/router";
 import { organizations, people } from "../contacts/schema";
 import { opportunities } from "../pipeline/schema";
 import { PROPERTY_STATUSES, PROPERTY_TYPES, properties } from "./schema";
-import { bulkIn, propertyCreate, propertyUpdate, verifyIn } from "./schemas";
+import { brochureIn, bulkIn, propertyCreate, propertyUpdate, verifyIn } from "./schemas";
 import * as service from "./service";
 import type { PropertyFilters } from "./service";
 
@@ -26,6 +26,7 @@ function filters(ctx: Ctx): PropertyFilters {
   return {
     q: q.str("q", { max: 200 }),
     status: q.strs("status"),
+    listing_status: q.strs("listing_status"),
     property_type: q.strs("property_type"),
     state: q.strs("state"),
     county: q.str("county"),
@@ -49,7 +50,7 @@ function filters(ctx: Ctx): PropertyFilters {
 
 const LIST_COLUMNS = [
   "id", "name", "address_line", "city", "state", "county", "property_type", "status", "building_area_sf",
-  "land_area_acres", "asking_price", "occupancy_pct", "year_built", "completeness_score", "tags", "updated_at",
+  "land_area_acres", "asking_price", "noi", "occupancy_pct", "year_built", "completeness_score", "tags", "listing_status", "updated_at",
 ] as const;
 const pick = (row: Record<string, any>) => Object.fromEntries(LIST_COLUMNS.map((c) => [c, row[c]]));
 
@@ -127,6 +128,25 @@ router.patch("/properties/{property_id}", async (ctx) => {
   const user = await ctx.require("properties", "edit");
   const body = await ctx.body(propertyUpdate);
   const p = await service.update(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), body, user);
+  return service.toOut(ctx.db, p);
+});
+
+router.put("/properties/{property_id}/brochure", async (ctx) => {
+  const user = await ctx.require("properties", "edit");
+  const { document_id } = await ctx.body(brochureIn);
+  const p = await service.setBrochure(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), document_id, user);
+  return service.toOut(ctx.db, p);
+});
+
+router.delete("/properties/{property_id}/brochure", async (ctx) => {
+  const user = await ctx.require("properties", "edit");
+  const p = await service.setBrochure(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), null, user);
+  return service.toOut(ctx.db, p);
+});
+
+router.post("/properties/{property_id}/brochure/approve", async (ctx) => {
+  const user = await ctx.require("properties", "approve");
+  const p = await service.approveBrochure(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), user);
   return service.toOut(ctx.db, p);
 });
 

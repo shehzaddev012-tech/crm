@@ -9,6 +9,8 @@ import * as events from "../../core/events";
 import { HttpError } from "../../core/http";
 import type { Db } from "../../db";
 import { get, insert, patch } from "../../db/orm";
+import { users } from "../auth/schema";
+import { documentLinks, documents } from "../documents/schema";
 import { MATERIAL_FIELDS, properties, type Property } from "./schema";
 import type { BulkIn, PropertyCreate, PropertyUpdate } from "./schemas";
 
@@ -51,6 +53,7 @@ function locationValue(lat: number | null | undefined, lng: number | null | unde
 export interface PropertyFilters {
   q?: string;
   status?: string[];
+  listing_status?: string[];
   property_type?: string[];
   state?: string[];
   county?: string;
@@ -78,6 +81,7 @@ export function buildWhere(f: PropertyFilters, skip: Set<string> = new Set()): S
     isNull(t.deleted_at),
     applySearch(f.q, [t.name, t.address_line, t.city, t.county, t.normalized_address, t.corridor]),
     skip.has("status") ? undefined : inFilter(t.status, f.status),
+    inFilter(t.listing_status, f.listing_status),
     skip.has("property_type") ? undefined : inFilter(t.property_type, f.property_type),
     skip.has("state") ? undefined : inFilter(t.state, f.state),
     inFilter(t.id, f.ids),
@@ -109,7 +113,23 @@ export function plain(p: Property) {
 
 export async function toOut(db: Db, p: Property) {
   const obs = await provenance.currentObservations(db, ENTITY, p.id);
-  return { ...plain(p), missing_fields: missingFields(p), provenance: obs };
+  const [doc] = p.brochure_document_id
+    ? await db.select({ title: documents.title, filename: documents.filename }).from(documents).where(eq(documents.id, p.brochure_document_id))
+    : [];
+  const [approver] = p.brochure_approved_by_id
+    ? await db.select({ n: users.full_name }).from(users).where(eq(users.id, p.brochure_approved_by_id))
+    : [];
+  return {
+    ...plain(p), missing_fields: missingFields(p), provenance: obs,
+    brochure_title: doc ? doc.title || doc.filename : null, brochure_approved_by_name: approver?.n ?? null,
+  };
+}
+
+const NEEDS_BROCHURE = "active";
+function checkListing(listing: string | null | undefined, p: Pick<Property, "brochure_approved_at">) {
+  if (listing === NEEDS_BROCHURE && !p.brochure_approved_at) {
+    throw new HttpError(422, "A listing goes active only with an approved brochure. Add and approve the brochure first.");
+  }
 }
 
 export async function findDuplicates(db: Db, normalized: string, exclude?: string): Promise<Property[]> {
@@ -127,6 +147,7 @@ export async function findDuplicates(db: Db, normalized: string, exclude?: strin
 }
 
 export async function create(db: Db, data: PropertyCreate, actor: CurrentUser, force = false): Promise<Property> {
+  checkListing(data.listing_status, { brochure_approved_at: null });
   const normalized = normalizeAddress(data.address_line, data.city, data.state, data.postal_code);
   const dupes = await findDuplicates(db, normalized);
   if (dupes.length && !force) {
@@ -172,6 +193,9 @@ export async function update(db: Db, p: Property, data: PropertyUpdate, actor: C
     values.alternate_addresses = values.alternate_addresses.map((a: string) => normalizeAddress(a));
   }
 
+  checkListing(values.listing_status, p);
+  if (values.listing_status === NEEDS_BROCHURE && !p.listed_on && values.listed_on === undefined) values.listed_on = new Date().toISOString().slice(0, 10);
+
   // `p` is mutated in memory by applyMaterial; persisted below with one UPDATE.
   const changes = await provenance.applyMaterial(db, p, {
     entity_type: ENTITY, data: values, material_fields: MATERIAL_FIELDS, prov, actor_id: actor.id,
@@ -193,6 +217,38 @@ export async function update(db: Db, p: Property, data: PropertyUpdate, actor: C
     actor, action: "property.updated", entity_type: ENTITY, entity_id: p.id, changes, ip_address: actor.ip_address,
   });
   await events.emit(db, "property.updated", { property_id: p.id, changed: new Set(Object.keys(changes)), actor });
+  await db.commit();
+  return p;
+}
+
+/** Choose the property's brochure (a document on the property). Choosing a new file clears the approval. */
+export async function setBrochure(db: Db, p: Property, documentId: string | null, actor: CurrentUser): Promise<Property> {
+  if (documentId) {
+    const [linked] = await db
+      .select({ id: documentLinks.id })
+      .from(documentLinks)
+      .innerJoin(documents, eq(documents.id, documentLinks.document_id))
+      .where(and(eq(documentLinks.document_id, documentId), eq(documentLinks.entity_type, ENTITY), eq(documentLinks.entity_id, p.id), isNull(documents.deleted_at)));
+    if (!linked) throw new HttpError(422, "Upload the brochure to this property's files first");
+  }
+  if (documentId === p.brochure_document_id) return p;
+  if (!documentId && p.listing_status === NEEDS_BROCHURE) {
+    throw new HttpError(422, "This listing is active. Change its listing status before removing the brochure.");
+  }
+  await patch(db, properties, p, { brochure_document_id: documentId, brochure_approved_at: null, brochure_approved_by_id: null, updated_by_id: actor.id } as never);
+  await audit.record(db, {
+    actor, action: documentId ? "property.brochure_set" : "property.brochure_removed", entity_type: ENTITY, entity_id: p.id,
+    summary: documentId ? "Brochure chosen, waiting for approval" : "Brochure removed", ip_address: actor.ip_address,
+  });
+  await db.commit();
+  return p;
+}
+
+export async function approveBrochure(db: Db, p: Property, actor: CurrentUser): Promise<Property> {
+  if (!p.brochure_document_id) throw new HttpError(422, "Choose a brochure first");
+  if (p.brochure_approved_at) return p;
+  await patch(db, properties, p, { brochure_approved_at: new Date(), brochure_approved_by_id: actor.id, updated_by_id: actor.id } as never);
+  await audit.record(db, { actor, action: "property.brochure_approved", entity_type: ENTITY, entity_id: p.id, summary: "Brochure approved", ip_address: actor.ip_address });
   await db.commit();
   return p;
 }

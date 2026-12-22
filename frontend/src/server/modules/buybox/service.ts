@@ -63,17 +63,18 @@ export function evaluate(b: BuyBox, p: Property): { result: MatchResult; checks:
   range("lease_years", "Lease term remaining", b.min_lease_years, null, p.wale_years, (n) => `${n.toFixed(1)} years`);
   range("occupancy", "Occupancy", b.min_occupancy_pct, null, p.occupancy_pct, (n) => `${Math.round(n)}%`);
 
-  // Tenant credit and lease type are not property fields; they come from the property's tags (and a ground-lease type).
+  // Tenant credit and lease type come from the property's lease fields, else its tags (and a ground-lease type).
   const tags = lower(p.tags);
-  const tagged = (key: string, label: string, wanted: readonly string[], vocab: readonly string[], extra: string[] = []) => {
+  const tagged = (key: string, label: string, wanted: readonly string[], vocab: readonly string[], extra: (string | null)[] = []) => {
     if (!wanted.length) return;
-    const have = [...tags.filter((t) => vocab.includes(t)), ...extra];
-    if (!have.length) return add(key, label, "unknown", `Tag the property with its ${label.toLowerCase()} (${vocab.join(", ")})`);
+    const field = extra.filter((x): x is string => !!x);
+    const have = field.length ? field : tags.filter((t) => vocab.includes(t));
+    if (!have.length) return add(key, label, "unknown", `Property has no ${label.toLowerCase()} yet`);
     const ok = have.some((h) => wanted.includes(h));
     add(key, label, ok ? "pass" : "fail", ok ? have.join(", ") : `${have.join(", ")}, wants ${wanted.join(", ")}`);
   };
-  tagged("tenant_credit", "Tenant credit", b.tenant_credit, TENANT_CREDIT);
-  tagged("lease_type", "Lease type", b.lease_types, LEASE_TYPES, p.property_type === "ground_lease" ? ["ground_lease"] : []);
+  tagged("tenant_credit", "Tenant credit", b.tenant_credit, TENANT_CREDIT, [p.tenant_credit]);
+  tagged("lease_type", "Lease type", b.lease_types, LEASE_TYPES, [p.lease_type ?? (p.property_type === "ground_lease" ? "ground_lease" : null)]);
 
   const result: MatchResult = checks.some((c) => c.state === "fail")
     ? "fail"

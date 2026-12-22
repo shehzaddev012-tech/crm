@@ -1,4 +1,4 @@
-import { date, doublePrecision, index, integer, jsonb, pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { date, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 
 import { geometry, numericFloat } from "../../db/columns";
 import { entity } from "../../db/entity";
@@ -8,6 +8,9 @@ export const PROPERTY_TYPES = [
   "retail", "stnl", "multi_tenant_retail", "gas_convenience", "medical", "office", "industrial",
   "multifamily", "hospitality", "ground_lease", "land", "mixed_use", "other",
 ] as const;
+export const LISTING_STATUSES = ["off_market", "coming_soon", "active", "under_contract", "sold", "withdrawn"] as const;
+export const TENANT_CREDIT = ["investment_grade", "national", "regional", "local"] as const;
+export const LEASE_TYPES = ["absolute_nnn", "nnn", "ground_lease", "modified_gross", "gross"] as const;
 
 // Fields whose changes are historical facts with source/date/confidence/verification.
 export const MATERIAL_FIELDS = new Set([
@@ -55,6 +58,19 @@ export const properties = pgTable(
     wale_years: numericFloat("wale_years", 6, 2),
     noi: numericFloat("noi", 16, 2),
 
+    // Lease (main tenant)
+    tenant_name: varchar("tenant_name", { length: 200 }),
+    tenant_credit: varchar("tenant_credit", { length: 30 }),
+    lease_type: varchar("lease_type", { length: 30 }),
+    lease_expiration: date("lease_expiration", { mode: "string" }),
+
+    // Listing: only an approved brochure can go out, and a listing goes active only with one.
+    listing_status: varchar("listing_status", { length: 20 }).notNull().$defaultFn(() => "off_market"),
+    listed_on: date("listed_on", { mode: "string" }),
+    brochure_document_id: uuid("brochure_document_id"),
+    brochure_approved_at: timestamp("brochure_approved_at", { withTimezone: true, mode: "date" }),
+    brochure_approved_by_id: uuid("brochure_approved_by_id"),
+
     // Site / location
     zoning: varchar("zoning", { length: 80 }),
     future_land_use: varchar("future_land_use", { length: 80 }),
@@ -74,6 +90,7 @@ export const properties = pgTable(
     index("ix_properties_normalized_address").on(t.normalized_address),
     index("ix_properties_property_type").on(t.property_type),
     index("ix_properties_status").on(t.status),
+    index("ix_properties_listing_status").on(t.listing_status),
   ],
 );
 
