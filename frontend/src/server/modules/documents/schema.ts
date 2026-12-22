@@ -30,6 +30,9 @@ export const documents = pgTable(
     ...entity(),
     title: varchar("title", { length: 300 }).notNull(),
     description: text("description"),
+    // What the file covers: the suite it belongs to and the period (2026-03, 2026-Q1 or 2026).
+    suite: varchar("suite", { length: 60 }),
+    period: varchar("period", { length: 20 }),
     doc_class: varchar("doc_class", { length: 40 }).notNull().$defaultFn(() => "other"),
     classification_source: varchar("classification_source", { length: 20 }).notNull().$defaultFn(() => "manual"), // manual | ai
     classification_confidence: doublePrecision("classification_confidence"),

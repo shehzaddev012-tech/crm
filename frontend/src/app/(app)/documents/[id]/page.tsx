@@ -13,6 +13,7 @@ import { RecordTimeline } from "@/components/data/timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { MatchCard } from "@/features/documents/match-card";
 import { ConfirmDialog, Dialog, Sheet } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
@@ -780,6 +781,7 @@ function DocumentDetailView({ id }: { id: string }) {
               <TextCard doc={doc} />
             </div>
             <div className="space-y-5">
+              <MatchCard documentId={doc.id} />
               <Card>
                 <CardHeader title="Details" />
                 <CardBody>

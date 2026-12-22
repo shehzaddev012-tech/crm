@@ -250,6 +250,8 @@ export const ddItems = pgTable(
     escalated_at: tz("escalated_at"),
     escalation_note: text("escalation_note"),
     report_id: uuid("report_id"),
+    // The file that answers this item (attachment matching or upload).
+    document_id: uuid("document_id"),
     completed_at: tz("completed_at"),
     completed_by_id: fk("completed_by_id", () => users.id),
     sort_order: integer("sort_order").notNull().$defaultFn(() => 0),
