@@ -20,6 +20,7 @@ import {
 } from "./schemas";
 import * as service from "./service";
 import * as suites from "./suites";
+import * as workbook from "./workbook";
 import type { ContractFilters, DateFilters } from "./service";
 
 export const router = new Router();
@@ -178,6 +179,24 @@ router.post("/contracts/{contract_id}/dd-items", async (ctx) => {
   const body = await ctx.body(ddItemCreate);
   const i = await service.createDdItem(ctx.db, await service.getContract(ctx.db, ctx.uuid("contract_id")), body, user);
   return created((await service.ddOuts(ctx.db, [i]))[0]);
+});
+
+/** Checklist workbook rows: new rows added, blanks filled, disagreements flagged as conflicts. */
+router.post("/contracts/{contract_id}/dd-items/workbook", async (ctx) => {
+  const user = await ctx.require("contracts", "edit");
+  const body = await ctx.body(workbook.workbookIn);
+  return workbook.importRows(ctx.db, await service.getContract(ctx.db, ctx.uuid("contract_id")), body, user);
+});
+
+router.get("/contracts/{contract_id}/worksheet-conflicts", async (ctx) => {
+  await ctx.require("contracts", "view");
+  return workbook.listConflicts(ctx.db, ctx.uuid("contract_id"), ctx.query.str("status") ?? "open");
+});
+
+router.post("/worksheet-conflicts/{conflict_id}/resolve", async (ctx) => {
+  const user = await ctx.require("contracts", "edit");
+  const { resolution } = await ctx.body(workbook.resolveIn);
+  return workbook.resolve(ctx.db, await workbook.getConflict(ctx.db, ctx.uuid("conflict_id")), resolution, user);
 });
 
 /** Status per document and suite: which suites still owe each document. */

@@ -261,20 +261,18 @@ export function DDTab({ contract }: { contract: Contract }) {
       return;
     }
     setPasteBusy(true);
-    let ok = 0;
-    for (const data of rows) {
-      try {
-        await save.mutateAsync({ data });
-        ok += 1;
-      } catch (e) {
-        toast.error(`${data.title}: ${errorMessage(e)}`);
-      }
-    }
-    setPasteBusy(false);
-    if (ok) {
-      toast.success(`${ok} item${ok === 1 ? "" : "s"} added from the workbook`);
+    try {
+      const r = await api.post<{ created: number; filled: number; unchanged: number; conflicts: number }>(`/contracts/${contract.id}/dd-items/workbook`, {
+        rows: rows.map(({ title, status, due_on, description, suite }) => ({ title, status, due_on, description, suite })),
+      });
+      qc.invalidateQueries({ queryKey: ["contracts", contract.id] });
+      toast.success(`${r.created} added, ${r.filled} filled in, ${r.unchanged} unchanged` + (r.conflicts ? `, ${r.conflicts} conflict${r.conflicts === 1 ? "" : "s"} to settle` : ""));
       setPasting(false);
       setPasteText("");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setPasteBusy(false);
     }
   };
 
@@ -325,6 +323,7 @@ export function DDTab({ contract }: { contract: Contract }) {
         )}
       </div>
 
+      <ConflictsCard contractId={contract.id} editable={editable} />
       {items.length > 0 && <DocumentStatusCard contractId={contract.id} />}
 
       {items.length === 0 ? (
@@ -566,6 +565,51 @@ function DocumentStatusCard({ contractId }: { contractId: string }) {
             </span>
           </li>
         ))}
+      </ul>
+    </Card>
+  );
+}
+
+interface Conflict { id: string; item_title: string; suite: string | null; field: string; crm_value: string | null; sheet_value: string | null; source: string; created_at: string }
+const FIELD_LABELS: Record<string, string> = { status: "Status", due_on: "Due date", description: "Notes" };
+const show = (field: string, v: string | null) => (v == null ? "blank" : field === "status" ? titleCase(v.replace(/ \(row \d+\)$/, "")) + (v.match(/ \(row \d+\)$/)?.[0] ?? "") : v);
+
+/** Where the workbook and the CRM disagree. Nothing is overwritten until someone picks a side. */
+function ConflictsCard({ contractId, editable }: { contractId: string; editable: boolean }) {
+  const qc = useQueryClient();
+  const { data = [] } = useQuery({ queryKey: ["contracts", contractId, "worksheet-conflicts"], queryFn: () => api.get<Conflict[]>(`/contracts/${contractId}/worksheet-conflicts`) });
+  const settle = useMutation({
+    mutationFn: (b: { id: string; resolution: "crm" | "sheet" }) => api.post(`/worksheet-conflicts/${b.id}/resolve`, { resolution: b.resolution }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["contracts", contractId] }),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  if (!data.length) return null;
+  return (
+    <Card className="border-amber-300">
+      <CardHeader title={`Workbook conflicts (${data.length})`} description="The sheet and the CRM disagree. Nothing changes until someone picks which one is right." />
+      <ul className="divide-y divide-line">
+        {data.map((c) => {
+          const twoRows = / \(row \d+\)$/.test(c.sheet_value ?? "");
+          return (
+            <li key={c.id} className="grid gap-2 px-4 py-2.5 text-sm md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+              <div>
+                <p className="font-medium text-ink">
+                  {c.item_title}{c.suite ? ` · Suite ${c.suite}` : ""} <span className="font-normal text-ink-3">· {FIELD_LABELS[c.field] ?? c.field}</span>
+                </p>
+                <p className="text-xs text-ink-2">
+                  {twoRows ? "Sheet" : "CRM"}: <b>{show(c.field, c.crm_value)}</b> · Sheet: <b>{show(c.field, c.sheet_value)}</b>
+                  <span className="text-ink-3"> · {c.source}</span>
+                </p>
+              </div>
+              {editable && (
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => settle.mutate({ id: c.id, resolution: "crm" })}>{twoRows ? "Settled" : "Keep CRM"}</Button>
+                  {!twoRows && <Button size="sm" variant="primary" onClick={() => settle.mutate({ id: c.id, resolution: "sheet" })}>Use sheet</Button>}
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );
