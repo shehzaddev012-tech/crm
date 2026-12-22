@@ -2,14 +2,14 @@
  * Call queue: assigned calls (caller, buyer, listing, when). Order: overdue callbacks, overdue calls, due today, later.
  * Logging a result writes the interaction, closes the assignment and, for a callback date, books the callback.
  */
-import { and, asc, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 
 import * as audit from "../../common/audit";
 import type { CurrentUser } from "../../core/deps";
 import { HttpError } from "../../core/http";
 import { utcnow } from "../../core/security";
 import type { Db } from "../../db";
-import { insert, patch } from "../../db/orm";
+import { insert, patch, raw } from "../../db/orm";
 import * as compliance from "../compliance/service";
 import { people } from "../contacts/schema";
 import { properties } from "../properties/schema";
@@ -206,4 +206,102 @@ export async function logResult(db: Db, r: CallAssignment, data: CallLog, actor:
   });
   await db.commit();
   return { interaction_id: it.id, callback_id: next?.id ?? null };
+}
+
+// --------------------------------------------------------------------------- manager dashboard
+
+const CONNECTS = sql.raw(`('connected','callback','information_requested','offer_requested','not_interested','do_not_call')`);
+
+/** Calls, connects, qualified buyers, overdue, offers and closings: by caller and by listing, for a date range. */
+export async function dashboard(db: Db, start: Date, end: Date) {
+  const now = utcnow().toISOString();
+  const S = start.toISOString(), E = end.toISOString();
+  const byCaller = await raw<Record<string, any>>(db, sql`
+    with c as (
+      select logged_by_id as uid, count(*)::int as calls,
+             count(*) filter (where disposition in ${CONNECTS})::int as connects,
+             count(distinct person_id) filter (where disposition in ${CONNECTS})::int as people_reached,
+             count(*) filter (where disposition = 'do_not_call')::int as do_not_call
+      from interactions
+      where deleted_at is null and channel = 'call' and direction = 'outbound' and occurred_at >= ${S}::timestamptz and occurred_at < ${E}::timestamptz
+      group by logged_by_id
+    ), q as (
+      select i.logged_by_id as uid, count(distinct i.person_id)::int as qualified
+      from interactions i join people p on p.id = i.person_id
+      where i.deleted_at is null and i.channel = 'call' and i.occurred_at >= ${S}::timestamptz and i.occurred_at < ${E}::timestamptz and p.buyer_qualified
+      group by i.logged_by_id
+    ), o as (
+      select caller_id as uid,
+             count(*) filter (where status = 'open' and due_at < ${now}::timestamptz)::int as overdue,
+             count(*) filter (where status = 'open' and due_at < ${now}::timestamptz and kind = 'callback')::int as overdue_callbacks,
+             count(*) filter (where status = 'open')::int as open_calls
+      from call_assignments where deleted_at is null group by caller_id
+    ), f as (
+      select created_by_id as uid, count(*)::int as offers
+      from offers where deleted_at is null and created_at >= ${S}::timestamptz and created_at < ${E}::timestamptz and version = 1
+      group by created_by_id
+    ), cl as (
+      select op.owner_id as uid, count(*)::int as closings
+      from closings x join opportunities op on op.id = x.opportunity_id
+      where x.deleted_at is null and x.created_at >= ${S}::timestamptz and x.created_at < ${E}::timestamptz
+      group by op.owner_id
+    )
+    select u.id, u.full_name,
+           coalesce(c.calls,0) calls, coalesce(c.connects,0) connects, coalesce(c.people_reached,0) people_reached,
+           coalesce(c.do_not_call,0) do_not_call, coalesce(q.qualified,0) qualified,
+           coalesce(o.overdue,0) overdue, coalesce(o.overdue_callbacks,0) overdue_callbacks, coalesce(o.open_calls,0) open_calls,
+           coalesce(f.offers,0) offers, coalesce(cl.closings,0) closings
+    from users u
+    left join c on c.uid = u.id left join q on q.uid = u.id left join o on o.uid = u.id
+    left join f on f.uid = u.id left join cl on cl.uid = u.id
+    where u.deleted_at is null and (c.uid is not null or o.uid is not null or f.uid is not null or cl.uid is not null)
+    order by coalesce(c.calls,0) desc, u.full_name`);
+
+  const byListing = await raw<Record<string, any>>(db, sql`
+    with c as (
+      select property_id as pid, count(*)::int as calls, count(*) filter (where disposition in ${CONNECTS})::int as connects
+      from interactions
+      where deleted_at is null and channel = 'call' and property_id is not null and occurred_at >= ${S}::timestamptz and occurred_at < ${E}::timestamptz
+      group by property_id
+    ), b as (
+      select property_id as pid,
+             count(*)::int as buyers,
+             count(*) filter (where status in ('interested','touring','offer'))::int as interested,
+             count(*) filter (where status = 'touring' or tour_status in ('booked','done'))::int as tours,
+             count(*) filter (where status = 'passed')::int as passed,
+             count(*) filter (where brochure_sent_at is not null)::int as brochures,
+             count(*) filter (where nda_signed_at is not null)::int as ndas
+      from property_interests where deleted_at is null group by property_id
+    ), o as (
+      select call_assignments.property_id as pid, count(*) filter (where status = 'open' and due_at < ${now}::timestamptz)::int as overdue
+      from call_assignments where deleted_at is null and property_id is not null group by property_id
+    ), f as (
+      select property_id as pid, count(distinct coalesce(root_offer_id, id))::int as offers,
+             bool_or(status = 'accepted') as accepted
+      from offers where deleted_at is null group by property_id
+    ), cl as (
+      select property_id as pid, max(status) as closing_status from closings where deleted_at is null group by property_id
+    )
+    select p.id, coalesce(p.name, p.address_line) as label, p.city, p.listing_status,
+           coalesce(c.calls,0) calls, coalesce(c.connects,0) connects, coalesce(b.buyers,0) buyers, coalesce(b.interested,0) interested,
+           coalesce(b.tours,0) tours, coalesce(b.passed,0) passed, coalesce(b.brochures,0) brochures, coalesce(b.ndas,0) ndas,
+           coalesce(o.overdue,0) overdue, coalesce(f.offers,0) offers, coalesce(f.accepted,false) accepted, cl.closing_status
+    from properties p
+    left join c on c.pid = p.id left join b on b.pid = p.id left join o on o.pid = p.id
+    left join f on f.pid = p.id left join cl on cl.pid = p.id
+    where p.deleted_at is null and (c.pid is not null or b.pid is not null or o.pid is not null or f.pid is not null or p.listing_status <> 'off_market')
+    order by coalesce(c.calls,0) desc, label
+    limit 300`);
+
+  const sum = (k: string) => byCaller.reduce((t, r) => t + Number(r[k] ?? 0), 0);
+  return {
+    range: { start, end },
+    totals: {
+      calls: sum("calls"), connects: sum("connects"), qualified: sum("qualified"), overdue: sum("overdue"),
+      overdue_callbacks: sum("overdue_callbacks"), offers: sum("offers"), closings: sum("closings"),
+      connect_rate: sum("calls") ? Math.round((sum("connects") / sum("calls")) * 100) : null,
+    },
+    by_caller: byCaller,
+    by_listing: byListing,
+  };
 }

@@ -150,6 +150,16 @@ router.get("/calls", async (ctx) => {
   });
 });
 
+/** Manager dashboard: calls, connects, qualified buyers, overdue, offers and closings by caller and listing. */
+router.get("/calls/dashboard", async (ctx) => {
+  await ctx.require("outreach", "approve");
+  const to = ctx.query.date("date_to");
+  const from = ctx.query.date("date_from");
+  const end = to ? endOfDay(to) : utcnow();
+  const start = from ? startOfDay(from) : new Date(end.getTime() - 7 * 24 * 3600 * 1000);
+  return calls.dashboard(ctx.db, start, end);
+});
+
 router.post("/calls", async (ctx) => {
   const user = await ctx.require("outreach", "create");
   const body = await ctx.body(callAssign);

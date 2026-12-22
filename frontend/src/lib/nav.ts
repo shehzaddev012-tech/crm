@@ -85,7 +85,10 @@ export const SECTIONS: NavSection[] = [
     href: "/calls",
     module: "outreach",
     prefixes: ["/calls"],
-    items: [{ label: "Calls", href: "/calls", icon: Phone, module: "outreach" }],
+    items: [
+      { label: "Call queue", href: "/calls", icon: Phone, module: "outreach" },
+      { label: "Team dashboard", href: "/calls/team", icon: Activity, module: "outreach" },
+    ],
   },
   {
     key: "transactions",
