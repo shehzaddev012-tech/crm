@@ -70,6 +70,9 @@ export const properties = pgTable(
     brochure_document_id: uuid("brochure_document_id"),
     brochure_approved_at: timestamp("brochure_approved_at", { withTimezone: true, mode: "date" }),
     brochure_approved_by_id: uuid("brochure_approved_by_id"),
+    // Outreach on this listing is on hold: open calls and emails about it pause until it is lifted.
+    outreach_paused_at: timestamp("outreach_paused_at", { withTimezone: true, mode: "date" }),
+    outreach_pause_reason: varchar("outreach_pause_reason", { length: 300 }),
 
     // Site / location
     zoning: varchar("zoning", { length: 80 }),

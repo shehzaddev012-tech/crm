@@ -78,3 +78,4 @@ export const bulkIn = z.object({
 export type BulkIn = z.infer<typeof bulkIn>;
 
 export const brochureIn = z.object({ document_id: z.string().uuid() });
+export const outreachPauseIn = z.object({ on: z.boolean(), reason: z.string().max(300).nullish() });

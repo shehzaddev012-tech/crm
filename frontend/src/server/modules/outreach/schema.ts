@@ -148,6 +148,8 @@ export const callAssignments = pgTable(
     cadence_started_at: tz("cadence_started_at"),
     template: varchar("template", { length: 20 }),
     outcome: varchar("outcome", { length: 30 }),
+    // Pause checks (reply, wrong number) only look at what happened after this, so a touch can be resumed.
+    resumed_at: tz("resumed_at"),
   },
   (t) => [
     index("ix_call_assignments_cadence_id").on(t.cadence_id),

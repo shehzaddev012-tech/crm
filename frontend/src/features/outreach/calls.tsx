@@ -39,6 +39,7 @@ export interface Call {
   bucket_label: string;
   overdue: boolean;
   blocked_reasons: string[];
+  paused_reasons: string[];
 }
 export interface CallList {
   items: Call[];

@@ -14,7 +14,7 @@ import * as compliance from "../compliance/service";
 import { people } from "../contacts/schema";
 import { properties } from "../properties/schema";
 import { dayBounds, userNames } from "../tasks/service";
-import { callAssignments, type CallAssignment } from "./schema";
+import { callAssignments, interactions, type CallAssignment } from "./schema";
 import type { CallAssign, CallLog, CallUpdate, EmailSent } from "./schemas";
 import { logInteraction } from "./service";
 import * as interests from "../buybox/interests";
@@ -51,6 +51,59 @@ async function nextFreeDay(db: Db, personId: string, due: Date): Promise<Date> {
     d = new Date(d.getTime() + DAY);
   }
   return d;
+}
+
+const HELD_LISTING = new Set(["under_contract", "sold", "withdrawn"]);
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+
+/**
+ * Recheck before each touch. A touch is paused when the buyer replied or a number proved wrong since the run started
+ * (or was resumed), the buyer opted out of that channel, the listing is on hold, or the buyer is already queued earlier.
+ */
+export async function pauseReasons(db: Db, rows: CallAssignment[], blocked: Map<string, string[]>): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const open = rows.filter((r) => r.status === "open");
+  if (!open.length) return out;
+  const pids = [...new Set(open.map((r) => r.person_id))];
+  const prids = [...new Set(open.map((r) => r.property_id).filter((x): x is string => !!x))];
+  const events = await db
+    .select({ person_id: interactions.person_id, direction: interactions.direction, disposition: interactions.disposition, at: interactions.occurred_at })
+    .from(interactions)
+    .where(and(isNull(interactions.deleted_at), inArray(interactions.person_id, pids), sql`(${interactions.direction} = 'inbound' or ${interactions.disposition} = 'wrong_number')`));
+  const lists = prids.length
+    ? await db.select({ id: properties.id, paused: properties.outreach_paused_at, why: properties.outreach_pause_reason, status: properties.listing_status }).from(properties).where(inArray(properties.id, prids))
+    : [];
+  const listing = new Map(lists.map((l) => [l.id, l]));
+  const queued = await db
+    .select({ id: callAssignments.id, person_id: callAssignments.person_id, due_at: callAssignments.due_at, kind: callAssignments.kind, caller_id: callAssignments.caller_id })
+    .from(callAssignments)
+    .where(and(buildWhere({}), inArray(callAssignments.person_id, pids)));
+  const callers = await userNames(db, queued.map((q) => q.caller_id));
+  for (const r of open) {
+    const why: string[] = [];
+    const since = Math.max((r.cadence_started_at ?? r.created_at).getTime(), r.resumed_at?.getTime() ?? 0);
+    const mine = events.filter((e) => e.person_id === r.person_id && e.at.getTime() > since);
+    const reply = mine.filter((e) => e.direction === "inbound").sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+    if (reply) why.push(`Replied on ${ymd(reply.at)}`);
+    const wrong = mine.find((e) => e.disposition === "wrong_number");
+    if (wrong && r.kind !== "email") why.push(`Wrong number on ${ymd(wrong.at)}`);
+    for (const b of blocked.get(r.person_id) ?? []) {
+      const isEmail = /^(Opted out on email|Email )/.test(b);
+      if (isEmail === (r.kind === "email")) why.push(b);
+    }
+    const l = r.property_id ? listing.get(r.property_id) : undefined;
+    if (l?.paused) why.push(`Listing paused: ${l.why ?? "no reason"}`);
+    else if (l && HELD_LISTING.has(l.status)) why.push(`Listing is ${l.status.replace("_", " ")}`);
+    const earlier = queued.find((q) => q.person_id === r.person_id && q.id !== r.id && (q.due_at < r.due_at || (q.due_at.getTime() === r.due_at.getTime() && q.id < r.id)));
+    if (earlier) why.push(`Already queued: ${earlier.kind} ${earlier.caller_id ? `with ${callers.get(earlier.caller_id)} ` : ""}on ${ymd(earlier.due_at)}`);
+    if (why.length) out.set(r.id, why);
+  }
+  return out;
+}
+
+async function assertNotPaused(db: Db, r: CallAssignment) {
+  const why = (await pauseReasons(db, [r], new Map([[r.person_id, await compliance.personSuppressionReasons(db, r.person_id)]]))).get(r.id);
+  if (why?.length) throw new HttpError(422, `This touch is paused: ${why.join("; ")}`);
 }
 
 /** Book the cadence's next touch after `r` closed with `outcome`. Returns the new touch, or null when the run ends. */
@@ -91,7 +144,7 @@ async function scheduleNext(db: Db, r: CallAssignment, outcome: string, actor: C
   due = await nextFreeDay(db, r.person_id, due);
   return insert(db, callAssignments, {
     caller_id: r.caller_id ?? actor.id, person_id: r.person_id, property_id: r.property_id, kind, status: "open", due_at: due,
-    notes: null, cadence_id: r.cadence_id, cadence_step: toStep, cadence_started_at: r.cadence_started_at, template,
+    notes: null, cadence_id: r.cadence_id, cadence_step: toStep, cadence_started_at: r.cadence_started_at, resumed_at: r.resumed_at, template,
     created_by_id: actor.id, updated_by_id: actor.id,
   } as never);
 }
@@ -145,6 +198,7 @@ export async function toOuts(db: Db, rows: CallAssignment[]) {
   const prop = new Map(prs.map((p) => [p.id, [p.n || p.a, p.c].filter(Boolean).join(", ")]));
   const blocked = new Map<string, string[]>();
   for (const id of pids) blocked.set(id, await compliance.personSuppressionReasons(db, id));
+  const paused = await pauseReasons(db, rows, blocked);
   return rows
     .map((r) => {
       const b = bucket(r, now, endOfDay);
@@ -160,6 +214,7 @@ export async function toOuts(db: Db, rows: CallAssignment[]) {
         cadence_day: r.cadence_id && r.cadence_started_at ? Math.max(0, Math.round((r.due_at.getTime() - r.cadence_started_at.getTime()) / DAY)) : null,
         template_label: r.template ? TEMPLATE_LABELS[r.template] ?? r.template : null,
         blocked_reasons: blocked.get(r.person_id) ?? [],
+        paused_reasons: paused.get(r.id) ?? [],
       };
     })
     .sort((a, b) => a.bucket - b.bucket || a.due_at.getTime() - b.due_at.getTime());
@@ -222,13 +277,15 @@ export async function assign(db: Db, data: CallAssign, actor: CurrentUser) {
 
 export async function update(db: Db, r: CallAssignment, data: CallUpdate, actor: CurrentUser): Promise<CallAssignment> {
   if (r.status !== "open") throw new HttpError(422, "This call is already closed");
-  const values: Record<string, unknown> = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
+  const { resume, ...rest } = data;
+  const values: Record<string, unknown> = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+  if (resume) values.resumed_at = utcnow();
   const changes = audit.diff(r, values);
   if (!Object.keys(changes).length) return r;
   if (values.status === "cancelled") values.completed_at = utcnow();
   await patch(db, callAssignments, r, { ...values, updated_by_id: actor.id } as never);
   await audit.record(db, {
-    actor, action: values.status === "cancelled" ? "call.cancelled" : "call.updated", entity_type: ENTITY, entity_id: r.id, changes, ip_address: actor.ip_address,
+    actor, action: values.status === "cancelled" ? "call.cancelled" : resume ? "call.resumed" : "call.updated", entity_type: ENTITY, entity_id: r.id, changes, ip_address: actor.ip_address,
   });
   await db.commit();
   return r;
@@ -238,6 +295,7 @@ export async function update(db: Db, r: CallAssignment, data: CallUpdate, actor:
 export async function logResult(db: Db, r: CallAssignment, data: CallLog, actor: CurrentUser) {
   if (r.status !== "open") throw new HttpError(422, "This call is already closed");
   if (r.kind === "email") throw new HttpError(422, "This touch is an email: mark it sent instead");
+  await assertNotPaused(db, r);
   if (data.callback_at && data.callback_at <= utcnow()) throw new HttpError(422, "Pick a callback time in the future");
   if (data.disposition === "do_not_call" && data.callback_at) throw new HttpError(422, "A buyer who asked not to be called gets no callback");
   // "Not interested" on a listing call is a pass on that listing; the buyer stays open for others.
@@ -264,7 +322,7 @@ export async function logResult(db: Db, r: CallAssignment, data: CallLog, actor:
     next = await insert(db, callAssignments, {
       caller_id: r.caller_id ?? actor.id, person_id: r.person_id, property_id: r.property_id, kind: "callback", status: "open",
       due_at: data.callback_at, notes: data.summary ?? null, created_by_id: actor.id, updated_by_id: actor.id,
-      cadence_id: r.cadence_id, cadence_step: r.cadence_step, cadence_started_at: r.cadence_started_at,
+      cadence_id: r.cadence_id, cadence_step: r.cadence_step, cadence_started_at: r.cadence_started_at, resumed_at: r.resumed_at,
     } as never);
   } else if (interest !== "passed") {
     next = await scheduleNext(db, r, data.disposition, actor);
@@ -296,6 +354,7 @@ export async function logResult(db: Db, r: CallAssignment, data: CallLog, actor:
 export async function emailSent(db: Db, r: CallAssignment, data: EmailSent, actor: CurrentUser) {
   if (r.status !== "open") throw new HttpError(422, "This touch is already closed");
   if (r.kind !== "email") throw new HttpError(422, "This touch is a call: log the call result instead");
+  await assertNotPaused(db, r);
   const it = await logInteraction(
     db,
     {

@@ -19,6 +19,7 @@ import { cn, formatCurrency, formatDate, formatNumber, formatPercent, titleCase 
 import type { ClosingListItem } from "@/features/closing/api";
 import { MatchingBuyersCard } from "@/features/buybox/api";
 import { PropertyBuyersTab } from "@/features/buybox/interests";
+import { OutreachPauseBar } from "@/features/properties/outreach-pause";
 import { PropertyDebtTab } from "@/features/debt/property-debt-tab";
 import { RecordDocuments } from "@/features/documents/record-documents";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
@@ -256,7 +257,12 @@ function PropertyDetail({ id }: { id: string }) {
               <ClosingsCard closings={closings.data?.items ?? []} />
             </>
           )}
-          {tab === "buyers" && <PropertyBuyersTab propertyId={id} brochureApproved={!!p.brochure_approved_at} />}
+          {tab === "buyers" && (
+            <>
+              <OutreachPauseBar p={p} />
+              <PropertyBuyersTab propertyId={id} brochureApproved={!!p.brochure_approved_at} />
+            </>
+          )}
           {tab === "financing" && <PropertyDebtTab propertyId={id} />}
           {tab === "documents" && <RecordDocuments entityType="property" entityId={id} />}
           {tab === "emails" && <RecordInteractions filter={{ property_id: id }} emailImport={{ links: { property_id: id }, document: { entity_type: "property", entity_id: id } }} />}

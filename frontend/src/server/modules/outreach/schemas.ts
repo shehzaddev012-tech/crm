@@ -93,6 +93,7 @@ export const callUpdate = z
     due_at: dt.nullish(),
     notes: z.string().max(4000).nullish(),
     status: z.enum(["open", "cancelled"]).nullish(),
+    resume: z.literal(true).optional(),
   })
   .strict();
 export type CallUpdate = z.infer<typeof callUpdate>;

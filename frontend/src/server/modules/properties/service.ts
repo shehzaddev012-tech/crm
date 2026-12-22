@@ -253,6 +253,19 @@ export async function approveBrochure(db: Db, p: Property, actor: CurrentUser): 
   return p;
 }
 
+/** Hold or lift outreach on a listing. Open calls and emails about it show as paused while it is held. */
+export async function setOutreachPause(db: Db, p: Property, on: boolean, reason: string | null | undefined, actor: CurrentUser): Promise<Property> {
+  if (on && !reason?.trim()) throw new HttpError(422, "Say why outreach on this listing is paused");
+  if (on === !!p.outreach_paused_at) return p;
+  await patch(db, properties, p, { outreach_paused_at: on ? new Date() : null, outreach_pause_reason: on ? reason!.trim() : null, updated_by_id: actor.id } as never);
+  await audit.record(db, {
+    actor, action: on ? "property.outreach_paused" : "property.outreach_resumed", entity_type: ENTITY, entity_id: p.id,
+    summary: on ? `Outreach paused: ${reason!.trim()}` : "Outreach resumed", ip_address: actor.ip_address,
+  });
+  await db.commit();
+  return p;
+}
+
 /** Soft delete only — property records persist for history and reactivation. */
 export async function archive(db: Db, p: Property, actor: CurrentUser): Promise<void> {
   await patch(db, properties, p, { deleted_at: new Date(), updated_by_id: actor.id });

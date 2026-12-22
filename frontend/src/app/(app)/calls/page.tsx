@@ -80,6 +80,7 @@ function CallsView() {
   const [assigning, setAssigning] = useState(false);
   const [logging, setLogging] = useState<Call | null>(null);
   const [changing, setChanging] = useState<Call | null>(null);
+  const resume = useCallMutation((id: string) => api.patch(`/calls/${id}`, { resume: true }));
   const sent = useCallMutation((id: string) => api.post(`/calls/${id}/sent`, {}));
   const items = data?.items ?? [];
   const c = data?.counts;
@@ -158,7 +159,11 @@ function CallsView() {
                   <td className="px-4 py-3">
                     <Link href={`/people/${r.person_id}`} className="font-medium text-ink hover:text-accent">{r.person_name}</Link>
                     {r.phone && <a href={`tel:${r.phone}`} className="block text-xs text-accent hover:underline">{r.phone}</a>}
-                    {r.kind !== "email" && r.blocked_reasons.length > 0 && <p className="mt-1 text-xs text-negative">Do not call: {r.blocked_reasons[0]}</p>}
+                    {r.paused_reasons.length > 0 && (
+                      <ul className="mt-1 space-y-0.5 text-xs text-amber-700">
+                        {r.paused_reasons.map((w) => <li key={w}>Paused: {w}</li>)}
+                      </ul>
+                    )}
                     {r.notes && <p className="mt-1 max-w-xs text-xs text-ink-3">{r.notes}</p>}
                   </td>
                   <td className="px-4 py-3">
@@ -168,13 +173,18 @@ function CallsView() {
                   <td className="py-3 pl-4">
                     <div className="flex justify-end gap-2">
                       {can("outreach", "create") && r.kind === "email" && (
-                        <Button size="sm" variant="primary" loading={sent.isPending && sent.variables === r.id} onClick={() => sent.mutate(r.id)}>
+                        <Button size="sm" variant="primary" disabled={r.paused_reasons.length > 0} loading={sent.isPending && sent.variables === r.id} onClick={() => sent.mutate(r.id)}>
                           Mark sent
                         </Button>
                       )}
                       {can("outreach", "create") && r.kind !== "email" && (
-                        <Button size="sm" variant="primary" disabled={r.blocked_reasons.length > 0} onClick={() => setLogging(r)}>
+                        <Button size="sm" variant="primary" disabled={r.paused_reasons.length > 0} onClick={() => setLogging(r)}>
                           Log call
+                        </Button>
+                      )}
+                      {can("outreach", "edit") && r.paused_reasons.some((w) => /^(Replied|Wrong number)/.test(w)) && (
+                        <Button size="sm" title="Checked the reply or number: carry on with this touch" loading={resume.isPending && resume.variables === r.id} onClick={() => resume.mutate(r.id)}>
+                          Resume
                         </Button>
                       )}
                       {can("outreach", "edit") && <Button size="sm" onClick={() => setChanging(r)}>Change</Button>}

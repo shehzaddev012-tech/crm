@@ -8,7 +8,7 @@ import { Ctx, Router } from "../../core/router";
 import { organizations, people } from "../contacts/schema";
 import { opportunities } from "../pipeline/schema";
 import { PROPERTY_STATUSES, PROPERTY_TYPES, properties } from "./schema";
-import { brochureIn, bulkIn, propertyCreate, propertyUpdate, verifyIn } from "./schemas";
+import { brochureIn, bulkIn, outreachPauseIn, propertyCreate, propertyUpdate, verifyIn } from "./schemas";
 import * as service from "./service";
 import type { PropertyFilters } from "./service";
 
@@ -147,6 +147,13 @@ router.delete("/properties/{property_id}/brochure", async (ctx) => {
 router.post("/properties/{property_id}/brochure/approve", async (ctx) => {
   const user = await ctx.require("properties", "approve");
   const p = await service.approveBrochure(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), user);
+  return service.toOut(ctx.db, p);
+});
+
+router.post("/properties/{property_id}/outreach-pause", async (ctx) => {
+  const user = await ctx.require("properties", "edit");
+  const { on, reason } = await ctx.body(outreachPauseIn);
+  const p = await service.setOutreachPause(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), on, reason, user);
   return service.toOut(ctx.db, p);
 });
 
