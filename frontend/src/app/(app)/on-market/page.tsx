@@ -53,7 +53,9 @@ function Row({ l, canEdit }: { l: Listing; canEdit: boolean }) {
     onError: (e) => toast.error(errorMessage(e)),
   });
   const d = DECISION[l.decision];
-  const prev = l.price_history.length > 1 ? l.price_history[l.price_history.length - 2] : null;
+  // The last earlier asking price that differs (an email without a price is not a price change).
+  const priced = l.price_history.filter((h) => h.price != null);
+  const prev = priced.length > 1 ? priced[priced.length - 2] : null;
   const facts = [
     l.cap_rate != null ? `${l.cap_rate.toFixed(2)}% cap` : null,
     l.building_sf ? `${Math.round(l.building_sf).toLocaleString("en-US")} SF` : null,
@@ -131,11 +133,12 @@ function OnMarket() {
   const decision = url.get("decision") ?? "";
   const review = url.get("review") ?? "open";
   const q = url.get("q") ?? "";
+  const site = url.get("source") ?? "";
   const canEdit = can("properties", "create");
 
   const { data, isLoading } = useQuery({
-    queryKey: ["market", decision, review, q],
-    queryFn: () => api.get<ListOut>("/market/listings", { decision: decision || undefined, review, q: q || undefined }),
+    queryKey: ["market", decision, review, q, site],
+    queryFn: () => api.get<ListOut>("/market/listings", { decision: decision || undefined, review, q: q || undefined, source: site || undefined }),
   });
   const done = () => qc.invalidateQueries({ queryKey: ["market"] });
   const scan = useMutation({
@@ -205,6 +208,8 @@ function OnMarket() {
         </div>
         <div className="flex items-center gap-2">
           <Input placeholder="Search name, city, tenant" className="w-56" defaultValue={q} onKeyDown={(e) => e.key === "Enter" && url.set({ q: (e.target as HTMLInputElement).value || null })} />
+          <Select className="w-36" value={site} onChange={(e) => url.set({ source: e.target.value || null })}
+            options={[{ value: "", label: "All sites" }, { value: "crexi", label: "Crexi" }, { value: "loopnet", label: "LoopNet" }, { value: "costar", label: "CoStar" }, { value: "upload", label: "Uploaded" }]} />
           <Select className="w-40" value={review} onChange={(e) => url.set({ review: e.target.value })}
             options={[{ value: "open", label: "To review" }, { value: "added", label: "Added" }, { value: "dismissed", label: "Dismissed" }, { value: "all", label: "Everything" }]} />
         </div>
