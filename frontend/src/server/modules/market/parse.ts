@@ -4,9 +4,11 @@
  *   the name, price, cap rate, size and link. Works without knowing the exact email layout.
  * - Exports (CSV or .xlsx from Crexi "Export Results" or CoStar): columns are found by their header names.
  */
-import { inflateRawSync } from "node:zlib";
+import { inflateRawSync, inflateSync } from "node:zlib";
 
 import { parseTable } from "@/lib/table";
+
+import { guessType } from "./buybox";
 
 export interface Draft {
   source: string; source_id: string | null; url: string | null; name: string | null;
@@ -54,6 +56,14 @@ export function sourceOf(from: string | null | undefined): string {
 /** Listing id from a Crexi or LoopNet link, also when it sits inside a tracking link. */
 export function listingFromUrl(url: string): { source: string; id: string; slug: string | null; url: string } | null {
   let u = url;
+  // Crexi (SparkPost) tracking links carry the target zlib-compressed: .../c/eJy...; the real link is its l= value.
+  const z = u.match(/\/c\/(eJ[A-Za-z0-9_-]+)/);
+  if (z) {
+    try {
+      const q = new URLSearchParams(inflateSync(Buffer.from(z[1].replace(/-/g, "+").replace(/_/g, "/"), "base64")).toString("utf-8"));
+      if (q.get("l")) u = q.get("l")!;
+    } catch { /* not a compressed link */ }
+  }
   for (let i = 0; i < 3; i++) {
     try { const d = decodeURIComponent(u); if (d === u) break; u = d; } catch { break; }
   }
@@ -82,8 +92,8 @@ export function htmlLines(html: string): string[] {
 }
 
 const STATES = "AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|Texas";
-const FULL = new RegExp(`^(\\d[^,]{2,80}),\\s*([A-Za-z .'-]{2,40}),\\s*(${STATES})\\b\\.?\\s*(\\d{5})?`, "i");
-const CITY_LINE = new RegExp(`^([A-Za-z .'-]{2,40}),\\s*(${STATES})\\b\\.?\\s*(\\d{5})?$`, "i");
+const FULL = new RegExp(`^(\\d[^,]{2,80}),\\s*([A-Za-z .'-]{2,40}),\\s*(${STATES})\\b\\.?\\s*(\\d{5})?(?:-\\d{4})?`, "i");
+const CITY_LINE = new RegExp(`^([A-Za-z .'-]{2,40}),\\s*(${STATES})\\b\\.?\\s*(\\d{5})?(?:-\\d{4})?$`, "i");
 const STREET = /^(\d{1,6}[A-Za-z]?\s+[^,]{2,70}|(?:nw|ne|sw|se|n|s|e|w)?\s*(?:corner|c\/o|hwy|highway|fm|sh|us|i-?)\b[^,]{2,70})$/i;
 const NOISE = /unsubscribe|privacy|preferences|view (in|this)|manage|©|copyright|all rights|saved search|new listings? (match|for)|^view (om|flyer|listing|property|details)$|^request info$|^see all|^crexi$|^loopnet$|^\d+ new/i;
 const linkOf = (l: string) => [...l.matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1]);
@@ -107,8 +117,10 @@ function anchors(lines: string[]): Anchor[] {
 
 function factsFrom(block: string[], d: Draft) {
   const text = block.map(strip).join(" \n ");
-  const price = text.match(/\$\s?\d[\d,]*(?:\.\d+)?\s*(?:mm|m|million|k)?\b(?!\s*\/\s*(?:sf|sq|ac|yr|mo))/i);
-  d.asking_price = price ? money(price[0]) : null;
+  // The first dollar figure that is not a rent, a per-unit price or an income figure (NOI, household income).
+  const price = [...text.matchAll(/(noi|income|hhi|ahi|rent|per\s*\w+|\/\s*key)?[:\s]*\$\s?\d[\d,]*(?:\.\d+)?\s*(?:mm|m|million|k)?\b(?!\s*\/\s*(?:sf|sq|ac|yr|mo|key|unit|door))(?!\+?\s*(?:(?:avg|a?h+i|household|median|income|noi|per)\b))/gi)]
+    .find((m) => !m[1])?.[0].replace(/^[:\s]+/, "");
+  d.asking_price = price ? money(price) : null;
   const cap = text.match(/(\d{1,2}(?:\.\d{1,2})?)\s*%\s*(?:in-place |pro forma )?cap/i) ?? text.match(/cap(?:\s*rate)?\s*[:\-]?\s*(\d{1,2}(?:\.\d{1,2})?)\s*%/i);
   d.cap_rate = cap ? pct(cap[1] + "%") : null;
   const sf = text.match(/(\d[\d,]*)\s*(?:sf|sq\.?\s?ft|square feet)\b/i);
@@ -117,19 +129,112 @@ function factsFrom(block: string[], d: Draft) {
   d.land_acres = ac ? num(ac[1]) : null;
   const yb = text.match(/(?:built|constructed|construction)[^\d]{0,12}((?:19|20)\d{2})|((?:19|20)\d{2})\s*(?:construction|build|built)/i);
   d.year_built = yb ? Number(yb[1] ?? yb[2]) : null;
-  const yrs = text.match(/(\d{1,2}(?:\.\d)?)\+?\s*(?:yrs?|years?)\s*(?:remaining|left|firm)/i);
+  const yrs = text.match(/(\d{1,2}(?:\.\d)?)\+?\s*(?:yrs?|years?)\s*(?:remaining|left|firm)/i)
+    ?? text.match(/\b(?:new\s+)?(\d{1,2})[- ]?(?:yr|year)s?\b[^\n|]{0,25}\blease/i);
   d.lease_years = yrs ? Number(yrs[1]) : null;
-  if (/absolute nnn|absolute net/i.test(text)) d.lease_type = "absolute_nnn";
+  if (/absolute nnn|absolute net|\babs\.? nnn/i.test(text)) d.lease_type = "absolute_nnn";
   else if (/ground lease/i.test(text)) d.lease_type = "ground_lease";
   else if (/\bnnn\b|triple net/i.test(text)) d.lease_type = "nnn";
   d.description = block.map(strip).filter((l) => l && !NOISE.test(l)).join(" | ").slice(0, 2000);
 }
 
+// Company footers (Crexi, CoStar/LoopNet offices) are never listings.
+const FOOTER = /5510 lincoln blvd|1201 wilson b(?:lvd|oulevard)|\b1331 l street\b/i;
+const TAIL = new RegExp(`(?:^|[,|•]\\s*)([A-Za-z][A-Za-z .'-]{1,40}),\\s*(${STATES})\\b\\.?\\s*(\\d{5})?(?:-\\d{4})?\\s*$`, "i");
+const VIEW = /^(view|request|download|offering memorandum|due diligence|contact|call|email|share|see |save|get the)/i;
+// The category line of a card: "Retail • Net Lease • 6% Cap", "Land".
+const KIND = /^(retail|land|office|industrial|mixed use|multifamily|hospitality|special purpose|healthcare|medical|self storage|senior living|business for sale)\b\s*(•|$)/i;
+
+/** The site's own category wins over word guesses: an outparcel for a bank listed as Retail is not land. */
+function typeFor(kind: string | null, words: string): string | null {
+  const g = guessType(words);
+  switch ((kind ?? "").toLowerCase()) {
+    case "land": return "land";
+    case "office": return g === "medical" ? "medical" : "office";
+    case "industrial": return "industrial";
+    case "multifamily": return "multifamily";
+    case "healthcare": case "medical": return "medical";
+    case "retail": return g && !["land", "office", "industrial", "multifamily"].includes(g) ? g : "retail";
+    default: return g;
+  }
+}
+
+/** Cards whose links all point at one listing: every line from the card's first link to the next card's. */
+function byListing(lines: string[], src: string, subject: string): Draft[] {
+  const groups: { id: string; l: NonNullable<ReturnType<typeof listingFromUrl>>; lines: string[] }[] = [];
+  let cur: (typeof groups)[number] | null = null;
+  for (const line of lines) {
+    const urls = linkOf(line);
+    const hit = urls.map(listingFromUrl).find(Boolean) ?? null;
+    if (hit) {
+      const key = `${hit.source}:${hit.id}`;
+      const known = groups.find((g) => `${g.l.source}:${g.id}` === key);
+      if (known) { cur = known; known.lines.push(line); continue; }
+      cur = { id: hit.id, l: hit, lines: [line] };
+      groups.push(cur);
+    } else if (urls.length) cur = null; // a link to anything else (footer, "see all") ends the card
+    else if (cur) cur.lines.push(line);
+  }
+  const out: Draft[] = [];
+  for (const g of groups) {
+    const text = g.lines.map(strip).filter((l) => l && l !== "•" && !NOISE.test(l));
+    const d = blank(g.l.source === "crexi" || g.l.source === "loopnet" ? g.l.source : src);
+    d.source_id = g.id; d.url = g.l.url;
+    // Address: the last line ending in "City, ST zip"; the part before the city is the street.
+    // Address: a "City, ST" line; one with a street number first, else the card's linked one, else the first
+    // (a broker's own office city comes later in the email).
+    const linkedText = new Set(g.lines.filter((l) => linkOf(l).length).map(strip));
+    const cands = text.filter((l) => !VIEW.test(l) && TAIL.test(l));
+    const pick = cands.find((l) => /^\d/.test(l) && !l.includes("|")) ?? [...cands].reverse().find((l) => linkedText.has(l)) ?? cands[0];
+    let addrLine = "";
+    for (const line of pick ? [pick] : []) {
+      const m = line.match(TAIL)!;
+      d.city = m[1].trim(); d.state = /^texas$/i.test(m[2]) ? "TX" : m[2].toUpperCase(); d.postal_code = m[3] ?? null;
+      let street = line.slice(0, m.index).replace(/[,|•]\s*$/, "").trim();
+      street = street.replace(/,?\s*(texas|tx)\.?$/i, "").replace(new RegExp(`[,\\s]*${d.city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"), "").replace(/[,\s]+$/, "");
+      // "$3.4M | 6% CAP | Waco, TX" style lines carry no street.
+      d.address_line = street && !/\$|%|\bcap\b/i.test(street) ? street.slice(0, 255) : null;
+      addrLine = line;
+    }
+    if (!d.city || FOOTER.test(text.join(" "))) continue;
+    factsFrom(g.lines, d);
+    let kind = text.find((l) => KIND.test(l))?.match(KIND)?.[1] ?? null;
+    // Detail layouts (broker emails) list "Label" then its value on the next line.
+    const kv = (re: RegExp) => { const i = text.findIndex((l) => re.test(l)); return i >= 0 && i + 1 < text.length ? text[i + 1] : null; };
+    const v = {
+      price: kv(/^asking price$/i), cap: kv(/^cap rate$/i), type: kv(/^property type$/i), sub: kv(/^sub ?type$/i), lease: kv(/^lease type$/i),
+      term: kv(/^remaining term$/i), sf: kv(/^(square footage|building size|net rentable.*)$/i), acres: kv(/^lot size \(acres\)$/i), built: kv(/^year built$/i),
+    };
+    if (v.price && money(v.price)) d.asking_price = money(v.price);
+    if (v.cap && pct(v.cap)) d.cap_rate = pct(v.cap);
+    if (v.type && KIND.test(v.type)) kind = v.type.match(KIND)![1];
+    if (v.lease) d.lease_type = /abs/i.test(v.lease) ? "absolute_nnn" : /ground/i.test(v.lease) ? "ground_lease" : /nnn|triple/i.test(v.lease) ? "nnn" : d.lease_type;
+    if (v.term && num(v.term) != null && num(v.term)! < 100) d.lease_years = num(v.term);
+    if (v.sf && num(v.sf)) d.building_sf = num(v.sf);
+    if (v.acres && num(v.acres)) d.land_acres = num(v.acres);
+    if (v.built && /^(19|20)\d{2}$/.test(v.built.trim())) d.year_built = Number(v.built.trim());
+    const nameish = (l: string) => l.length > 3 && l !== addrLine && !VIEW.test(l) && !NOISE.test(l) && !KIND.test(l) && !/^\$|^for (sale|lease)$|^\W+$/i.test(l) && !(TAIL.test(l) && !/[|\-–]/.test(l));
+    const linked = g.lines.filter((l) => linkOf(l).length).map(strip).filter(nameish);
+    const plain = text.filter(nameish);
+    d.name = (linked[0] ?? plain[0] ?? (g.l.slug ? g.l.slug.replace(/-/g, " ") : null) ?? subject.slice(0, 120)) || null;
+    d.property_type = typeFor(kind, `${d.name} ${v.sub ?? ""} ${d.description}`);
+    out.push(d);
+  }
+  return out;
+}
+
 /** One alert email -> the listings in it. */
+// Mail about our own listings or account (leads, inquiries, favorites, codes, portfolio stats) is not a listing alert.
+export const NOT_ALERT = /requesting information|new leads? found|favorited|verification code|portfolio update|viewed your|saved your|inquir(y|ed)|message from|password|welcome to/i;
+
 export function parseAlert(html: string, from: string | null, subject = ""): Draft[] {
+  if (NOT_ALERT.test(subject)) return [];
   const lines = htmlLines(html);
   const src = sourceOf(from);
-  const as = anchors(lines);
+  // Emails whose links name listings (Crexi, LoopNet) are read card by card; others by their addresses.
+  const cards = byListing(lines, src, subject);
+  if (cards.length) return cards;
+  const as = anchors(lines).filter((a) => !FOOTER.test(a.street));
   return as.map((a, k) => {
     // A card is its title, facts and then the address; after the address only a couple of plain lines (no new link).
     const start = Math.max(k ? as[k - 1].at + as[k - 1].span : 0, a.at - 8);
@@ -143,7 +248,11 @@ export function parseAlert(html: string, from: string | null, subject = ""): Dra
     factsFrom(block, d);
     // Links in the card. A bare listing link right after the address (pasted text) counts only for the last card,
     // since in an email a link there starts the next card.
-    let links = block.flatMap(linkOf);
+    // The card's own link sits on its address or title line; earlier lines may still hold the previous card's
+    // "View listing" link, so lines closest to the address come first.
+    const own = lines.slice(a.at, end + 1);
+    const earlier = lines.slice(start, a.at).reverse();
+    let links = [...own, ...earlier].flatMap(linkOf);
     const next = lines[end + 1];
     if (k + 1 >= as.length && !links.some((u) => listingFromUrl(u)) && next && !strip(next)) links = [...links, ...linkOf(next).filter((u) => listingFromUrl(u))];
     const listing = links.map(listingFromUrl).find(Boolean) ?? null;

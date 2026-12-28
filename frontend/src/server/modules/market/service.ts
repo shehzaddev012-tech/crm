@@ -40,7 +40,7 @@ async function propertyAt(db: Db, a: { address_line: string | null; city: string
 export interface IngestResult { found: number; created: number; updated: number; pursue: number; ids: string[] }
 
 /** Saves listings: new ones are scored and added, known ones get the latest price and cap rate. */
-export async function ingest(db: Db, drafts: Draft[], actor: CurrentUser, o: { gmail_id?: string | null } = {}): Promise<IngestResult> {
+export async function ingest(db: Db, drafts: Draft[], actor: CurrentUser, o: { gmail_id?: string | null; at?: Date } = {}): Promise<IngestResult> {
   const r: IngestResult = { found: drafts.length, created: 0, updated: 0, pursue: 0, ids: [] };
   for (const d of drafts) {
     if (!d.address_line && !d.source_id) continue;
@@ -54,7 +54,7 @@ export async function ingest(db: Db, drafts: Draft[], actor: CurrentUser, o: { g
       isNull(marketListings.deleted_at),
       normalized ? or(eq(marketListings.dedup_key, key), eq(marketListings.normalized_address, normalized)) : eq(marketListings.dedup_key, key),
     )).limit(1);
-    const now = new Date();
+    const now = o.at ?? new Date();
     if (old) {
       const merged = {
         ...Object.fromEntries(Object.entries(facts).filter(([k, v]) => v != null && k !== "source" && k !== "source_id" && k !== "description")),
@@ -64,7 +64,7 @@ export async function ingest(db: Db, drafts: Draft[], actor: CurrentUser, o: { g
       const s = evaluate({ ...next, asking_price: next.asking_price, cap_rate: next.cap_rate });
       const priceChanged = (d.asking_price != null && d.asking_price !== old.asking_price) || (d.cap_rate != null && d.cap_rate !== old.cap_rate);
       await patch(db, marketListings, old, {
-        ...merged, score: s.score, decision: s.decision, reasons: s.reasons, last_seen_at: now, seen_count: old.seen_count + 1,
+        ...merged, score: s.score, decision: s.decision, reasons: s.reasons, last_seen_at: now > old.last_seen_at ? now : old.last_seen_at, seen_count: old.seen_count + 1,
         url: old.url ?? d.url, source_id: old.source_id ?? d.source_id,
         price_history: priceChanged ? [...old.price_history, { at: now.toISOString(), price: d.asking_price, cap_rate: d.cap_rate }] : old.price_history,
         updated_by_id: actor.id,
@@ -76,6 +76,7 @@ export async function ingest(db: Db, drafts: Draft[], actor: CurrentUser, o: { g
     const row = await insert(db, marketListings, {
       ...facts, dedup_key: key, normalized_address: normalized, score: s.score, decision: s.decision, reasons: s.reasons,
       price_history: [{ at: now.toISOString(), price: d.asking_price, cap_rate: d.cap_rate }], gmail_id: o.gmail_id ?? null,
+      first_seen_at: now, last_seen_at: now,
       created_by_id: actor.id, updated_by_id: actor.id,
       // Already a CRM property at this address: link it so nobody adds it twice.
       property_id: d.address_line ? await propertyAt(db, d) : null,
@@ -103,22 +104,25 @@ function bodyOf(p: Part | undefined): string {
 /** Reads new alert emails in one Google account. Each email is read once. */
 export async function scanAccount(db: Db, acc: GoogleAccount, actor: CurrentUser, q = ALERT_QUERY) {
   const total = { emails: 0, found: 0, created: 0, updated: 0, pursue: 0 };
+  // Gmail lists newest first; read oldest first so a later email's price and facts win and price history runs in order.
+  const ids: string[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < 5; page++) {
-    const list = await call<{ messages?: { id: string }[]; nextPageToken?: string }>(db, acc, `${GMAIL}/messages?${new URLSearchParams({ q, maxResults: "50", ...(pageToken ? { pageToken } : {}) })}`);
-    for (const m of list.messages ?? []) {
-      const [seen] = await db.select({ id: marketMailSeen.id }).from(marketMailSeen).where(and(eq(marketMailSeen.account_id, acc.id), eq(marketMailSeen.gmail_id, m.id))).limit(1);
-      if (seen) continue;
-      const full = await call<{ payload?: Part }>(db, acc, `${GMAIL}/messages/${m.id}?format=full`);
-      const h = (n: string) => full.payload?.headers?.find((x) => x.name.toLowerCase() === n)?.value ?? null;
-      const drafts = parseAlert(bodyOf(full.payload), h("from"), h("subject") ?? "");
-      const r = await ingest(db, drafts, actor, { gmail_id: m.id });
-      await insert(db, marketMailSeen, { account_id: acc.id, gmail_id: m.id, subject: (h("subject") ?? "").slice(0, 500), found: r.found } as never);
-      await db.commit();
-      total.emails++; total.found += r.found; total.created += r.created; total.updated += r.updated; total.pursue += r.pursue;
-    }
+    const list = await call<{ messages?: { id: string }[]; nextPageToken?: string }>(db, acc, `${GMAIL}/messages?${new URLSearchParams({ q, maxResults: "100", ...(pageToken ? { pageToken } : {}) })}`);
+    ids.push(...(list.messages ?? []).map((m) => m.id));
     pageToken = list.nextPageToken;
     if (!pageToken) break;
+  }
+  for (const id of ids.reverse()) {
+    const [seen] = await db.select({ id: marketMailSeen.id }).from(marketMailSeen).where(and(eq(marketMailSeen.account_id, acc.id), eq(marketMailSeen.gmail_id, id))).limit(1);
+    if (seen) continue;
+    const full = await call<{ payload?: Part; internalDate?: string }>(db, acc, `${GMAIL}/messages/${id}?format=full`);
+    const h = (n: string) => full.payload?.headers?.find((x) => x.name.toLowerCase() === n)?.value ?? null;
+    const drafts = parseAlert(bodyOf(full.payload), h("from"), h("subject") ?? "");
+    const r = await ingest(db, drafts, actor, { gmail_id: id, at: full.internalDate ? new Date(Number(full.internalDate)) : undefined });
+    await insert(db, marketMailSeen, { account_id: acc.id, gmail_id: id, subject: (h("subject") ?? "").slice(0, 500), found: r.found } as never);
+    await db.commit();
+    total.emails++; total.found += r.found; total.created += r.created; total.updated += r.updated; total.pursue += r.pursue;
   }
   return total;
 }
@@ -206,7 +210,8 @@ export async function addToProperties(db: Db, l: MarketListing, actor: CurrentUs
 export async function rescoreAll(db: Db) {
   const rows = await db.select().from(marketListings).where(isNull(marketListings.deleted_at));
   for (const l of rows) {
-    const type = guessType([l.name, l.tenant_name, l.description].filter(Boolean).join(" ")) ?? l.property_type;
+    // Keep a type the listing site gave; guess only when there is none.
+    const type = l.property_type ?? guessType([l.name, l.tenant_name, l.description].filter(Boolean).join(" "));
     const s = evaluate({ ...l, property_type: type });
     if (type !== l.property_type) await db.update(marketListings).set({ property_type: type }).where(eq(marketListings.id, l.id));
     if (s.score !== l.score || s.decision !== l.decision) await patch(db, marketListings, l, { score: s.score, decision: s.decision, reasons: s.reasons } as never);

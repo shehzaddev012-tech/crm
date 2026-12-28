@@ -100,8 +100,8 @@ export function evaluate(f: Facts): { score: number; decision: "pursue" | "watch
 
   // 2. Cap rate (up to 20). Land is bought for the dirt, so no cap rate is expected.
   const cap = f.cap_rate;
-  if (isLand) add("Land: judged on location, not cap rate", 0);
-  else if (cap == null) add("Cap rate not listed", 0);
+  // A listed cap rate means it is bought for income, so it counts even when the site is a pad or outparcel.
+  if (cap == null) add(isLand ? "Land: judged on location, not cap rate" : "Cap rate not listed", 0);
   else if (cap >= 6) add(`${cap.toFixed(2)}% cap: meets 6%+`, 20);
   else if (cap >= 5) add(`${cap.toFixed(2)}% cap: only for exceptional location and credit`, 6);
   else add(`${cap.toFixed(2)}% cap: below 5% needs principal approval`, -10);
@@ -140,7 +140,7 @@ export function evaluate(f: Facts): { score: number; decision: "pursue" | "watch
   const score = Math.max(0, Math.min(100, reasons.reduce((s, r) => s + r.points, 0)));
   let decision: "pursue" | "watch" | "pass";
   if (hardPass) decision = "pass";
-  else if (score >= 60 && (isLand || (cap ?? 0) >= 6)) decision = "pursue";
+  else if (score >= 60 && (cap == null ? isLand : cap >= 6)) decision = "pursue";
   else if (score >= 30) decision = "watch";
   else decision = "pass";
   if (hardPass) reasons.unshift({ label: `Pass: ${hardPass}`, points: 0, tone: "bad" });
