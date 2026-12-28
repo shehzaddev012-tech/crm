@@ -9,6 +9,7 @@ import { EmptyState, ListCard, PageHeader } from "@/components/data/page";
 import { TableFooter } from "@/components/data/table-footer";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useListQuery } from "@/hooks/use-list-query";
 import { useAuth } from "@/lib/auth";
 import { formatCurrency, titleCase } from "@/lib/utils";
@@ -112,7 +113,7 @@ function LoansView() {
 
 export default function LoansPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <LoansView />
     </Suspense>
   );

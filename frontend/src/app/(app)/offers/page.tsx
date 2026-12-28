@@ -8,6 +8,7 @@ import { Fragment, Suspense, useState } from "react";
 import { EmptyState } from "@/components/data/page";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox, Skeleton } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api, type Page } from "@/lib/api";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -194,7 +195,7 @@ function OffersView() {
 
 export default function OffersPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <OffersView />
     </Suspense>
   );

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatCurrency, formatDate, formatPercent } from "@/lib/utils";
@@ -252,7 +253,7 @@ function RequestDetail({ id }: { id: string }) {
 
 export default function LoanRequestPage({ params }: { params: { id: string } }) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <RequestDetail id={params.id} />
     </Suspense>
   );

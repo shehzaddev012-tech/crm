@@ -12,6 +12,7 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -290,7 +291,7 @@ function PropertyDetail({ id }: { id: string }) {
 
 export default function PropertyPage({ params }: { params: { id: string } }) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <PropertyDetail id={params.id} />
     </Suspense>
   );

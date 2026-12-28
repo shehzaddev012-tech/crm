@@ -13,6 +13,7 @@ import { TableFooter } from "@/components/data/table-footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, Progress } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useListQuery } from "@/hooks/use-list-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -226,7 +227,7 @@ function ContractsView() {
 
 export default function ContractsPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <ContractsView />
     </Suspense>
   );

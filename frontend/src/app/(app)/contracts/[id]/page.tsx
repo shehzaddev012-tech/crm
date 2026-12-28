@@ -13,6 +13,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Avatar, Progress, Skeleton, TabList, TabPanel, Tabs } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -373,7 +374,7 @@ function ContractDetail({ id }: { id: string }) {
 
 export default function ContractPage({ params }: { params: { id: string } }) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <ContractDetail id={params.id} />
     </Suspense>
   );

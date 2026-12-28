@@ -14,6 +14,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Avatar, Skeleton } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -548,7 +549,7 @@ function OpportunityDetail({ id }: { id: string }) {
 
 export default function OpportunityPage({ params }: { params: { id: string } }) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <OpportunityDetail id={params.id} />
     </Suspense>
   );

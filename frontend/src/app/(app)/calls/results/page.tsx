@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -109,5 +110,5 @@ function ResultsView() {
 }
 
 export default function ResultsPage() {
-  return <Suspense><ResultsView /></Suspense>;
+  return <Suspense fallback={<PageSkeleton />}><ResultsView /></Suspense>;
 }

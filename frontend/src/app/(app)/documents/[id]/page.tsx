@@ -18,6 +18,7 @@ import { ConfirmDialog, Dialog, Sheet } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Avatar, Checkbox, Skeleton, Spinner, TabList, TabPanel, Tabs } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -936,7 +937,7 @@ function DocumentDetailView({ id }: { id: string }) {
 
 export default function DocumentPage({ params }: { params: { id: string } }) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <DocumentDetailView id={params.id} />
     </Suspense>
   );

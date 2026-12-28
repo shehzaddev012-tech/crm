@@ -13,6 +13,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Checkbox, Skeleton } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -329,5 +330,5 @@ function MailView() {
 }
 
 export default function MailPage() {
-  return <Suspense><MailView /></Suspense>;
+  return <Suspense fallback={<PageSkeleton />}><MailView /></Suspense>;
 }

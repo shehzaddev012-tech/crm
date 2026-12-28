@@ -13,6 +13,7 @@ import { TableFooter } from "@/components/data/table-footer";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useListQuery } from "@/hooks/use-list-query";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api } from "@/lib/api";
@@ -434,7 +435,7 @@ function PipelineView() {
 
 export default function PipelinePage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <PipelineView />
     </Suspense>
   );

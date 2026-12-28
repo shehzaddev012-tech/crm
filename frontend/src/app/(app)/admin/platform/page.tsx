@@ -3,6 +3,7 @@
 import { Suspense } from "react";
 
 import { EmptyState, PageHeader } from "@/components/data/page";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useAuth } from "@/lib/auth";
 
 import { IntegrationsTab } from "@/features/platform/integrations-tab";
@@ -27,7 +28,7 @@ function PlatformView() {
 
 export default function PlatformPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <PlatformView />
     </Suspense>
   );

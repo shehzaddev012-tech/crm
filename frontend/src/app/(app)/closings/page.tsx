@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/data/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { HeaderSearch } from "@/components/data/filters";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -148,7 +149,7 @@ function ClosingsView() {
 
 export default function ClosingsPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <ClosingsView />
     </Suspense>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -36,6 +37,7 @@ function TeamView() {
   const from = url.get("from") ?? iso(new Date(Date.now() - 6 * 86400000));
   const { data, isLoading } = useQuery({
     queryKey: ["calls", "dashboard", from, to],
+    placeholderData: keepPreviousData,
     queryFn: () => api.get<Dashboard>("/calls/dashboard", { date_from: from, date_to: to }),
     enabled: can("outreach", "approve"),
   });
@@ -159,7 +161,7 @@ function TeamView() {
 
 export default function TeamDashboardPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <TeamView />
     </Suspense>
   );

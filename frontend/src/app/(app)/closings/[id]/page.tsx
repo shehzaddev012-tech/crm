@@ -16,6 +16,7 @@ import { Card, CardBody } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, Sheet } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Skeleton, TabList, TabPanel, Tabs } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -270,7 +271,7 @@ function ClosingDetail({ id }: { id: string }) {
 
 export default function ClosingPage({ params }: { params: { id: string } }) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <ClosingDetail id={params.id} />
     </Suspense>
   );

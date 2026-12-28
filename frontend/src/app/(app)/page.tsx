@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronRight, Clock, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -190,6 +190,7 @@ export default function HomePage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["home", "tasks", scope],
+    placeholderData: keepPreviousData,
     queryFn: () =>
       api.get<Page<Task>>("/tasks", {
         status: ["open", "in_progress"],

@@ -14,6 +14,7 @@ import { Card, CardBody } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton, TabList, TabPanel, Tabs } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -148,7 +149,7 @@ function LoanDetail({ id }: { id: string }) {
 
 export default function LoanPage({ params }: { params: { id: string } }) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <LoanDetail id={params.id} />
     </Suspense>
   );

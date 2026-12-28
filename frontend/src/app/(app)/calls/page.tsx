@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -207,7 +208,7 @@ function CallsView() {
 
 export default function CallsPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <CallsView />
     </Suspense>
   );

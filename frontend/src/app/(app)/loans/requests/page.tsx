@@ -9,6 +9,7 @@ import { EmptyState, PageHeader } from "@/components/data/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { useAuth } from "@/lib/auth";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -105,7 +106,7 @@ function RequestsView() {
 
 export default function LoanRequestsPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <RequestsView />
     </Suspense>
   );

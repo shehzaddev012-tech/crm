@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { Skeleton } from "@/components/ui/misc";
 import { HeaderSearch } from "@/components/data/filters";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useListQuery } from "@/hooks/use-list-query";
 import { formatCurrency, formatNumber, titleCase } from "@/lib/utils";
 
@@ -98,7 +99,7 @@ function PropertiesView() {
 
 export default function PropertiesPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <PropertiesView />
     </Suspense>
   );

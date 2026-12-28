@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { api, errorMessage, type Page } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -219,7 +220,7 @@ function DoNotCallView() {
 
 export default function DoNotCallPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <DoNotCallView />
     </Suspense>
   );

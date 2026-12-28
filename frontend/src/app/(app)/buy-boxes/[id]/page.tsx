@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Checkbox, Skeleton } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatCurrency, formatPercent } from "@/lib/utils";
@@ -141,7 +142,7 @@ function BuyBoxDetail({ id }: { id: string }) {
 
 export default function BuyBoxPage({ params }: { params: { id: string } }) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <BuyBoxDetail id={params.id} />
     </Suspense>
   );

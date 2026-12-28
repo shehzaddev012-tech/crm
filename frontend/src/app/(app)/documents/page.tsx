@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Avatar } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useListQuery } from "@/hooks/use-list-query";
 
 import { api, errorMessage } from "@/lib/api";
@@ -323,7 +324,7 @@ function DocumentsView() {
 
 export default function DocumentsPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <DocumentsView />
     </Suspense>
   );

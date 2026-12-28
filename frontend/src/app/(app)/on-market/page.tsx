@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/misc";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -256,5 +257,5 @@ function OnMarket() {
 }
 
 export default function OnMarketPage() {
-  return <Suspense><OnMarket /></Suspense>;
+  return <Suspense fallback={<PageSkeleton />}><OnMarket /></Suspense>;
 }

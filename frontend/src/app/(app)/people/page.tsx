@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useListQuery } from "@/hooks/use-list-query";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -389,7 +390,7 @@ function PeopleView() {
 
 export default function PeoplePage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <PeopleView />
     </Suspense>
   );

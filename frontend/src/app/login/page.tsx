@@ -9,6 +9,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { api, errorMessage, tokenStore } from "@/lib/api";
 
 interface LoginResponse {
@@ -163,7 +164,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <LoginForm />
     </Suspense>
   );
