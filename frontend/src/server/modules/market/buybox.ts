@@ -14,6 +14,23 @@ addMarkets("high_growth", "High-growth market", ["Frisco", "McKinney", "Allen", 
 addMarkets("emerging", "Emerging growth market", ["Prosper", "Celina", "Anna", "Melissa", "Cross Roads", "Crossroads", "Princeton", "Northlake"]);
 addMarkets("land", "Long-term land market", ["Sherman", "Bonham", "Honey Grove", "Bells", "Ector"]);
 
+/** The rest of the Dallas-Fort Worth area: DFW is the first priority, but these cities are not on the named lists. */
+const OTHER_DFW = new Set([
+  "Addison", "Aledo", "Argyle", "Aubrey", "Azle", "Balch Springs", "Bedford", "Benbrook", "Burleson", "Carrollton", "Cedar Hill",
+  "Colleyville", "Coppell", "Corinth", "Crowley", "DeSoto", "Denton", "Duncanville", "Euless", "Fairview", "Farmers Branch", "Fate",
+  "Forest Hill", "Forney", "Garland", "Glenn Heights", "Grand Prairie", "Granbury", "Haltom City", "Haslet", "Heath",
+  "Hickory Creek", "Highland Village", "Hudson Oaks", "Hurst", "Hutchins", "Keller", "Kennedale", "Krum", "Lake Dallas", "Lake Worth",
+  "Lancaster", "Lantana", "Lavon", "Little Elm", "Lucas", "Midlothian", "Mesquite", "Murphy", "North Richland Hills", "Oak Point",
+  "Ovilla", "Parker", "Pilot Point", "Red Oak", "Rhome", "Richland Hills", "River Oaks", "Roanoke", "Rockwall", "Rowlett", "Royse City",
+  "Sachse", "Saginaw", "Sanger", "Seagoville", "Southlake", "Sunnyvale", "Terrell", "The Colony", "Trophy Club", "University Park",
+  "Highland Park", "Watauga", "Waxahachie", "Weatherford", "Westlake", "Westworth Village", "White Settlement", "Willow Park",
+  "Cleburne", "Ennis", "Godley", "Joshua", "Justin", "Ponder", "Josephine", "Nevada", "Lowry Crossing", "Van Alstyne", "Howe",
+  "Gunter",
+].map(norm));
+
+/** Property types in the buy box. Office, industrial and multifamily are not. */
+const BOX_TYPES = new Set(["gas_convenience", "stnl", "ground_lease", "multi_tenant_retail", "retail", "medical", "land"]);
+
 /** Highway corridors and frontage words from the buy box. */
 const CORRIDORS: [RegExp, string][] = [
   [/\bus[\s-]?75\b|central expy|central expressway/i, "US-75"],
@@ -90,7 +107,8 @@ export function evaluate(f: Facts): { score: number; decision: "pursue" | "watch
   else if (market) {
     const pts = market.tier === "land" ? (isLand ? 25 : 15) : market.tier === "emerging" ? 22 : 25;
     add(`${f.city}: ${market.label}`, pts);
-  } else if (inTexas) add(`${f.city ?? "Texas"}: other Texas market`, 8);
+  } else if (inTexas && f.city && OTHER_DFW.has(norm(f.city))) add(`${f.city}: DFW, not a named market`, 15);
+  else if (inTexas) add(`${f.city ?? "Texas"}: other Texas market`, 8);
   else add("City or state not known yet", 0);
 
   const corridor = CORRIDORS.find(([re]) => re.test(text));
@@ -138,11 +156,24 @@ export function evaluate(f: Facts): { score: number; decision: "pursue" | "watch
   }
 
   const score = Math.max(0, Math.min(100, reasons.reduce((s, r) => s + r.points, 0)));
+  // The decision follows the buy box rules; the score only ranks listings within a decision.
+  //  Pursue: a named DFW market, a buy-box property type and a 6%+ cap (land: a land market, no cap needed).
+  //  Watch:  in DFW but second look (5-5.99% cap, cap not listed, unnamed DFW city, land), or other Texas at 6%+.
+  //  Pass:   outside Texas, deprioritized tenant, under 5% cap (principal approval), not a buy-box property type,
+  //          or outside DFW without a 6%+ cap.
+  const named = !!market && market.tier !== "land";
+  const boxType = type == null || BOX_TYPES.has(type);
+  if (!hardPass && /business only|business for sale|no real estate|real estate not included/i.test(text)) hardPass = "Business only, no real estate";
+  if (!hardPass && cap != null && cap < 5) hardPass = "Cap rate under 5% needs principal approval";
+  if (!hardPass && !boxType) hardPass = `${type} is not a buy-box property type`;
   let decision: "pursue" | "watch" | "pass";
   if (hardPass) decision = "pass";
-  else if (score >= 60 && (cap == null ? isLand : cap >= 6)) decision = "pursue";
-  else if (score >= 30) decision = "watch";
+  else if (isLand && market?.tier === "land") decision = "pursue";
+  else if (named && type != null && !isLand && cap != null && cap >= 6) decision = "pursue";
+  else if (market || (f.city && OTHER_DFW.has(norm(f.city)))) decision = "watch"; // DFW: second look
+  else if ((inTexas || !state) && cap != null && cap >= 6) decision = "watch"; // other Texas: second priority, 6%+ only
   else decision = "pass";
+  if (decision === "pass" && !hardPass && inTexas && !market) reasons.unshift({ label: "Pass: outside DFW without a 6%+ cap", points: 0, tone: "bad" });
   if (hardPass) reasons.unshift({ label: `Pass: ${hardPass}`, points: 0, tone: "bad" });
   return { score, decision, reasons };
 }
