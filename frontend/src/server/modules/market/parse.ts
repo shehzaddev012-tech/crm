@@ -223,6 +223,40 @@ function byListing(lines: string[], src: string, subject: string): Draft[] {
   return out;
 }
 
+// LoopNet alert cards: "12317 Seagoville Rd | Balch Springs, TX 75180 | Land | For Sale", then "10.35 AC | $650,000".
+// Its links are encrypted tracking links (no listing id inside), so the card is known by its address.
+const LN_CARD = new RegExp(`^(?:(.+?)\\s*\\|\\s*)?(\\d[^|]{2,80}?|[^|]{3,80}?)\\s*\\|\\s*([A-Za-z][A-Za-z .'-]{1,40}),\\s*(${STATES})\\b\\.?\\s*(\\d{5})?(?:-\\d{4})?\\s*\\|\\s*([^|]+?)\\s*(?:\\|\\s*(for sale|for lease|auction|sale|lease)\\b.*)?$`, "i");
+const LN_TYPES: Record<string, string> = {
+  land: "land", retail: "retail", restaurant: "stnl", "fast food": "stnl", "shopping center": "multi_tenant_retail",
+  "health care": "medical", healthcare: "medical", medical: "medical", office: "office", industrial: "industrial",
+  warehouse: "industrial", flex: "industrial", multifamily: "multifamily", hospitality: "other", "gas station": "gas_convenience",
+  "convenience store": "gas_convenience", "service station": "gas_convenience", bank: "stnl", freestanding: "stnl",
+};
+
+function loopnetCards(lines: string[], subject: string): Draft[] {
+  const at: { i: number; m: RegExpMatchArray }[] = [];
+  lines.forEach((l, i) => { const m = strip(l).match(LN_CARD); if (m && !FOOTER.test(strip(l))) at.push({ i, m }); });
+  return at.map(({ i, m }, k) => {
+    const end = k + 1 < at.length ? at[k + 1].i : lines.length;
+    let block = lines.slice(i, end);
+    const stop = block.findIndex((l) => /^see (all )?search results|^your saved searches/i.test(strip(l)));
+    if (stop > 0) block = block.slice(0, stop);
+    const d = blank("loopnet");
+    const [, title, street, city, state, zip, kind] = m;
+    d.address_line = street.trim().slice(0, 255);
+    d.city = city.trim(); d.state = /^texas$/i.test(state) ? "TX" : state.toUpperCase(); d.postal_code = zip ?? null;
+    factsFrom(block, d);
+    const k2 = kind.trim().toLowerCase();
+    const words = `${title ?? ""} ${d.description}`;
+    const base = LN_TYPES[k2] ?? null;
+    const g = guessType(words);
+    d.property_type = base === "retail" ? (g && !["land", "office", "industrial", "multifamily"].includes(g) ? g : "retail") : base ?? g;
+    d.name = (title?.trim() || d.address_line) ?? subject.slice(0, 120);
+    d.url = block.flatMap(linkOf).find((u) => /^https?:/i.test(u) && !/unsubscribe|preferences|privacy|subscription/i.test(u)) ?? null;
+    return d;
+  });
+}
+
 /** One alert email -> the listings in it. */
 // Mail about our own listings or account (leads, inquiries, favorites, codes, portfolio stats) is not a listing alert.
 export const NOT_ALERT = /requesting information|new leads? found|favorited|verification code|portfolio update|viewed your|saved your|inquir(y|ed)|message from|password|welcome to/i;
@@ -234,6 +268,7 @@ export function parseAlert(html: string, from: string | null, subject = ""): Dra
   // Emails whose links name listings (Crexi, LoopNet) are read card by card; others by their addresses.
   const cards = byListing(lines, src, subject);
   if (cards.length) return cards;
+  if (src === "loopnet") { const ln = loopnetCards(lines, subject); if (ln.length) return ln; }
   const as = anchors(lines).filter((a) => !FOOTER.test(a.street));
   return as.map((a, k) => {
     // A card is its title, facts and then the address; after the address only a couple of plain lines (no new link).
