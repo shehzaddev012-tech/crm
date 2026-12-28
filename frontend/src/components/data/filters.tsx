@@ -13,6 +13,43 @@ import { cn, formatNumber } from "@/lib/utils";
 
 /* ---------------------------------------------------------------- search */
 
+/**
+ * Text that is typed freely and sent on only after a short pause. A value coming back (the URL catching up with
+ * what was sent) never overwrites newer typing; only an outside change (back button, a cleared filter) does.
+ */
+export function useDebouncedText(value: string, onChange: (value: string) => void, delay = 300) {
+  const [text, setText] = useState(value);
+  const debounced = useDebounce(text, delay);
+  const sent = useRef(value);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  useEffect(() => {
+    if (value !== sent.current) { sent.current = value; setText(value); }
+  }, [value]);
+  useEffect(() => {
+    if (debounced !== sent.current) { sent.current = debounced; onChangeRef.current(debounced); }
+  }, [debounced]);
+  return [text, (v: string) => { setText(v); if (v === "") { sent.current = ""; onChangeRef.current(""); } }] as const;
+}
+
+/** The plain boxed search used in page headers (Deals, Properties, Closed properties), sent after a short pause. */
+export function HeaderSearch({ value, onChange, placeholder, className }: { value: string; onChange: (value: string) => void; placeholder: string; className?: string }) {
+  const [text, setText] = useDebouncedText(value, onChange);
+  return (
+    <label className={cn("flex h-10 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm focus-within:border-accent", className)}>
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && setText("")}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="w-full bg-transparent text-ink outline-none placeholder:text-ink-3"
+      />
+    </label>
+  );
+}
+
 export function SearchInput({
   value,
   onChange,
@@ -26,17 +63,8 @@ export function SearchInput({
   className?: string;
   shortcut?: boolean;
 }) {
-  const [text, setText] = useState(value);
-  const debounced = useDebounce(text, 300);
+  const [text, setText] = useDebouncedText(value, onChange);
   const ref = useRef<HTMLInputElement>(null);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-
-  useEffect(() => setText(value), [value]);
-  useEffect(() => {
-    if (debounced !== value) onChangeRef.current(debounced);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debounced]);
 
   useEffect(() => {
     if (!shortcut) return;
@@ -59,7 +87,6 @@ export function SearchInput({
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           setText("");
-          onChange("");
           ref.current?.blur();
         }
       }}
@@ -67,7 +94,7 @@ export function SearchInput({
       leading={<Search />}
       trailing={
         text ? (
-          <button onClick={() => { setText(""); onChange(""); }} className="rounded p-0.5 hover:bg-muted hover:text-ink" aria-label="Clear search">
+          <button onClick={() => setText("")} className="rounded p-0.5 hover:bg-muted hover:text-ink" aria-label="Clear search">
             <X className="size-3.5" />
           </button>
         ) : shortcut ? (

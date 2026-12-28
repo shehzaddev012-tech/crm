@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { ArrowRight, Check, ChevronLeft, Circle, FileSignature, Info, MapPin, MoreHorizontal, ShieldAlert, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,8 +42,10 @@ import { StartChecklistDialog } from "@/features/contracts/start-checklist";
 import { QuickLoiDialog } from "@/features/offers/quick-loi";
 import { DealGmailCard, PurchaseCheckBar } from "@/features/google/deal-gmail";
 import { MoveStageDialog } from "@/features/pipeline/move-dialog";
-import { OpportunityEditSheet } from "@/features/pipeline/opportunity-form";
 import { PROPERTY_TYPE_LABELS, useProperty } from "@/features/properties/api";
+
+// Opened only on click: loaded in the background, not with the page.
+const OpportunityEditSheet = dynamic(() => import("@/features/pipeline/opportunity-form").then((m) => m.OpportunityEditSheet), { ssr: false });
 
 function NextGate({ o, onMove }: { o: Opportunity; onMove: (s: Stage) => void }) {
   const { can } = useAuth();

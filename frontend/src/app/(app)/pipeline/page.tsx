@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 
 import { DataTable, useColumnVisibility, type Column } from "@/components/data/data-table";
-import { ColumnsMenu, FacetFilter, FilterChips, MoreFilters, SearchInput, Toolbar, type FilterChip, type MoreFilterField } from "@/components/data/filters";
+import { ColumnsMenu, FacetFilter, HeaderSearch, FilterChips, MoreFilters, SearchInput, Toolbar, type FilterChip, type MoreFilterField } from "@/components/data/filters";
 import { EmptyState, ListCard, PageHeader } from "@/components/data/page";
 import { SavedViewsMenu } from "@/components/data/saved-views";
 import { TableFooter } from "@/components/data/table-footer";
@@ -363,15 +363,7 @@ function PipelineView() {
           <h1 className="mt-3 text-[56px] font-semibold leading-none tracking-[-0.03em] text-ink sm:text-[68px]">Deals</h1>
         </div>
         <div className="flex items-center gap-3">
-          <label className="flex h-10 w-44 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm sm:w-56">
-            <input
-              value={url.get("q") ?? ""}
-              onChange={(e) => url.set({ q: e.target.value || null })}
-              placeholder="Search deals"
-              aria-label="Search deals"
-              className="w-full bg-transparent text-ink outline-none placeholder:text-ink-3"
-            />
-          </label>
+          <HeaderSearch value={url.get("q") ?? ""} onChange={(v) => url.set({ q: v || null })} placeholder="Search deals" className="w-44 sm:w-56" />
           <div role="group" aria-label="View scope" className="flex rounded-lg border border-line bg-subtle p-0.5">
             {(["mine", "team"] as const).map((s) => (
               <button

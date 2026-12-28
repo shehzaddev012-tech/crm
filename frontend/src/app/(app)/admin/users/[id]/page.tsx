@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { MoreHorizontal, Pencil, ShieldAlert, ShieldCheck, UserCheck, UserX } from "lucide-react";
 import Link from "next/link";
@@ -38,7 +39,9 @@ import { AuditTable } from "@/features/admin/audit-table";
 import { CredentialsPanel } from "@/features/admin/credentials";
 import { DeactivateDialog } from "@/features/admin/deactivate-dialog";
 import { RecordLimitsCard } from "@/features/admin/record-limits-card";
-import { UserFormSheet } from "@/features/admin/user-form";
+
+// Opened only on click: loaded in the background, not with the page.
+const UserFormSheet = dynamic(() => import("@/features/admin/user-form").then((m) => m.UserFormSheet), { ssr: false });
 
 function UserName({ id }: { id: string | null }) {
   const { data } = useQuery({ queryKey: ["users", id], queryFn: () => api.get<AdminUser>(`/users/${id}`), enabled: !!id, staleTime: 60_000 });

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { BookUser, Download, GitMerge, Lock, MoreHorizontal, Plus, Tag, Upload, UserCog } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -34,8 +35,10 @@ import {
   type PeopleFacets,
   type PersonListItem,
 } from "@/features/contacts/api";
-import { DuplicateReviewSheet } from "@/features/contacts/duplicate-review";
-import { PersonFormSheet } from "@/features/contacts/person-form";
+
+// Opened only on click: loaded in the background, not with the page.
+const DuplicateReviewSheet = dynamic(() => import("@/features/contacts/duplicate-review").then((m) => m.DuplicateReviewSheet), { ssr: false });
+const PersonFormSheet = dynamic(() => import("@/features/contacts/person-form").then((m) => m.PersonFormSheet), { ssr: false });
 
 const MORE: MoreFilterField[] = [
   { type: "select", label: "Next action", key: "has_next_action", options: [{ value: "true", label: "Has a next action" }, { value: "false", label: "No next action" }] },

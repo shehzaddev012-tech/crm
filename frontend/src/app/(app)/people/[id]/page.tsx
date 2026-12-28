@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Archive, GitMerge, Lock, MoreHorizontal, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -36,11 +37,13 @@ import {
 import { ContactPointsCard } from "@/features/contacts/contact-points";
 import { ContextPanel } from "@/features/contacts/context-panel";
 import { CompareDialog, MergeHistory } from "@/features/contacts/duplicate-review";
-import { PersonFormSheet } from "@/features/contacts/person-form";
 import { PersonPicker } from "@/features/contacts/pickers";
 import { RelationshipCard } from "@/features/contacts/relationship-card";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
 import { RecordDocuments } from "@/features/documents/record-documents";
+
+// Opened only on click: loaded in the background, not with the page.
+const PersonFormSheet = dynamic(() => import("@/features/contacts/person-form").then((m) => m.PersonFormSheet), { ssr: false });
 
 function BuyerCard({ p }: { p: Person }) {
   if (!p.buyer_type && !p.linkedin_url) return null;

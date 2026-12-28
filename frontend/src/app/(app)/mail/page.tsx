@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Mail, Paperclip } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
@@ -106,6 +106,7 @@ function MailTab({ account }: { account: string }) {
   const [saving, setSaving] = useState<MailItem | null>(null);
   const { data, isLoading, error } = useQuery({
     queryKey: ["gmail", account, search],
+    placeholderData: keepPreviousData,
     queryFn: () => api.get<{ items: MailItem[] }>(`/integrations/google/accounts/${account}/mail`, { q: search }),
   });
   return (
@@ -156,6 +157,7 @@ function DriveTab({ account }: { account: string }) {
   const [deal, setDeal] = useState<string | null>(null);
   const { data, isLoading, error } = useQuery({
     queryKey: ["drive", account, search],
+    placeholderData: keepPreviousData,
     queryFn: () => api.get<{ items: DriveItem[] }>(`/integrations/google/accounts/${account}/drive`, { q: search }),
   });
   const save = useMutation({

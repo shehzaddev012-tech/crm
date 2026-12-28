@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
 
 import { Card, CardHeader } from "@/components/ui/card";
@@ -37,6 +37,7 @@ function ResultsView() {
   const from = url.get("from") ?? iso(new Date(Date.now() - 29 * 86400000));
   const { data, isLoading } = useQuery({
     queryKey: ["calls", "results", track, from, to],
+    placeholderData: keepPreviousData,
     queryFn: () => api.get<Results>("/calls/results", { track, date_from: from, date_to: to }),
     enabled: can("outreach", "approve"),
   });

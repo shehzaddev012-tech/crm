@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Archive, ExternalLink, GitMerge, Lock, MoreHorizontal, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,11 +27,13 @@ import { ORG_TYPE_LABELS, STRENGTH_TONE, useOrganization, type Organization } fr
 import { ContactPointsCard } from "@/features/contacts/contact-points";
 import { ContextPanel } from "@/features/contacts/context-panel";
 import { CompareDialog, MergeHistory } from "@/features/contacts/duplicate-review";
-import { OrganizationFormSheet } from "@/features/contacts/organization-form";
 import { OrganizationPicker } from "@/features/contacts/pickers";
 import { RelationshipCard } from "@/features/contacts/relationship-card";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
 import { RecordDocuments } from "@/features/documents/record-documents";
+
+// Opened only on click: loaded in the background, not with the page.
+const OrganizationFormSheet = dynamic(() => import("@/features/contacts/organization-form").then((m) => m.OrganizationFormSheet), { ssr: false });
 
 function Profile({ o }: { o: Organization }) {
   const { can } = useAuth();

@@ -1,11 +1,12 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Mail, RefreshCw, Upload } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { SearchInput } from "@/components/data/filters";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -136,9 +137,11 @@ function OnMarket() {
   const site = url.get("source") ?? "";
   const canEdit = can("properties", "create");
 
-  const { data, isLoading } = useQuery({
+  // Keep the current rows on screen while a new filter loads, so the page does not jump.
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: ["market", decision, review, q, site],
     queryFn: () => api.get<ListOut>("/market/listings", { decision: decision || undefined, review, q: q || undefined, source: site || undefined }),
+    placeholderData: keepPreviousData,
   });
   const done = () => qc.invalidateQueries({ queryKey: ["market"] });
   const scan = useMutation({
@@ -207,7 +210,7 @@ function OnMarket() {
           ))}
         </div>
         <div className="flex items-center gap-2">
-          <Input placeholder="Search name, city, tenant" className="w-56" defaultValue={q} onKeyDown={(e) => e.key === "Enter" && url.set({ q: (e.target as HTMLInputElement).value || null })} />
+          <SearchInput placeholder="Search name, city, tenant" className="w-56" value={q} onChange={(v) => url.set({ q: v || null })} />
           <Select className="w-36" value={site} onChange={(e) => url.set({ source: e.target.value || null })}
             options={[{ value: "", label: "All sites" }, { value: "crexi", label: "Crexi" }, { value: "loopnet", label: "LoopNet" }, { value: "costar", label: "CoStar" }, { value: "upload", label: "Uploaded" }]} />
           <Select className="w-40" value={review} onChange={(e) => url.set({ review: e.target.value })}
@@ -234,7 +237,7 @@ function OnMarket() {
                   <th className="py-2 pr-4" />
                 </tr>
               </thead>
-              <tbody>{data.items.map((l) => <Row key={l.id} l={l} canEdit={canEdit} />)}</tbody>
+              <tbody className={cn("transition-opacity", isFetching && "opacity-60")}>{data.items.map((l) => <Row key={l.id} l={l} canEdit={canEdit} />)}</tbody>
             </table>
           </div>
         )}

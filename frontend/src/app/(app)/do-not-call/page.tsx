@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldOff } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useState } from "react";
@@ -13,7 +13,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { api, errorMessage, type Page } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatDate } from "@/lib/utils";
+import { useDebounce } from "@/hooks/use-debounce";
+import { cn, formatDate } from "@/lib/utils";
 
 interface Rec {
   id: string; channel: string; value: string; person_id: string | null; suppression_reason: string | null;
@@ -62,9 +63,11 @@ function DoNotCallView() {
   const canAdd = can("compliance", "edit") || can("outreach", "create");
 
   const [q, setQ] = useState("");
+  const search = useDebounce(q.trim(), 300); // query once typing pauses, not on every key
   const records = useQuery({
-    queryKey: ["dnc", "records", q],
-    queryFn: () => api.get<Page<Rec>>("/compliance/records", { suppressed: "suppressed", q: q || undefined, page_size: 200, sort: "-updated_at" }),
+    queryKey: ["dnc", "records", search],
+    queryFn: () => api.get<Page<Rec>>("/compliance/records", { suppressed: "suppressed", q: search || undefined, page_size: 200, sort: "-updated_at" }),
+    placeholderData: keepPreviousData,
   });
   const people = useQuery({
     queryKey: ["dnc", "people"],
@@ -175,7 +178,7 @@ function DoNotCallView() {
           actions={<Input className="w-56" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" />}
         />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-sm">
+          <table className={cn("w-full min-w-[700px] text-left text-sm transition-opacity", records.isFetching && "opacity-60")}>
             <thead>
               <tr className="border-b border-line text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">
                 <th className="px-4 py-2">Number / email</th><th className="px-4 py-2">Reason</th><th className="px-4 py-2">Since</th><th className="px-4 py-2">Until</th><th className="px-4 py-2"></th>

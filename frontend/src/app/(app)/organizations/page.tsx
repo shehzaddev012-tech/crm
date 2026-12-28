@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, Download, GitMerge, MoreHorizontal, Plus, Tag, UserCog } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
@@ -22,8 +23,10 @@ import { useAuth } from "@/lib/auth";
 import { cn, formatNumber, formatRelative, isOverdue, titleCase } from "@/lib/utils";
 
 import { ORG_TYPE_LABELS, ORG_TYPES, STRENGTH_TONE, STRENGTHS, useBulkContacts, type OrganizationFacets, type OrganizationListItem } from "@/features/contacts/api";
-import { DuplicateReviewSheet } from "@/features/contacts/duplicate-review";
-import { OrganizationFormSheet } from "@/features/contacts/organization-form";
+
+// Opened only on click: loaded in the background, not with the page.
+const DuplicateReviewSheet = dynamic(() => import("@/features/contacts/duplicate-review").then((m) => m.DuplicateReviewSheet), { ssr: false });
+const OrganizationFormSheet = dynamic(() => import("@/features/contacts/organization-form").then((m) => m.OrganizationFormSheet), { ssr: false });
 
 const MORE: MoreFilterField[] = [
   { type: "select", label: "Next action", key: "has_next_action", options: [{ value: "true", label: "Has a next action" }, { value: "false", label: "No next action" }] },

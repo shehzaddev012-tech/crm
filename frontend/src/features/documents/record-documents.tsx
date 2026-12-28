@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Download, FileText, Link2, MoreHorizontal, Plus, Unlink } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -28,7 +29,9 @@ import {
   type DocumentListItem,
 } from "./api";
 import { DocFlags } from "./parts";
-import { UploadDocumentSheet } from "./upload-sheet";
+
+// Opened only on click: loaded in the background, not with the page.
+const UploadDocumentSheet = dynamic(() => import("./upload-sheet").then((m) => m.UploadDocumentSheet), { ssr: false });
 
 async function openFile(id: string) {
   try {

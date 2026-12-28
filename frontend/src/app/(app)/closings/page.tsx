@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { KeyRound, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { Suspense, useMemo, useState } from "react";
 import { EmptyState } from "@/components/data/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
+import { HeaderSearch } from "@/components/data/filters";
 import { useUrlState } from "@/hooks/use-url-state";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -26,7 +27,8 @@ function ClosingsView() {
   const year = url.get("year") ?? "";
   const q = url.get("q") ?? "";
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching } = useQuery({
+    placeholderData: keepPreviousData,
     queryKey: ["closings", "closed-list", showing, q],
     queryFn: () =>
       api.get<{ items: ClosingListItem[]; total: number }>("/closings", {
@@ -52,15 +54,7 @@ function ClosingsView() {
           <p className="mt-4 max-w-xl text-[15px] text-ink-2">Open a property to see the closing details, documents and email threads together.</p>
         </div>
         <div className="flex items-center gap-3">
-          <label className="flex h-10 w-44 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm sm:w-56">
-            <input
-              value={q}
-              onChange={(e) => url.set({ q: e.target.value || null })}
-              placeholder="Search closed properties"
-              aria-label="Search closed properties"
-              className="w-full bg-transparent text-ink outline-none placeholder:text-ink-3"
-            />
-          </label>
+          <HeaderSearch value={q} onChange={(v) => url.set({ q: v || null })} placeholder="Search closed properties" className="w-44 sm:w-56" />
           {can("closing", "create") && showing === "open" && (
             <Button variant="primary" onClick={() => setCreating(true)}>
               <Plus /> Open closing
@@ -115,7 +109,7 @@ function ClosingsView() {
         />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left">
+          <table className={cn("w-full min-w-[720px] text-left transition-opacity", isFetching && "opacity-60")}>
             <thead>
               <tr className="border-b border-line text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">
                 <th className="py-3 pr-4 font-semibold">Property</th>

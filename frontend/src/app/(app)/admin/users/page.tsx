@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Plus, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -18,7 +19,9 @@ import { useAuth } from "@/lib/auth";
 import { formatRelative, titleCase } from "@/lib/utils";
 
 import { USER_STATUSES, useRoles, useTeams, type AdminUser } from "@/features/admin/api";
-import { UserFormSheet } from "@/features/admin/user-form";
+
+// Opened only on click: loaded in the background, not with the page.
+const UserFormSheet = dynamic(() => import("@/features/admin/user-form").then((m) => m.UserFormSheet), { ssr: false });
 
 function UsersTab() {
   const list = useListQuery<AdminUser>("users", "/users");

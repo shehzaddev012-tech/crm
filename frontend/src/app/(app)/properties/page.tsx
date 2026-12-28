@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Building2, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,11 +11,14 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { Skeleton } from "@/components/ui/misc";
+import { HeaderSearch } from "@/components/data/filters";
 import { useListQuery } from "@/hooks/use-list-query";
 import { formatCurrency, formatNumber, titleCase } from "@/lib/utils";
 
 import { LISTING_STATUS_LABELS, LISTING_TONES, PROPERTY_TYPE_LABELS, propertyTitle, type PropertyListItem } from "@/features/properties/api";
-import { PropertySheet } from "@/features/properties/property-form";
+
+// Opened only on click: loaded in the background, not with the page.
+const PropertySheet = dynamic(() => import("@/features/properties/property-form").then((m) => m.PropertySheet), { ssr: false });
 
 function PropertiesView() {
   const list = useListQuery<PropertyListItem>("properties", "/properties", { sort: "name" }, { pageSize: 200 });
@@ -38,15 +42,7 @@ function PropertiesView() {
             <Plus className="size-4" /> Add property
           </Button>
         )}
-        <label className="flex h-10 w-full items-center rounded-lg border border-line-strong bg-surface px-3 text-sm sm:w-72">
-          <input
-            value={q}
-            onChange={(e) => url.set({ q: e.target.value || null, page: null })}
-            placeholder="Search by name or address"
-            aria-label="Search properties"
-            className="w-full bg-transparent text-ink outline-none placeholder:text-ink-3"
-          />
-        </label>
+        <HeaderSearch value={q} onChange={(v) => url.set({ q: v || null, page: null })} placeholder="Search by name or address" className="w-full sm:w-72" />
         </div>
       </div>
       <PropertySheet open={adding} onOpenChange={setAdding} onSaved={(p) => router.push(`/properties/${p.id}`)} />

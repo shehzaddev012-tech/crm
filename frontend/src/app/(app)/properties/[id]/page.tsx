@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, MapPin } from "lucide-react";
 import Link from "next/link";
@@ -28,7 +29,9 @@ import {
   LEASE_TYPE_LABELS, LISTING_STATUS_LABELS, LISTING_TONES, PROPERTY_TYPE_LABELS, propertyTitle, TENANT_CREDIT_LABELS, useProperty, type Property,
 } from "@/features/properties/api";
 import { BrochureCard } from "@/features/properties/brochure-card";
-import { PropertySheet } from "@/features/properties/property-form";
+
+// Opened only on click: loaded in the background, not with the page.
+const PropertySheet = dynamic(() => import("@/features/properties/property-form").then((m) => m.PropertySheet), { ssr: false });
 
 type Deal = OpportunityListItem;
 type Linked = { type: "person" | "organization"; id: string; name: string };
