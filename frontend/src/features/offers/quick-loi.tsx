@@ -1,14 +1,17 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
+import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
-import type { LoiPayload } from "./api";
+import type { LoiPayload, Offer } from "./api";
 import { buildLoiDocx, downloadBlob, fillLoiTemplate, loiFilename } from "./loi-docx";
 
 interface Props {
@@ -18,7 +21,8 @@ interface Props {
   seller: string | null;
 }
 
-/** Create LOI straight from a deal: confirm the buyer, price and terms, then download the Word file. */
+/** Create LOI straight from a deal: confirm the buyer, price and terms. The offer is saved on the deal, the Word
+ *  letter is filed in the deal's documents, and a copy is downloaded. */
 export function QuickLoiDialog({ open, onOpenChange, deal, seller }: Props) {
   const [buyer, setBuyer] = useState("EquitiFy");
   const [sellerName, setSellerName] = useState(seller ?? "");
@@ -28,8 +32,68 @@ export function QuickLoiDialog({ open, onOpenChange, deal, seller }: Props) {
   const [closing, setClosing] = useState("30");
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { can } = useAuth();
+  const qc = useQueryClient();
+  const days = (v: string) => (v === "" ? null : Math.max(0, Math.round(Number(v))));
 
-  const build = (): LoiPayload => {
+  /** Save the terms as an offer on the deal. Returns null (and says why) when it can't be saved. */
+  const saveOffer = async (): Promise<Offer | null> => {
+    if (!can("offers", "create")) return null;
+    const n = Number(price);
+    if (!(n > 0)) {
+      toast.warning("Enter an offer price to save this LOI as an offer on the deal.");
+      return null;
+    }
+    try {
+      const offer = await api.post<Offer>("/offers", {
+        opportunity_id: deal.id,
+        price: n,
+        earnest_money: earnest === "" ? null : Number(earnest),
+        feasibility_days: days(feasibility),
+        closing_days: days(closing),
+        buyer_entity: buyer.trim() || null,
+        seller_name: sellerName.trim() || null,
+      });
+      qc.invalidateQueries({ queryKey: ["offers"] });
+      return offer;
+    } catch (e) {
+      toast.error(`The offer could not be saved: ${errorMessage(e)}`);
+      return null;
+    }
+  };
+
+  /** File the generated letter in the deal's documents. */
+  const fileLetter = async (blob: Blob, name: string) => {
+    if (!can("documents", "create")) return false;
+    const fd = new FormData();
+    fd.append("file", new File([blob], name, { type: blob.type || "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
+    fd.append("title", name.replace(/\.docx$/i, ""));
+    fd.append("doc_class", "loi");
+    fd.append("entity_type", "opportunity");
+    fd.append("entity_id", deal.id);
+    fd.append("auto_extract", "false");
+    try {
+      await api.post("/documents", fd);
+      qc.invalidateQueries({ queryKey: ["documents"] });
+      return true;
+    } catch (e) {
+      toast.error(`The letter could not be filed in documents: ${errorMessage(e)}`);
+      return false;
+    }
+  };
+
+  const finish = async (make: (loi: LoiPayload) => Promise<Blob>, what: string) => {
+    const offer = await saveOffer();
+    const loi = build(offer);
+    const blob = await make(loi);
+    const name = loiFilename(loi);
+    downloadBlob(blob, name);
+    const filed = await fileLetter(blob, name);
+    toast.success([what, offer && `saved as offer v${offer.version}`, filed && "filed in the deal's documents"].filter(Boolean).join(", "));
+    onOpenChange(false);
+  };
+
+  const build = (offer: Offer | null): LoiPayload => {
     const n = Number(price);
     const terms = [
       { key: "price", heading: "Purchase price", text: Number.isFinite(n) && price !== "" ? formatCurrency(n) : "To be agreed" },
@@ -38,8 +102,8 @@ export function QuickLoiDialog({ open, onOpenChange, deal, seller }: Props) {
       { key: "closing", heading: "Closing", text: `${closing || "30"} days after the feasibility period ends` },
     ];
     return {
-      offer_id: deal.id,
-      version: 1,
+      offer_id: offer?.id ?? deal.id,
+      version: offer?.version ?? 1,
       status: "draft",
       generated_at: new Date().toISOString(),
       opportunity_title: deal.title,
@@ -63,10 +127,7 @@ export function QuickLoiDialog({ open, onOpenChange, deal, seller }: Props) {
     e?.preventDefault();
     setBusy(true);
     try {
-      const loi = build();
-      downloadBlob(await buildLoiDocx(loi), loiFilename(loi));
-      toast.success("Word file downloaded");
-      onOpenChange(false);
+      await finish(buildLoiDocx, "Word file downloaded");
     } catch {
       toast.error("Could not create the Word file");
     } finally {
@@ -78,10 +139,7 @@ export function QuickLoiDialog({ open, onOpenChange, deal, seller }: Props) {
     if (!file) return;
     setBusy(true);
     try {
-      const loi = build();
-      downloadBlob(await fillLoiTemplate(file, loi), loiFilename(loi));
-      toast.success("Your template was filled and downloaded");
-      onOpenChange(false);
+      await finish((loi) => fillLoiTemplate(file, loi), "Your template was filled and downloaded");
     } catch {
       toast.error("That template could not be filled. Check its {merge_fields}.");
     } finally {
@@ -95,7 +153,7 @@ export function QuickLoiDialog({ open, onOpenChange, deal, seller }: Props) {
       open={open}
       onOpenChange={onOpenChange}
       title="Create LOI"
-      description={`Confirm the buyer, price and terms for ${deal.title}. Today is ${formatDate(new Date(), "MMM d, yyyy")}.`}
+      description={`Confirm the buyer, price and terms for ${deal.title}. The offer is saved on the deal and the letter is filed in its documents. Today is ${formatDate(new Date(), "MMM d, yyyy")}.`}
       footer={
         <>
           <input ref={fileRef} type="file" accept=".docx" className="hidden" onChange={(e) => void fillFromTemplate(e.target.files?.[0])} />

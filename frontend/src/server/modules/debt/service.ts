@@ -130,6 +130,8 @@ export function refiWindow(l: Loan, s: Record<string, any>): [string | null, boo
 // --------------------------------------------------------------------------- list
 
 export interface LoanFilters {
+  /** Record limit for the person asking (common/access). */
+  scope?: SQL;
   q?: string;
   status?: string[];
   rate_type?: string[];
@@ -150,6 +152,7 @@ export function buildWhere(f: LoanFilters, skip: Set<string> = new Set()): SQL |
   ];
   return and(
     isNull(t.deleted_at),
+    f.scope,
     applySearch(f.q, [t.name, t.loan_number, t.lender_name]),
     ...cols.map(([key, col]) => (skip.has(key) ? undefined : inFilter(col, f[key] as string[] | undefined))),
     f.property_id

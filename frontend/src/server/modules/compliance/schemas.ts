@@ -60,6 +60,8 @@ export const optOutIn = z.object({
 });
 export type OptOutIn = z.infer<typeof optOutIn>;
 
+export const stopChannelIn = z.object({ channel: z.enum(["phone", "sms", "email"]), source: z.string().min(2).max(200) });
+
 export const consentIn = z.object({
   channel,
   value: z.string().min(3).max(320),

@@ -10,6 +10,7 @@
  */
 import { z, type ZodTypeAny } from "zod";
 
+import { guardParams } from "../common/access";
 import type { Db } from "../db";
 import { CurrentUser, getCurrentUser, requireUser } from "./deps";
 import { HttpError, parse } from "./http";
@@ -211,7 +212,11 @@ export class Ctx {
 
   /** `Authed` dependency. */
   async authed(): Promise<CurrentUser> {
-    if (!this.user) this.user = await getCurrentUser(this.db, this.req, this.ip);
+    if (!this.user) {
+      this.user = await getCurrentUser(this.db, this.req, this.ip);
+      // Record limits: a property, deal or file named in the path must be one this person may see.
+      await guardParams(this.db, this.user, this.params);
+    }
     return this.user;
   }
   /** `Depends(require(module, action))` */

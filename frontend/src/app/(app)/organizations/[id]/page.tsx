@@ -19,6 +19,8 @@ import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDateTime, titleCase } from "@/lib/utils";
 
+import { BuyBoxesCard } from "@/features/buybox/api";
+import { BuyerPropertiesCard } from "@/features/buybox/interests";
 import { AffiliationsCard } from "@/features/contacts/affiliations";
 import { ORG_TYPE_LABELS, STRENGTH_TONE, useOrganization, type Organization } from "@/features/contacts/api";
 import { ContactPointsCard } from "@/features/contacts/contact-points";
@@ -50,6 +52,13 @@ function Profile({ o }: { o: Organization }) {
                   </a>
                 ) : null}
               </FieldItem>
+              <FieldItem label="LinkedIn">
+                {o.linkedin_url ? (
+                  <a href={o.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
+                    Open profile <ExternalLink className="size-3" />
+                  </a>
+                ) : null}
+              </FieldItem>
               <FieldItem label="Main phone" extra={o.masked ? <Lock className="size-3" /> : undefined}>
                 {o.phone ? <span className="font-mono">{o.phone}</span> : null}
               </FieldItem>
@@ -67,6 +76,8 @@ function Profile({ o }: { o: Organization }) {
         </Card>
         <AffiliationsCard mode="organization" ownerId={o.id} items={o.members} />
         <ContactPointsCard kind="organization" ownerId={o.id} points={o.contact_points} masked={o.masked} />
+        <BuyBoxesCard organizationId={o.id} />
+        <BuyerPropertiesCard organizationId={o.id} />
       </div>
       <div className="space-y-5">
         <RelationshipCard kind="organization" id={o.id} record={o} />

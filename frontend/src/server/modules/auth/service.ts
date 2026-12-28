@@ -37,6 +37,8 @@ export function userOut(u: UserWithRole) {
     status: u.status,
     is_service: u.is_service,
     mfa_enabled: u.mfa_enabled,
+    record_scope: u.record_scope,
+    ai_access: u.ai_access,
     last_login_at: u.last_login_at,
     deactivated_at: u.deactivated_at,
     created_at: u.created_at,
@@ -199,7 +201,7 @@ export async function updateUser(db: Db, user: UserWithRole, data: UserUpdate, a
   }
   await db.update(users).set(set).where(eq(users.id, user.id));
   if (Object.keys(changes).length) {
-    const action = "role_id" in changes ? "user.permissions_changed" : "user.updated";
+    const action = "role_id" in changes || "record_scope" in changes || "ai_access" in changes ? "user.permissions_changed" : "user.updated";
     await audit.record(db, { actor, action, entity_type: "user", entity_id: user.id, changes, ip_address: actor.ip_address });
   }
   await db.commit();

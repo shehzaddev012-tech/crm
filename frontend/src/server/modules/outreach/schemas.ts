@@ -8,7 +8,7 @@ export const channel = z.enum(["call", "email", "sms", "meeting", "tour", "lette
 export const direction = z.enum(["outbound", "inbound", "internal"]);
 export const disposition = z.enum([
   "connected", "voicemail", "no_answer", "wrong_number", "gatekeeper", "not_interested", "callback",
-  "information_requested", "offer_requested",
+  "information_requested", "offer_requested", "do_not_call",
 ]);
 
 export const interactionCreate = z.object({
@@ -73,3 +73,44 @@ export type EnrollIn = z.infer<typeof enrollIn>;
 
 export const exitIn = z.object({ reason: z.string().min(2).max(200) });
 export type ExitIn = z.infer<typeof exitIn>;
+
+export const callAssign = z.object({
+  caller_id: uuid.nullish(),
+  person_ids: z.array(uuid).min(1).max(500),
+  property_id: uuid.nullish(),
+  due_at: dt,
+  kind: z.enum(["call", "callback"]).default("call"),
+  notes: z.string().max(4000).nullish(),
+  // Start the 30 day cadence: the next touch is booked from each result.
+  cadence: z.boolean().default(true),
+});
+export type CallAssign = z.infer<typeof callAssign>;
+
+export const callUpdate = z
+  .object({
+    caller_id: uuid.nullish(),
+    property_id: uuid.nullish(),
+    due_at: dt.nullish(),
+    notes: z.string().max(4000).nullish(),
+    status: z.enum(["open", "cancelled"]).nullish(),
+    resume: z.literal(true).optional(),
+  })
+  .strict();
+export type CallUpdate = z.infer<typeof callUpdate>;
+
+export const callLog = z.object({
+  disposition,
+  summary: z.string().max(20000).nullish(),
+  duration_seconds: z.number().int().min(0).nullish(),
+  callback_at: dt.nullish(),
+  // Interest in the call's listing, kept apart from the call result.
+  interest_status: z.enum(["contacted", "interested", "touring", "offer", "passed"]).nullish(),
+  pass_reason: z.enum(["price", "cap_rate", "location", "tenant", "lease_term", "size", "property_type", "timing", "already_bought", "other"]).nullish(),
+  pass_notes: z.string().max(4000).nullish(),
+});
+export type CallLog = z.infer<typeof callLog>;
+
+export const emailSent = z.object({ summary: z.string().max(20000).nullish() });
+export type EmailSent = z.infer<typeof emailSent>;
+
+export const scriptIn = z.object({ subject: z.string().max(300).nullish(), body: z.string().min(1).max(20000) });

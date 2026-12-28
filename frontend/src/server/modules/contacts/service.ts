@@ -13,6 +13,7 @@ import { utcnow } from "../../core/security";
 import type { Db } from "../../db";
 import { get, insert, patch, raw } from "../../db/orm";
 import { checkSend } from "../compliance/service";
+import { complianceRecords } from "../compliance/schema";
 import { properties } from "../properties/schema";
 import { interactionsRef, opportunitiesRef, tasksRef } from "./refs";
 import {
@@ -36,6 +37,20 @@ const today = () => new Date().toISOString().slice(0, 10);
 const clean = (o: Record<string, any>): Record<string, any> =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 const round = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
+
+/** A qualified buyer: known type, can decide, money in place, buying within six months. */
+export function isQualifiedBuyer(p: {
+  buyer_type?: string | null; buyer_authority?: string | null; buyer_funding?: string | null; buyer_timeline?: string | null;
+}): boolean {
+  return (
+    !!p.buyer_type &&
+    (p.buyer_authority === "sole" || p.buyer_authority === "shared") &&
+    (p.buyer_funding === "cash" || p.buyer_funding === "financing_approved") &&
+    (p.buyer_timeline === "within_3_months" || p.buyer_timeline === "3_to_6_months")
+  );
+}
+
+const BUYER_KEYS = ["buyer_type", "buyer_authority", "buyer_funding", "buyer_timeline"] as const;
 
 // ---------------------------------------------------------------- normalization & masking
 
@@ -131,6 +146,9 @@ export interface PeopleFilters {
   overdue?: boolean;
   touched_before?: string;
   ids?: string[];
+  buyer_type?: string[];
+  buyer_qualified?: boolean;
+  do_not_call?: boolean;
 }
 
 export function buildPeopleWhere(
@@ -146,6 +164,9 @@ export function buildPeopleWhere(
     skip.has("state") ? undefined : inFilter(people.state, f.state),
     skip.has("relationship_strength") ? undefined : inFilter(people.relationship_strength, f.relationship_strength),
     skip.has("responsiveness") ? undefined : inFilter(people.responsiveness, f.responsiveness),
+    skip.has("buyer_type") ? undefined : inFilter(people.buyer_type, f.buyer_type),
+    f.buyer_qualified === undefined ? undefined : eq(people.buyer_qualified, f.buyer_qualified),
+    f.do_not_call === undefined ? undefined : f.do_not_call ? isNotNull(people.do_not_call_at) : isNull(people.do_not_call_at),
     inFilter(people.id, f.ids),
     f.role?.length && !skip.has("role")
       ? sql`exists (select 1 from ${affiliations} where ${affiliations.person_id} = ${people.id}
@@ -233,6 +254,11 @@ export async function peopleItems(db: Db, rows: Person[], user: CurrentUser) {
       relationship_strength: p.relationship_strength,
       responsiveness: p.responsiveness,
       tags: p.tags,
+      linkedin_url: p.linkedin_url,
+      buyer_type: p.buyer_type,
+      buyer_qualified: p.buyer_qualified,
+      do_not_call_at: p.do_not_call_at,
+      source: p.source,
       organization_name: a?.org ?? null,
       linked_deal: deals.get(p.id) ?? null,
       last_activity: last.get(p.id) ?? null,
@@ -571,6 +597,14 @@ export async function personOut(db: Db, p: Person, user: CurrentUser) {
     relationship_strength: p.relationship_strength,
     preferences: p.preferences,
     source: p.source,
+    linkedin_url: p.linkedin_url,
+    buyer_type: p.buyer_type,
+    buyer_authority: p.buyer_authority,
+    buyer_funding: p.buyer_funding,
+    buyer_timeline: p.buyer_timeline,
+    buyer_qualification_notes: p.buyer_qualification_notes,
+    buyer_qualified: p.buyer_qualified,
+    do_not_call_at: p.do_not_call_at,
     notes: p.notes,
     tags: p.tags,
     primary_email: sensitive ? p.primary_email : maskEmail(p.primary_email),
@@ -642,8 +676,10 @@ export async function createPerson(db: Db, data: PersonCreate, actor: CurrentUse
     });
   }
   const { emails, phones, full_name: _fn, ...values } = data;
+  if (values.linkedin_url === "") values.linkedin_url = null;
   const p = await insert(db, people, {
-    ...values, full_name: full, normalized_name: normalized, created_by_id: actor.id, updated_by_id: actor.id,
+    ...values, full_name: full, normalized_name: normalized, buyer_qualified: isQualifiedBuyer(values),
+    created_by_id: actor.id, updated_by_id: actor.id,
   });
   for (const [i, e] of emails.filter((x) => x.trim()).entries()) {
     await addPoint(db, { kind: "email", value: e, is_primary: i === 0, source: data.source }, actor, { person_id: p.id, org_id: null });
@@ -668,6 +704,10 @@ const SENSITIVE_PERSON_FIELDS = new Set(["mailing_address", "postal_code"]);
 export async function updatePerson(db: Db, p: Person, data: PersonUpdate, actor: CurrentUser): Promise<Person> {
   const values = clean(data);
   if (!canSensitive(actor)) for (const f of SENSITIVE_PERSON_FIELDS) delete values[f];
+  if (values.linkedin_url === "") values.linkedin_url = null;
+  if (BUYER_KEYS.some((k) => k in values)) {
+    values.buyer_qualified = isQualifiedBuyer({ ...p, ...values });
+  }
   if ("first_name" in values || "last_name" in values || "full_name" in values) {
     values.full_name = personName(
       "first_name" in values ? values.first_name : p.first_name,
@@ -778,6 +818,7 @@ export async function orgOut(db: Db, o: Organization, user: CurrentUser) {
     postal_code: o.postal_code,
     state_of_formation: o.state_of_formation,
     registered_agent: o.registered_agent,
+    linkedin_url: o.linkedin_url,
     owner_id: o.owner_id,
     next_action: o.next_action,
     next_action_at: o.next_action_at,
@@ -1432,4 +1473,37 @@ export async function mergeHistory(db: Db, entityType?: string, recordId?: strin
   }
   out.sort((a, b) => b.merged_at.getTime() - a.merged_at.getTime());
   return out;
+}
+
+/** People in `ids` who opted out, are suppressed with no end date, or asked not to be called -> reason. */
+export async function optedOutPeople(db: Db, ids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!ids.length) return out;
+  for (let i = 0; i < ids.length; i += 1000) {
+    const chunk = ids.slice(i, i + 1000);
+    for (const p of await db.select({ id: people.id }).from(people).where(and(inArray(people.id, chunk), isNotNull(people.do_not_call_at)))) {
+      out.set(p.id, "Asked not to be called");
+    }
+    const recs = await db
+      .select({ pid: complianceRecords.person_id, state: complianceRecords.consent_state, until: complianceRecords.suppressed_until, sup: complianceRecords.internal_suppression, ch: complianceRecords.channel })
+      .from(complianceRecords)
+      .where(and(inArray(complianceRecords.person_id, chunk), isNull(complianceRecords.deleted_at)));
+    for (const r of recs) {
+      if (!r.pid || out.has(r.pid)) continue;
+      if (r.state === "revoked") out.set(r.pid, `Opted out (${r.ch})`);
+      else if (r.sup && (!r.until || r.until > utcnow())) out.set(r.pid, `Suppressed (${r.ch})`);
+    }
+  }
+  return out;
+}
+
+export async function setDoNotCall(db: Db, p: Person, on: boolean, evidence: string | null, actor: CurrentUser): Promise<Person> {
+  if (on === !!p.do_not_call_at) return p;
+  await patch(db, people, p, { do_not_call_at: on ? utcnow() : null, updated_by_id: actor.id } as never);
+  await audit.record(db, {
+    actor, action: on ? "person.do_not_call" : "person.do_not_call_cleared", entity_type: "person", entity_id: p.id,
+    summary: on ? "Marked do not call" : `Do not call cleared: ${evidence}`, ip_address: actor.ip_address,
+  });
+  await db.commit();
+  return p;
 }

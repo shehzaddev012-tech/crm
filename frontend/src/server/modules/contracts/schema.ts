@@ -234,6 +234,8 @@ export const ddItems = pgTable(
     key: varchar("key", { length: 80 }),
     category: varchar("category", { length: 60 }).notNull().$defaultFn(() => "general"),
     title: varchar("title", { length: 300 }).notNull(),
+    // One item per suite when a document is needed from each suite (e.g. one estoppel per tenant).
+    suite: varchar("suite", { length: 60 }),
     description: text("description"),
     owner_id: fk("owner_id", () => users.id),
     status: varchar("status", { length: 20 }).notNull().$defaultFn(() => "not_started"),
@@ -248,6 +250,8 @@ export const ddItems = pgTable(
     escalated_at: tz("escalated_at"),
     escalation_note: text("escalation_note"),
     report_id: uuid("report_id"),
+    // The file that answers this item (attachment matching or upload).
+    document_id: uuid("document_id"),
     completed_at: tz("completed_at"),
     completed_by_id: fk("completed_by_id", () => users.id),
     sort_order: integer("sort_order").notNull().$defaultFn(() => 0),
@@ -433,3 +437,25 @@ export const contractDecisions = pgTable(
   ],
 );
 export type ContractDecision = typeof contractDecisions.$inferSelect;
+
+/** A workbook row that disagrees with the CRM (or with another row of the same sheet). Shown to the team to settle. */
+export const worksheetConflicts = pgTable(
+  "worksheet_conflicts",
+  {
+    ...entity(),
+    contract_id: uuid("contract_id").notNull().references(() => contracts.id, { onDelete: "cascade" }),
+    dd_item_id: uuid("dd_item_id").references(() => ddItems.id, { onDelete: "cascade" }),
+    item_title: varchar("item_title", { length: 300 }).notNull(),
+    suite: varchar("suite", { length: 60 }),
+    field: varchar("field", { length: 30 }).notNull(),
+    crm_value: text("crm_value"),
+    sheet_value: text("sheet_value"),
+    source: varchar("source", { length: 80 }).notNull(),
+    status: varchar("status", { length: 12 }).notNull().$defaultFn(() => "open"),
+    resolution: varchar("resolution", { length: 12 }),
+    resolved_at: tz("resolved_at"),
+    resolved_by_id: uuid("resolved_by_id"),
+  },
+  (t) => [index("ix_worksheet_conflicts_contract").on(t.contract_id, t.status)],
+);
+export type WorksheetConflict = typeof worksheetConflicts.$inferSelect;

@@ -39,6 +39,7 @@ import {
 import { CommissionDialog, DealFactsCard, useDealFacts } from "@/features/pipeline/deal-facts";
 import { StartChecklistDialog } from "@/features/contracts/start-checklist";
 import { QuickLoiDialog } from "@/features/offers/quick-loi";
+import { DealGmailCard, PurchaseCheckBar } from "@/features/google/deal-gmail";
 import { MoveStageDialog } from "@/features/pipeline/move-dialog";
 import { OpportunityEditSheet } from "@/features/pipeline/opportunity-form";
 import { PROPERTY_TYPE_LABELS, useProperty } from "@/features/properties/api";
@@ -313,9 +314,9 @@ function OpportunityDetail({ id }: { id: string }) {
             <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-2">
               <MapPin className="size-4 text-ink-3" />
               {o.property_id ? (
-                <span>
+                <Link href={`/properties/${o.property_id}`} className="hover:text-accent hover:underline">
                   {place}
-                </span>
+                </Link>
               ) : (
                 place
               )}
@@ -418,6 +419,7 @@ function OpportunityDetail({ id }: { id: string }) {
           <p className="mt-1 text-xs text-ink-3">Resume this deal any time. Its history comes back with it.</p>
         </div>
       )}
+      <PurchaseCheckBar o={o} />
       {o.stage === "nurture" && (
         <div className="mt-5 rounded-md border border-caution/30 bg-caution-soft px-4 py-3 text-sm">
           <p className="font-medium text-caution">
@@ -509,6 +511,7 @@ function OpportunityDetail({ id }: { id: string }) {
             ))}
 
           {tab === "documents" && can("documents") && <RecordDocuments entityType="opportunity" entityId={id} />}
+          {tab === "emails" && can("documents") && <DealGmailCard opportunityId={id} seller={o.primary_person_label} />}
           {tab === "emails" && can("outreach") && <RecordInteractions filter={{ opportunity_id: id }} emailImport={{ links: { opportunity_id: id, property_id: o.property_id ?? undefined }, document: { entity_type: "opportunity", entity_id: id } }} />}
         </div>
 

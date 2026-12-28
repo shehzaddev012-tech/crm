@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 
 import { applySearch, applySort, facetCounts, inFilter, page, paginate } from "../../common/query";
-import { created, noContent } from "../../core/http";
+import { created, HttpError, noContent } from "../../core/http";
 import { Ctx, Router } from "../../core/router";
 import { utcnow } from "../../core/security";
 import type { CurrentUser } from "../../core/deps";
@@ -17,7 +17,9 @@ import {
   sequenceEnrollments,
   sequences,
 } from "./schema";
-import { enrollIn, exitIn, interactionCreate, interactionUpdate, sequenceIn } from "./schemas";
+import * as calls from "./calls";
+import * as scripts from "./scripts";
+import { callAssign, callLog, callUpdate, emailSent, scriptIn, enrollIn, exitIn, interactionCreate, interactionUpdate, sequenceIn } from "./schemas";
 import * as service from "./service";
 
 export const router = new Router();
@@ -132,6 +134,96 @@ router.get("/outreach/team-activity", async (ctx) => {
   const end = to ? endOfDay(to) : utcnow();
   const start = from ? startOfDay(from) : new Date(end.getTime() - 7 * 24 * 3600 * 1000);
   return service.teamActivity(ctx.db, start, end, teamId);
+});
+
+// --------------------------------------------------------------------------- call queue
+
+router.get("/calls", async (ctx) => {
+  const user = await ctx.require("outreach", "view");
+  const q = ctx.query;
+  const scope = q.str("scope") ?? "mine";
+  return calls.list(ctx.db, {
+    caller_id: scope === "mine" ? user.id : q.uuid("caller_id"),
+    unassigned: scope === "unassigned",
+    person_id: q.uuid("person_id"),
+    property_id: q.uuid("property_id"),
+    status: q.strs("status"),
+  });
+});
+
+/** Manager dashboard: calls, connects, qualified buyers, overdue, offers and closings by caller and listing. */
+router.get("/calls/dashboard", async (ctx) => {
+  await ctx.require("outreach", "approve");
+  const to = ctx.query.date("date_to");
+  const from = ctx.query.date("date_from");
+  const end = to ? endOfDay(to) : utcnow();
+  const start = from ? startOfDay(from) : new Date(end.getTime() - 7 * 24 * 3600 * 1000);
+  return calls.dashboard(ctx.db, start, end);
+});
+
+/** 30 day results review by track. Default: the last 30 days, by listing. */
+router.get("/calls/results", async (ctx) => {
+  await ctx.require("outreach", "approve");
+  const to = ctx.query.date("date_to");
+  const from = ctx.query.date("date_from");
+  const end = to ? endOfDay(to) : utcnow();
+  const start = from ? startOfDay(from) : new Date(end.getTime() - 30 * 24 * 3600 * 1000);
+  const t = ctx.query.str("track") ?? "listing";
+  if (!(calls.RESULT_TRACKS as readonly string[]).includes(t)) throw new HttpError(422, "Unknown track");
+  return calls.results(ctx.db, start, end, t as calls.ResultTrack);
+});
+
+router.post("/calls", async (ctx) => {
+  const user = await ctx.require("outreach", "create");
+  const body = await ctx.body(callAssign);
+  if (body.caller_id && body.caller_id !== user.id && !user.can("outreach", "approve")) {
+    throw new HttpError(403, "Only a manager can assign calls to someone else");
+  }
+  return created(await calls.assign(ctx.db, body, user));
+});
+
+router.patch("/calls/{call_id}", async (ctx) => {
+  const user = await ctx.require("outreach", "edit");
+  const body = await ctx.body(callUpdate);
+  const r = await calls.get(ctx.db, ctx.uuid("call_id"));
+  if (body.caller_id !== undefined && body.caller_id !== r.caller_id && !user.can("outreach", "approve") && body.caller_id !== user.id) {
+    throw new HttpError(403, "Only a manager can reassign calls to someone else");
+  }
+  return (await calls.toOuts(ctx.db, [await calls.update(ctx.db, r, body, user)]))[0];
+});
+
+router.post("/calls/{call_id}/log", async (ctx) => {
+  const user = await ctx.require("outreach", "create");
+  const body = await ctx.body(callLog);
+  return calls.logResult(ctx.db, await calls.get(ctx.db, ctx.uuid("call_id")), body, user);
+});
+
+router.post("/calls/{call_id}/sent", async (ctx) => {
+  const user = await ctx.require("outreach", "create");
+  const body = await ctx.body(emailSent);
+  return calls.emailSent(ctx.db, await calls.get(ctx.db, ctx.uuid("call_id")), body, user);
+});
+
+/** The caller scripts filled in for this touch's buyer, listing and caller. */
+router.get("/calls/{call_id}/scripts", async (ctx) => {
+  const user = await ctx.require("outreach", "view");
+  return scripts.forCall(ctx.db, await calls.get(ctx.db, ctx.uuid("call_id")), user.id);
+});
+
+router.get("/call-scripts", async (ctx) => {
+  await ctx.require("outreach", "view");
+  return { items: await scripts.list(ctx.db), fields: scripts.SCRIPT_FIELDS };
+});
+
+router.put("/call-scripts/{key}", async (ctx) => {
+  const user = await ctx.require("outreach", "approve");
+  const body = await ctx.body(scriptIn);
+  return scripts.save(ctx.db, ctx.params.key, body, user);
+});
+
+router.delete("/call-scripts/{key}", async (ctx) => {
+  const user = await ctx.require("outreach", "approve");
+  return scripts.reset(ctx.db, ctx.params.key, user);
 });
 
 // --------------------------------------------------------------------------- sequences

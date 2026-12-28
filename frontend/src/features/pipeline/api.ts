@@ -89,6 +89,9 @@ export interface Opportunity extends OpportunityListItem {
   dd_deadline: string | null;
   closing_date: string | null;
   closed_price: number | null;
+  purchase_check_needed?: boolean;
+  purchase_confirmed_at?: string | null;
+  purchase_confirm_note?: string | null;
   closed_on: string | null;
   closed_snapshot: Record<string, unknown> | null;
   dead_notes: string | null;

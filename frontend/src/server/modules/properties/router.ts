@@ -1,12 +1,15 @@
-import { desc } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 
 import * as audit from "../../common/audit";
 import * as provenance from "../../common/provenance";
 import { applySort, facetCounts, page, paginate } from "../../common/query";
 import { csvResponse, created, HttpError, noContent } from "../../core/http";
 import { Ctx, Router } from "../../core/router";
+import { organizations, people } from "../contacts/schema";
+import { opportunities } from "../pipeline/schema";
 import { PROPERTY_STATUSES, PROPERTY_TYPES, properties } from "./schema";
-import { bulkIn, propertyCreate, propertyUpdate, verifyIn } from "./schemas";
+import { propertyScope } from "../../common/access";
+import { brochureIn, bulkIn, outreachPauseIn, propertyCreate, propertyUpdate, verifyIn } from "./schemas";
 import * as service from "./service";
 import type { PropertyFilters } from "./service";
 
@@ -22,8 +25,10 @@ const SORTS = {
 function filters(ctx: Ctx): PropertyFilters {
   const q = ctx.query;
   return {
+    scope: propertyScope(ctx.user, properties.id),
     q: q.str("q", { max: 200 }),
     status: q.strs("status"),
+    listing_status: q.strs("listing_status"),
     property_type: q.strs("property_type"),
     state: q.strs("state"),
     county: q.str("county"),
@@ -47,7 +52,7 @@ function filters(ctx: Ctx): PropertyFilters {
 
 const LIST_COLUMNS = [
   "id", "name", "address_line", "city", "state", "county", "property_type", "status", "building_area_sf",
-  "land_area_acres", "asking_price", "occupancy_pct", "year_built", "completeness_score", "tags", "updated_at",
+  "land_area_acres", "asking_price", "noi", "occupancy_pct", "year_built", "completeness_score", "tags", "listing_status", "updated_at",
 ] as const;
 const pick = (row: Record<string, any>) => Object.fromEntries(LIST_COLUMNS.map((c) => [c, row[c]]));
 
@@ -128,10 +133,57 @@ router.patch("/properties/{property_id}", async (ctx) => {
   return service.toOut(ctx.db, p);
 });
 
+router.put("/properties/{property_id}/brochure", async (ctx) => {
+  const user = await ctx.require("properties", "edit");
+  const { document_id } = await ctx.body(brochureIn);
+  const p = await service.setBrochure(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), document_id, user);
+  return service.toOut(ctx.db, p);
+});
+
+router.delete("/properties/{property_id}/brochure", async (ctx) => {
+  const user = await ctx.require("properties", "edit");
+  const p = await service.setBrochure(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), null, user);
+  return service.toOut(ctx.db, p);
+});
+
+router.post("/properties/{property_id}/brochure/approve", async (ctx) => {
+  const user = await ctx.require("properties", "approve");
+  const p = await service.approveBrochure(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), user);
+  return service.toOut(ctx.db, p);
+});
+
+router.post("/properties/{property_id}/outreach-pause", async (ctx) => {
+  const user = await ctx.require("properties", "edit");
+  const { on, reason } = await ctx.body(outreachPauseIn);
+  const p = await service.setOutreachPause(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), on, reason, user);
+  return service.toOut(ctx.db, p);
+});
+
 router.delete("/properties/{property_id}", async (ctx) => {
   const user = await ctx.require("properties", "delete");
   await service.archive(ctx.db, await service.getProperty(ctx.db, ctx.uuid("property_id")), user);
   return noContent();
+});
+
+// People and companies tied to the property through its deals (the "people" part of the property file).
+router.get("/properties/{property_id}/people", async (ctx) => {
+  await ctx.require("properties", "view");
+  const id = (await service.getProperty(ctx.db, ctx.uuid("property_id"))).id;
+  const live = and(eq(opportunities.property_id, id), isNull(opportunities.deleted_at));
+  const persons = await ctx.db
+    .selectDistinct({ id: people.id, name: people.full_name })
+    .from(opportunities)
+    .innerJoin(people, eq(people.id, opportunities.primary_person_id))
+    .where(live);
+  const orgs = await ctx.db
+    .selectDistinct({ id: organizations.id, name: organizations.name })
+    .from(opportunities)
+    .innerJoin(organizations, eq(organizations.id, opportunities.primary_organization_id))
+    .where(live);
+  return [
+    ...persons.map((r) => ({ type: "person" as const, id: r.id, name: r.name })),
+    ...orgs.map((r) => ({ type: "organization" as const, id: r.id, name: r.name })),
+  ];
 });
 
 router.get("/properties/{property_id}/history", async (ctx) => {

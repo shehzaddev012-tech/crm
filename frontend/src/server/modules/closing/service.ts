@@ -516,6 +516,8 @@ export async function blockers(_db: Db, c: Closing): Promise<Blocker[]> {
 // ----------------------------------------------------------------------------- list / out
 
 export interface ClosingFilters {
+  /** Record limit for the person asking (common/access). */
+  scope?: SQL;
   q?: string;
   status?: string[];
   coordinator_id?: string[];
@@ -532,6 +534,7 @@ export function buildWhere(f: ClosingFilters, skip: Set<string> = new Set()): SQ
   const t = closings;
   return and(
     isNull(t.deleted_at),
+    f.scope,
     applySearch(f.q, [opportunities.title, properties.name, properties.address_line, properties.city]),
     skip.has("status") ? undefined : inFilter(t.status, f.status),
     inFilter(t.coordinator_id, f.coordinator_id),

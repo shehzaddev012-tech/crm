@@ -7,13 +7,34 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
-import { useUploadDocument } from "@/features/documents/api";
+import { Checkbox } from "@/components/ui/misc";
+import { formatBytes, useUploadDocument } from "@/features/documents/api";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDateTime } from "@/lib/utils";
 
 import { useLogInteraction, type RecordLinks } from "./api";
-import { parseEml, type ParsedEmail } from "./parse-eml";
+import { parseEml, type EmailAttachment, type ParsedEmail } from "./parse-eml";
+
+/** Small pictures shown inside the message (signature logos) are not worth filing by default. */
+const isDecoration = (a: EmailAttachment) => a.inline && a.type.startsWith("image/") && a.size < 50_000;
+
+/** A best guess at the document class from the attachment's name. */
+function docClassFor(name: string): string {
+  const n = name.toLowerCase();
+  if (/\bloi\b|letter of intent/.test(n)) return "loi";
+  if (/estoppel/.test(n)) return "estoppel";
+  if (/snda/.test(n)) return "snda";
+  if (/rent ?roll|lease/.test(n)) return "lease";
+  if (/title|commitment/.test(n)) return "title";
+  if (/survey/.test(n)) return "survey";
+  if (/insurance|coi\b|certificate of insurance/.test(n)) return "insurance";
+  if (/appraisal/.test(n)) return "appraisal";
+  if (/settlement|closing statement|alta/.test(n)) return "settlement_statement";
+  if (/environmental|phase i|esa\b/.test(n)) return "environmental";
+  if (/contract|psa|purchase agreement/.test(n)) return "contract";
+  return "other";
+}
 
 export interface EmailTarget {
   links: RecordLinks;
@@ -38,6 +59,7 @@ export function ImportEmailDialog({ open, onOpenChange, target: fixed }: Props) 
   const [file, setFile] = useState<File | null>(null);
   const [email, setEmail] = useState<ParsedEmail | null>(null);
   const [dealId, setDealId] = useState("");
+  const [keep, setKeep] = useState<boolean[]>([]);
   const [busy, setBusy] = useState(false);
   const { data: deals } = useQuery({
     queryKey: ["opportunities", "email-picker"],
@@ -52,9 +74,12 @@ export function ImportEmailDialog({ open, onOpenChange, target: fixed }: Props) 
   const choose = async (next: File | undefined) => {
     setFile(null);
     setEmail(null);
+    setKeep([]);
     if (!next) return;
     try {
-      setEmail(await parseEml(next));
+      const parsed = await parseEml(next);
+      setEmail(parsed);
+      setKeep(parsed.attachments.map((a) => !isDecoration(a)));
       setFile(next);
     } catch {
       toast.error("That file could not be read as an email (.eml)");
@@ -68,7 +93,7 @@ export function ImportEmailDialog({ open, onOpenChange, target: fixed }: Props) 
       const outbound = !!user?.email && email.fromAddress === user.email.toLowerCase();
       const now = new Date();
       const lines = [`From: ${email.from}`, `To: ${email.to}`];
-      if (email.attachments.length) lines.push(`Attachments: ${email.attachments.join(", ")}`);
+      if (email.attachments.length) lines.push(`Attachments: ${email.attachments.filter((a) => !isDecoration(a)).map((a) => a.name).join(", ")}`);
       await log.mutateAsync({
         ...target.links,
         channel: "email",
@@ -83,10 +108,28 @@ export function ImportEmailDialog({ open, onOpenChange, target: fixed }: Props) 
       });
       try {
         await upload.mutateAsync({ file, title: email.subject.slice(0, 200), doc_class: "correspondence", ...target.document });
-        toast.success("Email imported");
       } catch (e) {
-        toast.error(`Added to the timeline, but the file was not saved: ${errorMessage(e)}`);
+        toast.error(`Added to the timeline, but the email file was not saved: ${errorMessage(e)}`);
       }
+      // Each chosen attachment becomes its own document on the same record, described by the email it came in.
+      const chosen = email.attachments.filter((_, i) => keep[i]);
+      const failed: string[] = [];
+      for (const a of chosen) {
+        try {
+          const blob = new File([a.bytes as BlobPart], a.name, { type: a.type });
+          await upload.mutateAsync({
+            file: blob,
+            title: a.name.replace(/\.[^.]+$/, "").slice(0, 200) || a.name,
+            doc_class: docClassFor(a.name),
+            description: `Attachment from "${email.subject}" (${email.from}${email.date ? `, ${email.date.toISOString().slice(0, 10)}` : ""})`.slice(0, 1000),
+            ...target.document,
+          });
+        } catch {
+          failed.push(a.name);
+        }
+      }
+      if (failed.length) toast.error(`Email imported, but these attachments were not saved: ${failed.join(", ")}`);
+      else toast.success(chosen.length ? `Email imported with ${chosen.length} attachment${chosen.length === 1 ? "" : "s"}` : "Email imported");
       onOpenChange(false);
     } catch (e) {
       toast.error(errorMessage(e));
@@ -100,7 +143,7 @@ export function ImportEmailDialog({ open, onOpenChange, target: fixed }: Props) 
       open={open}
       onOpenChange={onOpenChange}
       title="Import email"
-      description="Choose a saved .eml file. It is added to the email timeline and kept under Documents."
+      description="Choose a saved .eml file. It is added to the email timeline and kept under Documents, with each attachment saved as its own file."
       footer={
         <>
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>
@@ -126,6 +169,18 @@ export function ImportEmailDialog({ open, onOpenChange, target: fixed }: Props) 
             <p className="text-ink-2">{email.date ? formatDateTime(email.date.toISOString()) : "No date in the file"}</p>
             <p className="line-clamp-4 whitespace-pre-wrap text-ink-3">{email.body}</p>
           </dl>
+        )}
+        {email && email.attachments.length > 0 && (
+          <fieldset className="space-y-1.5">
+            <legend className="mb-1 text-sm font-medium text-ink">Save attachments as separate files</legend>
+            {email.attachments.map((a, i) => (
+              <label key={`${a.name}${i}`} className="flex items-center gap-2 text-sm text-ink-2">
+                <Checkbox checked={!!keep[i]} onChange={(v) => setKeep((k) => k.map((x, j) => (j === i ? v : x)))} label={a.name} />
+                <span className="truncate text-ink">{a.name}</span>
+                <span className="shrink-0 text-xs text-ink-3">{formatBytes(a.size)}{a.inline ? " · inline" : ""}</span>
+              </label>
+            ))}
+          </fieldset>
         )}
       </div>
     </Dialog>

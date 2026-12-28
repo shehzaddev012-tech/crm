@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth";
 import { formatCurrency, titleCase } from "@/lib/utils";
 
 import { LOAN_STATUSES, useLoanFacets, type LoanListItem } from "@/features/debt/api";
+import { FinancingTabs } from "@/features/debt/financing-tabs";
 import { LoanFormSheet } from "@/features/debt/loan-forms";
 import { RefinanceDate } from "@/features/debt/refinance-date";
 
@@ -51,15 +52,18 @@ function LoansView() {
     <>
       <PageHeader
         title="Financing"
-        description="Loan requests by lender, with their follow-ups and refinance dates."
+        description="Loans by lender, with their status and refinance dates. Loan requests to several lenders are on the first tab."
         actions={
           can("debt", "create") ? (
             <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus /> New loan request
+              <Plus /> New loan
             </Button>
           ) : undefined
         }
       />
+      <div className="mb-4">
+        <FinancingTabs />
+      </div>
 
       <ListCard
         toolbar={
@@ -94,7 +98,7 @@ function LoansView() {
           empty={
             <EmptyState
               icon={<Landmark />}
-              title={filtered ? "No loans match" : "No loan requests yet"}
+              title={filtered ? "No loans match" : "No loans yet"}
               description={filtered ? "Try clearing the search or status filter." : "Add one to track the lender, follow-ups and refinance date."}
             />
           }

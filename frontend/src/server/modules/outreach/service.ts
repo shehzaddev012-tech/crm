@@ -21,6 +21,7 @@ import {
   EXIT_DISPOSITIONS,
   MEANINGFUL_CHANNELS,
   MEANINGFUL_DISPOSITIONS,
+  callAssignments,
   interactions,
   sequenceEnrollments,
   sequences,
@@ -203,7 +204,33 @@ async function applyDispositionEffects(db: Db, it: Interaction, actor: CurrentUs
     await compliance.suppressValue(db, {
       channel: "phone", value: it.contact_value, actor, reason: "Wrong number reported on outreach", source: "outreach",
     });
-  } else if (it.disposition === "not_interested" && it.person_id) {
+  } else if (it.disposition === "do_not_call" && it.person_id) {
+    // Asked not to be called: flag the person, block every phone number (calls and texts) with no end date, drop queued calls.
+    const when = strftime(it.occurred_at, "%b %d, %Y");
+    await db.update(people).set({ do_not_call_at: it.occurred_at }).where(eq(people.id, it.person_id));
+    await audit.record(db, {
+      actor, action: "person.do_not_call", entity_type: "person", entity_id: it.person_id, summary: `Asked not to be called (${when})`,
+      ip_address: actor.ip_address,
+    });
+    for (const [kind, value] of await compliance.personContactValues(db, it.person_id)) {
+      if (kind === "email") continue;
+      await compliance.suppressValue(db, {
+        channel: "phone", value, actor, person_id: it.person_id, until: null, source: "outreach",
+        reason: `Asked not to be called (logged ${when})`,
+      });
+    }
+    if (it.contact_value && it.channel !== "email") {
+      await compliance.suppressValue(db, {
+        channel: "phone", value: it.contact_value, actor, person_id: it.person_id, until: null, source: "outreach",
+        reason: `Asked not to be called (logged ${when})`,
+      });
+    }
+    await db
+      .update(callAssignments)
+      .set({ status: "cancelled", completed_at: utcnow(), updated_by_id: actor.id })
+      .where(and(eq(callAssignments.person_id, it.person_id), eq(callAssignments.status, "open"), isNull(callAssignments.deleted_at)));
+  } else if (it.disposition === "not_interested" && it.person_id && !it.property_id) {
+    // Only a general "not interested" pauses the person. One about a listing is a pass on that listing (property_interests).
     const settings = await compliance.getSettings(db);
     const days = settings.not_interested_suppression_days || 0;
     if (days > 0) {
@@ -290,6 +317,15 @@ export async function logInteraction(db: Db, data: InteractionCreate, actor: Cur
     throw new HttpError(422, "An interaction cannot be logged in the future");
   }
 
+  if (data.direction === "outbound" && (data.channel === "call" || data.channel === "sms") && data.person_id) {
+    const p = await get(db, people, data.person_id);
+    if (p?.do_not_call_at) {
+      throw new HttpError(422, {
+        message: `This person asked not to be called (${strftime(p.do_not_call_at, "%b %d, %Y")})`, reasons: ["Asked not to be called"], code: "compliance_blocked",
+      });
+    }
+  }
+
   let value: string | null = null;
   let reasons: string[] = [];
   const compChannel = COMPLIANCE_CHANNEL[data.channel];
@@ -298,7 +334,8 @@ export async function logInteraction(db: Db, data: InteractionCreate, actor: Cur
     if (value) {
       const [allowed, why] = await compliance.checkSend(db, { channel: compChannel, value, at: occurredAt });
       reasons = why;
-      if (!allowed) {
+      // Recording a request not to be called is always allowed: it is what makes future calls stop.
+      if (!allowed && data.disposition !== "do_not_call") {
         await compliance.logOutbound(db, {
           channel: compChannel, value, content: data.summary ?? null, subject: data.subject ?? null, actor, allowed: false,
           reasons, person_id: data.person_id ?? null,

@@ -3,11 +3,13 @@ import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 
 import { desc } from "drizzle-orm";
+import { z } from "zod";
 
 import { applySort, page, paginate } from "../../common/query";
 import { created, HttpError, noContent, status } from "../../core/http";
 import { Ctx, Router } from "../../core/router";
 import * as ai from "./ai";
+import * as matching from "./matching";
 import {
   ACCESS_ACTIONS, DOC_CLASSES, EXTRACTION_STATUSES, LINK_TYPES, VALUE_STATUSES, aiCalls, documents, extractedValues,
 } from "./schema";
@@ -17,6 +19,14 @@ import {
 import * as service from "./service";
 import type { DocFilters, ValueFilters } from "./service";
 
+
+const matchIn = z.object({
+  property_id: z.string().uuid().nullish(),
+  opportunity_id: z.string().uuid().nullish(),
+  dd_item_id: z.string().uuid().nullish(),
+  suite: z.string().max(60).nullish(),
+  period: z.string().max(20).nullish(),
+});
 export const router = new Router();
 
 const SORTS = {
@@ -238,6 +248,18 @@ router.post("/documents", async (ctx) => {
 });
 
 // --- Single document ---------------------------------------------------------------------------
+
+/** Which deal, checklist item, suite and period this file belongs to; unclear points come back as questions. */
+router.get("/documents/{document_id}/match", async (ctx) => {
+  const user = await ctx.require("documents", "view");
+  return matching.suggest(ctx.db, await service.get(ctx.db, ctx.uuid("document_id"), user));
+});
+
+router.post("/documents/{document_id}/match", async (ctx) => {
+  const user = await ctx.require("documents", "edit");
+  const body = await ctx.body(matchIn);
+  return matching.apply(ctx.db, await service.get(ctx.db, ctx.uuid("document_id"), user), body, user);
+});
 
 router.get("/documents/{document_id}", async (ctx) => {
   const user = await ctx.require("documents", "view");

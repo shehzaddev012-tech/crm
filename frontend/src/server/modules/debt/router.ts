@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { propertyScope } from "../../common/access";
 
 import { applySort, facetCounts, page, paginate } from "../../common/query";
 import { created, HttpError, noContent } from "../../core/http";
@@ -14,10 +15,77 @@ import {
   collateralIn, covenantIn, covenantTestIn, debtSettingsIn, loanCreate, loanUpdate, obligationIn, reserveIn, reserveTxnIn,
   submitIn,
 } from "./schemas";
+import * as requests from "./requests";
+import { loanRequestCreate, loanRequestUpdate, requestLenderIn, requestLenderUpdate } from "./schemas";
 import * as service from "./service";
 import type { LoanFilters } from "./service";
 
 export const router = new Router();
+
+// ---------------------------------------------------------------- loan requests (one need, many lenders)
+
+router.get("/loan-requests", async (ctx) => {
+  await ctx.require("debt", "view");
+  const p = ctx.listParams();
+  const q = ctx.query;
+  const f = { q: q.str("q", { max: 200 }), status: q.strs("status"), property_id: q.uuid("property_id"), opportunity_id: q.uuid("opportunity_id") };
+  const { items, total } = await requests.list(ctx.db, f, p.page, p.page_size);
+  return page(items, total, p);
+});
+
+router.post("/loan-requests", async (ctx) => {
+  const user = await ctx.require("debt", "create");
+  const body = await ctx.body(loanRequestCreate);
+  return created(await requests.toOut(ctx.db, await requests.create(ctx.db, body, user)));
+});
+
+router.get("/loan-requests/{request_id}", async (ctx) => {
+  await ctx.require("debt", "view");
+  return requests.toOut(ctx.db, await requests.get(ctx.db, ctx.uuid("request_id")));
+});
+
+router.patch("/loan-requests/{request_id}", async (ctx) => {
+  const user = await ctx.require("debt", "edit");
+  const body = await ctx.body(loanRequestUpdate);
+  const r = await requests.update(ctx.db, await requests.get(ctx.db, ctx.uuid("request_id")), body, user);
+  return requests.toOut(ctx.db, r);
+});
+
+router.delete("/loan-requests/{request_id}", async (ctx) => {
+  const user = await ctx.require("debt", "delete");
+  await requests.archive(ctx.db, await requests.get(ctx.db, ctx.uuid("request_id")), user);
+  return noContent();
+});
+
+router.post("/loan-requests/{request_id}/lenders", async (ctx) => {
+  const user = await ctx.require("debt", "edit");
+  const body = await ctx.body(requestLenderIn);
+  const r = await requests.get(ctx.db, ctx.uuid("request_id"));
+  await requests.addLender(ctx.db, r, body, user);
+  return created(await requests.toOut(ctx.db, r));
+});
+
+router.patch("/loan-requests/{request_id}/lenders/{lender_id}", async (ctx) => {
+  const user = await ctx.require("debt", "edit");
+  const body = await ctx.body(requestLenderUpdate);
+  const r = await requests.get(ctx.db, ctx.uuid("request_id"));
+  await requests.updateLender(ctx.db, r, ctx.uuid("lender_id"), body, user);
+  return requests.toOut(ctx.db, r);
+});
+
+router.delete("/loan-requests/{request_id}/lenders/{lender_id}", async (ctx) => {
+  const user = await ctx.require("debt", "edit");
+  const r = await requests.get(ctx.db, ctx.uuid("request_id"));
+  await requests.removeLender(ctx.db, r, ctx.uuid("lender_id"), user);
+  return requests.toOut(ctx.db, r);
+});
+
+router.post("/loan-requests/{request_id}/lenders/{lender_id}/accept", async (ctx) => {
+  const user = await ctx.require("debt", "create");
+  const r = await requests.get(ctx.db, ctx.uuid("request_id"));
+  const loan = await requests.acceptQuote(ctx.db, r, ctx.uuid("lender_id"), user);
+  return { request: await requests.toOut(ctx.db, r), loan_id: loan.id };
+});
 
 const t = loans;
 const SORTS = {
@@ -30,6 +98,7 @@ const MATURITY_ASC = sql`${t.maturity_on} asc nulls last`;
 function filters(ctx: Ctx): LoanFilters {
   const q = ctx.query;
   return {
+    scope: propertyScope(ctx.user, loans.property_id),
     q: q.str("q", { max: 200 }),
     status: q.strs("status"),
     rate_type: q.strs("rate_type"),

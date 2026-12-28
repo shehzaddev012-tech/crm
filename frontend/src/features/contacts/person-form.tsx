@@ -13,7 +13,18 @@ import { ApiError, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { titleCase } from "@/lib/utils";
 
-import { RESPONSIVENESS, STRENGTHS, useSavePerson, type Person } from "./api";
+import {
+  BUYER_AUTHORITY_LABELS,
+  BUYER_FUNDING_LABELS,
+  BUYER_TIMELINE_LABELS,
+  BUYER_TYPE_LABELS,
+  RESPONSIVENESS,
+  STRENGTHS,
+  useSavePerson,
+  type Person,
+} from "./api";
+
+const opts = (labels: Record<string, string>, none: string) => [{ value: "", label: none }, ...Object.entries(labels).map(([value, label]) => ({ value, label }))];
 
 type Dupe = { id: string; label: string; sublabel: string | null };
 
@@ -62,6 +73,12 @@ function toForm(p?: Person | null): Record<string, string> {
     best_time: String(p?.contact_preferences?.best_time ?? ""),
     preferences: String(p?.preferences?.summary ?? ""),
     source: p?.source ?? "",
+    linkedin_url: p?.linkedin_url ?? "",
+    buyer_type: p?.buyer_type ?? "",
+    buyer_authority: p?.buyer_authority ?? "",
+    buyer_funding: p?.buyer_funding ?? "",
+    buyer_timeline: p?.buyer_timeline ?? "",
+    buyer_qualification_notes: p?.buyer_qualification_notes ?? "",
     tags: p?.tags.join(", ") ?? "",
     notes: p?.notes ?? "",
   };
@@ -115,6 +132,12 @@ export function PersonFormSheet({
       contact_preferences: { ...(person?.contact_preferences ?? {}), preferred_channel: form.preferred_channel || null, best_time: nul(form.best_time) },
       preferences: { ...(person?.preferences ?? {}), summary: nul(form.preferences) },
       source: nul(form.source),
+      linkedin_url: nul(form.linkedin_url),
+      buyer_type: form.buyer_type || null,
+      buyer_authority: form.buyer_authority || null,
+      buyer_funding: form.buyer_funding || null,
+      buyer_timeline: form.buyer_timeline || null,
+      buyer_qualification_notes: nul(form.buyer_qualification_notes),
       tags: list(form.tags),
       notes: nul(form.notes),
     };
@@ -191,6 +214,27 @@ export function PersonFormSheet({
             <Field label="Phones" hint="Comma separated; first is primary" className="col-span-2"><Input {...bind("phones")} /></Field>
           </Section>
         )}
+
+        <Section title="Buyer">
+          <Field label="Buyer type">
+            <Select {...bind("buyer_type")} options={opts(BUYER_TYPE_LABELS, "Not a buyer")} />
+          </Field>
+          <Field label="LinkedIn">
+            <Input {...bind("linkedin_url")} placeholder="https://www.linkedin.com/in/…" />
+          </Field>
+          <Field label="Authority to decide">
+            <Select {...bind("buyer_authority")} options={opts(BUYER_AUTHORITY_LABELS, "Not asked")} />
+          </Field>
+          <Field label="Funding">
+            <Select {...bind("buyer_funding")} options={opts(BUYER_FUNDING_LABELS, "Not asked")} />
+          </Field>
+          <Field label="Timeline to buy">
+            <Select {...bind("buyer_timeline")} options={opts(BUYER_TIMELINE_LABELS, "Not asked")} />
+          </Field>
+          <Field label="Qualification notes" className="col-span-2">
+            <Textarea rows={2} {...bind("buyer_qualification_notes")} />
+          </Field>
+        </Section>
 
         <Disclosure label="More about this person" hint="address, relationship, notes">
         <Section title="Mailing">

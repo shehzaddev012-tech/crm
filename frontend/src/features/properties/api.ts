@@ -26,6 +26,20 @@ export const PROPERTY_TYPE_LABELS: Record<string, string> = {
   other: "Other",
 };
 
+export const LISTING_STATUSES = ["off_market", "coming_soon", "active", "under_contract", "sold", "withdrawn"] as const;
+export const LISTING_STATUS_LABELS: Record<string, string> = {
+  off_market: "Off market", coming_soon: "Coming soon", active: "Listed (active)", under_contract: "Under contract", sold: "Sold", withdrawn: "Withdrawn",
+};
+export const LISTING_TONES: Record<string, "neutral" | "blue" | "green" | "amber" | "red"> = {
+  off_market: "neutral", coming_soon: "blue", active: "green", under_contract: "amber", sold: "neutral", withdrawn: "red",
+};
+export const TENANT_CREDIT_LABELS: Record<string, string> = {
+  investment_grade: "Investment grade", national: "National", regional: "Regional", local: "Local",
+};
+export const LEASE_TYPE_LABELS: Record<string, string> = {
+  absolute_nnn: "Absolute NNN", nnn: "NNN", ground_lease: "Ground lease", modified_gross: "Modified gross", gross: "Gross",
+};
+
 export interface Observation {
   id: string;
   field: string;
@@ -58,6 +72,7 @@ export interface PropertyListItem {
   year_built: number | null;
   completeness_score: number;
   tags: string[];
+  listing_status: string;
   updated_at: string;
 }
 
@@ -80,6 +95,15 @@ export interface Property extends Omit<PropertyListItem, "updated_at"> {
   traffic_count: number | null;
   corridor: string | null;
   notes: string | null;
+  tenant_name: string | null;
+  tenant_credit: string | null;
+  lease_type: string | null;
+  lease_expiration: string | null;
+  listed_on: string | null;
+  brochure_document_id: string | null;
+  brochure_title: string | null;
+  brochure_approved_at: string | null;
+  brochure_approved_by_name: string | null;
   normalized_address: string;
   missing_fields: string[];
   provenance: Record<string, Observation>;
@@ -96,7 +120,7 @@ export interface Provenance {
   ai_derived?: boolean;
 }
 
-export type PropertyInput = Partial<Omit<Property, "id" | "provenance" | "missing_fields" | "normalized_address" | "completeness_score" | "created_at" | "updated_at" | "created_by_id">> & {
+export type PropertyInput = Partial<Omit<Property, "id" | "provenance" | "missing_fields" | "normalized_address" | "completeness_score" | "created_at" | "updated_at" | "created_by_id" | "brochure_document_id" | "brochure_title" | "brochure_approved_at" | "brochure_approved_by_name">> & {
   provenance?: Provenance;
 };
 

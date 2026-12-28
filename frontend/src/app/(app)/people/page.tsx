@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BookUser, Download, GitMerge, Lock, MoreHorizontal, Plus, Tag, UserCog } from "lucide-react";
+import { BookUser, Download, GitMerge, Lock, MoreHorizontal, Plus, Tag, Upload, UserCog } from "lucide-react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -22,7 +23,17 @@ import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDate, formatRelative, isOverdue, titleCase } from "@/lib/utils";
 
-import { RESPONSIVENESS, ROLE_LABELS, ROLES, STRENGTH_TONE, STRENGTHS, useBulkContacts, type PeopleFacets, type PersonListItem } from "@/features/contacts/api";
+import {
+  BUYER_TYPE_LABELS,
+  RESPONSIVENESS,
+  ROLE_LABELS,
+  ROLES,
+  STRENGTH_TONE,
+  STRENGTHS,
+  useBulkContacts,
+  type PeopleFacets,
+  type PersonListItem,
+} from "@/features/contacts/api";
 import { DuplicateReviewSheet } from "@/features/contacts/duplicate-review";
 import { PersonFormSheet } from "@/features/contacts/person-form";
 
@@ -31,8 +42,9 @@ const MORE: MoreFilterField[] = [
   { type: "select", label: "Overdue", key: "overdue", options: [{ value: "true", label: "Next action overdue" }] },
   { type: "text", label: "Not touched since", key: "touched_before", placeholder: "YYYY-MM-DD" },
   { type: "text", label: "Tag", key: "tag" },
+  { type: "select", label: "Qualified buyer", key: "buyer_qualified", options: [{ value: "true", label: "Qualified" }, { value: "false", label: "Not qualified yet" }] },
 ];
-const CHIP_LABELS: Record<string, string> = { has_next_action: "Next action", overdue: "Overdue", touched_before: "Not touched since", tag: "Tag" };
+const CHIP_LABELS: Record<string, string> = { has_next_action: "Next action", overdue: "Overdue", touched_before: "Not touched since", tag: "Tag", buyer_qualified: "Qualified buyer" };
 
 const columns: Column<PersonListItem>[] = [
   {
@@ -45,6 +57,21 @@ const columns: Column<PersonListItem>[] = [
         <p className="truncate text-xs text-ink-3">{[p.title, p.organization_name].filter(Boolean).join(" · ") || "—"}</p>
       </div>
     ),
+  },
+  {
+    id: "buyer",
+    header: "Buyer",
+    hideable: true,
+    cell: (p) =>
+      p.buyer_type ? (
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span className="text-ink-2">{BUYER_TYPE_LABELS[p.buyer_type] ?? p.buyer_type}</span>
+          {p.buyer_qualified && <Badge tone="green">Qualified</Badge>}
+          {p.do_not_call_at && <Badge tone="red">Do not call</Badge>}
+        </span>
+      ) : (
+        <span className="text-ink-3">—</span>
+      ),
   },
   {
     id: "deal",
@@ -124,6 +151,7 @@ const columns: Column<PersonListItem>[] = [
 
 function PeopleView() {
   const { can } = useAuth();
+  const router = useRouter();
   const list = useListQuery<PersonListItem>("people", "/people");
   const { url } = list;
   const cols = useColumnVisibility("people", columns);
@@ -152,7 +180,7 @@ function PeopleView() {
     .map(([k, label]) => ({
       key: k,
       label,
-      value: k === "has_next_action" ? (url.get(k) === "true" ? "Yes" : "No") : k === "overdue" ? "Yes" : url.get(k)!,
+      value: k === "has_next_action" || k === "buyer_qualified" ? (url.get(k) === "true" ? "Yes" : "No") : k === "overdue" ? "Yes" : url.get(k)!,
       onRemove: () => url.set({ [k]: null }),
     }));
   for (const [key, label] of [["role", "Role"], ["relationship_strength", "Relationship"], ["responsiveness", "Responsiveness"], ["state", "State"]] as const) {
@@ -200,6 +228,7 @@ function PeopleView() {
               </MenuTrigger>
               <MenuContent>
                 <MenuItem icon={<GitMerge />} onSelect={() => setDupesOpen(true)}>Review duplicates</MenuItem>
+                {can("contacts", "create") && <MenuItem icon={<Upload />} onSelect={() => router.push("/people/import")}>Import contacts</MenuItem>}
                 {can("contacts", "export") && <MenuItem icon={<Download />} onSelect={exportCsv}>Export CSV</MenuItem>}
               </MenuContent>
             </Menu>
@@ -224,6 +253,12 @@ function PeopleView() {
               }
             >
               <SearchInput value={url.get("q") ?? ""} onChange={(q) => url.set({ q })} placeholder="Search name, title, city…" />
+              <FacetFilter
+                label="Buyer type"
+                options={opts(facets?.buyer_type, Object.keys(BUYER_TYPE_LABELS), (v) => BUYER_TYPE_LABELS[v])}
+                selected={url.getAll("buyer_type")}
+                onChange={(v) => url.set({ buyer_type: v })}
+              />
               <FacetFilter label="Role" options={opts(facets?.role, ROLES, (v) => ROLE_LABELS[v])} selected={url.getAll("role")} onChange={(v) => url.set({ role: v })} />
               <FacetFilter label="Relationship" options={opts(facets?.relationship_strength, STRENGTHS, titleCase)} selected={url.getAll("relationship_strength")} onChange={(v) => url.set({ relationship_strength: v })} />
               <FacetFilter label="Responsiveness" options={opts(facets?.responsiveness, RESPONSIVENESS, titleCase)} selected={url.getAll("responsiveness")} onChange={(v) => url.set({ responsiveness: v })} />

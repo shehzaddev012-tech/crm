@@ -32,7 +32,10 @@ export const userUpdate = z.object({
   team_id: z.string().uuid().nullish(),
   manager_id: z.string().uuid().nullish(),
   password: z.string().min(8).max(200).nullish(),
+  record_scope: z.enum(["all", "assigned"]).optional(),
+  ai_access: z.boolean().optional(),
 });
+export const grantIn = z.object({ entity_type: z.enum(["property", "opportunity"]), entity_id: z.string().uuid() });
 export type UserUpdate = z.infer<typeof userUpdate>;
 
 export const deactivateIn = z.object({

@@ -25,6 +25,10 @@ const RELATED_BASE: Record<string, string> = {
   person: "/people",
   organization: "/organizations",
   opportunity: "/pipeline",
+  property: "/properties",
+  closing: "/closings",
+  loan: "/loans",
+  loan_request: "/loans/requests",
 };
 
 function relatedHref(t: Task): string | null {

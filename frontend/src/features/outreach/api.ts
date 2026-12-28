@@ -8,7 +8,7 @@ export const CHANNELS = ["call", "email", "sms", "meeting", "tour", "letter", "n
 export const DIRECTIONS = ["outbound", "inbound", "internal"] as const;
 export const DISPOSITIONS = [
   "connected", "voicemail", "no_answer", "wrong_number", "gatekeeper", "not_interested", "callback",
-  "information_requested", "offer_requested",
+  "information_requested", "offer_requested", "do_not_call",
 ] as const;
 export const MEANINGFUL_DISPOSITIONS = ["connected", "callback", "information_requested", "offer_requested"];
 export const MEANINGFUL_CHANNELS = ["meeting", "tour"];
@@ -19,11 +19,11 @@ export const CHANNEL_LABELS: Record<string, string> = {
 export const DISPOSITION_LABELS: Record<string, string> = {
   connected: "Connected", voicemail: "Voicemail", no_answer: "No answer", wrong_number: "Wrong number",
   gatekeeper: "Gatekeeper", not_interested: "Not interested", callback: "Callback",
-  information_requested: "Information requested", offer_requested: "Offer requested",
+  information_requested: "Information requested", offer_requested: "Offer requested", do_not_call: "Do not call",
 };
 export const DISPOSITION_TONES: Record<string, "green" | "amber" | "red" | "neutral" | "blue" | "sky"> = {
   connected: "green", voicemail: "neutral", no_answer: "neutral", wrong_number: "red", gatekeeper: "amber",
-  not_interested: "red", callback: "blue", information_requested: "sky", offer_requested: "green",
+  not_interested: "red", callback: "blue", information_requested: "sky", offer_requested: "green", do_not_call: "red",
 };
 
 export function isMeaningful(channel: string, disposition?: string | null) {

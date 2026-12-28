@@ -50,7 +50,7 @@ export const offers = pgTable(
     opportunity_id: uuid("opportunity_id").notNull().references(() => opportunities.id, { onDelete: "restrict" }),
     property_id: fk("property_id", () => properties.id),
     // Underwriting lives in another module: plain UUID keeps this table independent of its load order.
-    uw_model_id: uuid("uw_model_id").notNull(),
+    uw_model_id: uuid("uw_model_id"),
     uw_model_version: integer("uw_model_version"),
     model_price: numericFloat("model_price", 16, 2),
     model_outputs: jsonb("model_outputs").$type<Record<string, any>>().notNull().$defaultFn(() => ({})),

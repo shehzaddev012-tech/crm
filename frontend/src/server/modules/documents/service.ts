@@ -3,7 +3,7 @@ import { mkdir, open, readFile, stat, unlink as rmFile } from "node:fs/promises"
 import path from "node:path";
 
 import {
-  and, asc, desc, eq, exists, getTableColumns, gte, ilike, inArray, isNull, ne, or, sql, type SQL,
+  and, asc, desc, eq, exists, getTableColumns, gte, ilike, inArray, isNull, ne, notInArray, or, sql, type SQL,
 } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import jwt from "jsonwebtoken";
@@ -14,6 +14,7 @@ import * as provenance from "../../common/provenance";
 import { applySearch, facetCounts, inFilter } from "../../common/query";
 import { settings } from "../../config";
 import { loadUser, type CurrentUser as CurrentUserT } from "../../core/deps";
+import { documentScope } from "../../common/access";
 import * as events from "../../core/events";
 import { HttpError } from "../../core/http";
 import type { ListParams } from "../../core/router";
@@ -321,8 +322,15 @@ function linkedRoots(entityTypes?: string[], entityId?: string): SQL {
     : sql`select ${documentLinks.document_id} from ${documentLinks}`;
 }
 
+/** Offer files (LOIs, brochures/OMs) are limited to people who work offers. */
+export const OFFER_FILE_CLASSES = ["loi", "brochure"];
+
 export function visible(user: CurrentUserT): SQL | undefined {
-  return user.can("documents", "view_sensitive") ? undefined : eq(documents.is_sensitive, false);
+  return and(
+    user.can("documents", "view_sensitive") ? undefined : eq(documents.is_sensitive, false),
+    user.can("offers", "view") ? undefined : notInArray(documents.doc_class, OFFER_FILE_CLASSES),
+    documentScope(user, ROOT),
+  );
 }
 
 export function buildQuery(fl: DocFilters, user: CurrentUserT, o: { skip?: Set<string> } = {}): SQL | undefined {
@@ -373,6 +381,9 @@ export async function get(db: Db, documentId: string, user: CurrentUserT): Promi
   if (!d || d.deleted_at) throw new HttpError(404, "Document not found");
   if (d.is_sensitive && !user.can("documents", "view_sensitive")) {
     throw new HttpError(403, "This document is marked sensitive");
+  }
+  if (OFFER_FILE_CLASSES.includes(d.doc_class) && !user.can("offers", "view")) {
+    throw new HttpError(403, "Offer files are limited to people who work offers");
   }
   return d;
 }
@@ -542,7 +553,10 @@ export async function resolveDownload(db: Db, token: string, ip: string | null):
     const user = await loadUser(db, payload.sub);
     if (!user || user.status !== "active" || user.deleted_at) throw denied();
     const perms = ((user.role.permissions as Record<string, string[]>) ?? {});
-    if (!allows(perms, "documents", "view") || (d.is_sensitive && !allows(perms, "documents", "view_sensitive"))) {
+    if (
+      !allows(perms, "documents", "view") || (d.is_sensitive && !allows(perms, "documents", "view_sensitive")) ||
+      (OFFER_FILE_CLASSES.includes(d.doc_class) && !allows(perms, "offers", "view"))
+    ) {
       throw denied();
     }
     actor = user;

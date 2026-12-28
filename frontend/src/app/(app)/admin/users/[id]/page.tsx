@@ -37,6 +37,7 @@ import {
 import { AuditTable } from "@/features/admin/audit-table";
 import { CredentialsPanel } from "@/features/admin/credentials";
 import { DeactivateDialog } from "@/features/admin/deactivate-dialog";
+import { RecordLimitsCard } from "@/features/admin/record-limits-card";
 import { UserFormSheet } from "@/features/admin/user-form";
 
 function UserName({ id }: { id: string | null }) {
@@ -294,6 +295,7 @@ function UserDetail({ id }: { id: string }) {
               </CardBody>
             </Card>
             <AccessCard user={user} />
+            {!user.is_service && <RecordLimitsCard user={user} />}
           </div>
         </TabPanel>
         {user.is_service ? (

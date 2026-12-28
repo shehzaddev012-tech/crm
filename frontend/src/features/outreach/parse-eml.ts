@@ -7,7 +7,16 @@ export interface ParsedEmail {
   to: string;
   date: Date | null;
   body: string;
-  attachments: string[];
+  attachments: EmailAttachment[];
+}
+
+export interface EmailAttachment {
+  name: string;
+  type: string;
+  size: number;
+  /** Shown inside the message body (signature logos and the like) rather than attached. */
+  inline: boolean;
+  bytes: Uint8Array;
 }
 
 type Headers = Map<string, string>;
@@ -75,7 +84,7 @@ function htmlToText(html: string): string {
 interface Found {
   plain: string[];
   html: string[];
-  attachments: string[];
+  attachments: EmailAttachment[];
 }
 
 function walk(raw: string, found: Found, depth = 0): void {
@@ -94,13 +103,21 @@ function walk(raw: string, found: Found, depth = 0): void {
   }
 
   const filename = param(disposition, "filename") ?? param(type, "name");
+  const encoding = (headers.get("content-transfer-encoding") ?? "").toLowerCase();
   if (filename || /^attachment/i.test(disposition)) {
-    found.attachments.push(filename ? decodeHeader(filename) : "unnamed file");
+    const data = encoding === "base64" ? decodeBase64(body) : encoding === "quoted-printable" ? decodeHex(body.replace(/=\n/g, "")) : body;
+    const bytes = toBytes(data);
+    found.attachments.push({
+      name: filename ? decodeHeader(filename) : "unnamed file",
+      type: (type.split(";")[0] || "application/octet-stream").trim().toLowerCase(),
+      size: bytes.length,
+      inline: /^inline/i.test(disposition) || (!disposition && headers.has("content-id")),
+      bytes,
+    });
     return;
   }
   if (!/^text\//i.test(type)) return;
 
-  const encoding = (headers.get("content-transfer-encoding") ?? "").toLowerCase();
   const bytes = encoding === "base64" ? decodeBase64(body) : encoding === "quoted-printable" ? decodeHex(body.replace(/=\n/g, "")) : body;
   const text = decodeText(bytes, param(type, "charset") ?? "utf-8");
   (/^text\/html/i.test(type) ? found.html : found.plain).push(text);

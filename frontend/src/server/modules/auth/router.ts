@@ -6,7 +6,8 @@ import { created, HttpError, noContent } from "../../core/http";
 import { Router } from "../../core/router";
 import { get } from "../../db/orm";
 import { ACTIONS, MODULES } from "./permissions";
-import { credentialIn, deactivateIn, loginIn, mfaVerifyIn, roleIn, roleUpdate, teamIn, userCreate, userUpdate } from "./schemas";
+import { credentialIn, deactivateIn, grantIn, loginIn, mfaVerifyIn, roleIn, roleUpdate, teamIn, userCreate, userUpdate } from "./schemas";
+import * as access from "./grants";
 import * as service from "./service";
 import { roles, serviceCredentials, teams, userSessions, users } from "./schema";
 
@@ -92,6 +93,24 @@ router.patch("/users/{user_id}", async (ctx) => {
   const body = await ctx.body(userUpdate);
   const user = await service.getUser(ctx.db, ctx.uuid("user_id"));
   return service.userOut(await service.updateUser(ctx.db, user, body, actor));
+});
+
+/** Records shared with a person whose record scope is "assigned". */
+router.get("/users/{user_id}/grants", async (ctx) => {
+  await ctx.require("users", "view");
+  return access.listGrants(ctx.db, ctx.uuid("user_id"));
+});
+
+router.post("/users/{user_id}/grants", async (ctx) => {
+  const actor = await ctx.require("users", "edit");
+  const body = await ctx.body(grantIn);
+  return created(await access.addGrant(ctx.db, await service.getUser(ctx.db, ctx.uuid("user_id")), body, actor));
+});
+
+router.delete("/users/{user_id}/grants/{grant_id}", async (ctx) => {
+  const actor = await ctx.require("users", "edit");
+  await access.removeGrant(ctx.db, ctx.uuid("user_id"), ctx.uuid("grant_id"), actor);
+  return noContent();
 });
 
 router.post("/users/{user_id}/deactivate", async (ctx) => {

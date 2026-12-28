@@ -45,7 +45,8 @@ export const offerCreate = z
   .object({
     ...termsShape,
     opportunity_id: z.string().uuid(),
-    uw_model_id: z.string().uuid(),
+    // Optional: a quick LOI from the deal has no underwriting model and always needs an approval.
+    uw_model_id: z.string().uuid().nullish(),
     price: z.number().gt(0),
   })
   .strict();

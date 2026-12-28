@@ -12,13 +12,13 @@ export const CHANNELS = ["call", "email", "sms", "meeting", "tour", "letter", "n
 export const DIRECTIONS = ["outbound", "inbound", "internal"] as const;
 export const DISPOSITIONS = [
   "connected", "voicemail", "no_answer", "wrong_number", "gatekeeper", "not_interested", "callback",
-  "information_requested", "offer_requested",
+  "information_requested", "offer_requested", "do_not_call",
 ] as const;
 export const MEANINGFUL_DISPOSITIONS = new Set(["connected", "callback", "information_requested", "offer_requested"]);
 export const MEANINGFUL_CHANNELS = new Set(["meeting", "tour"]);
 // Any of these ends an automated sequence for the person (a human conversation has happened or must not continue).
 export const EXIT_DISPOSITIONS = new Set([
-  "connected", "callback", "information_requested", "offer_requested", "not_interested", "wrong_number",
+  "connected", "callback", "information_requested", "offer_requested", "not_interested", "wrong_number", "do_not_call",
 ]);
 // Outreach channel -> compliance channel for send-time checks.
 export const COMPLIANCE_CHANNEL: Record<string, string> = { call: "phone", sms: "sms", email: "email" };
@@ -124,3 +124,50 @@ export const sequenceEnrollments = pgTable(
   ],
 );
 export type SequenceEnrollment = typeof sequenceEnrollments.$inferSelect;
+
+export const CALL_KINDS = ["call", "callback"] as const;
+export const CALL_STATUSES = ["open", "done", "cancelled"] as const;
+
+/** A call someone is assigned to make: caller, buyer, the listing it is about, and when. Callbacks come first when overdue. */
+export const callAssignments = pgTable(
+  "call_assignments",
+  {
+    ...entity(),
+    caller_id: fk("caller_id", () => users.id),
+    person_id: fk("person_id", () => people.id, { notNull: true, onDelete: "cascade" }),
+    property_id: fk("property_id", () => properties.id),
+    kind: varchar("kind", { length: 10 }).notNull().$defaultFn(() => "call"),
+    status: varchar("status", { length: 12 }).notNull().$defaultFn(() => "open"),
+    due_at: tz("due_at").notNull(),
+    notes: text("notes"),
+    interaction_id: uuid("interaction_id"),
+    completed_at: tz("completed_at"),
+    // 30 day cadence: every touch of one run shares cadence_id; step indexes CADENCE_DAYS.
+    cadence_id: uuid("cadence_id"),
+    cadence_step: integer("cadence_step"),
+    cadence_started_at: tz("cadence_started_at"),
+    template: varchar("template", { length: 20 }),
+    outcome: varchar("outcome", { length: 30 }),
+    // Pause checks (reply, wrong number) only look at what happened after this, so a touch can be resumed.
+    resumed_at: tz("resumed_at"),
+  },
+  (t) => [
+    index("ix_call_assignments_cadence_id").on(t.cadence_id),
+    index("ix_call_assignments_deleted_at").on(t.deleted_at),
+    index("ix_call_assignments_caller_id").on(t.caller_id),
+    index("ix_call_assignments_person_id").on(t.person_id),
+    index("ix_call_assignments_property_id").on(t.property_id),
+    index("ix_call_assignments_status").on(t.status),
+    index("ix_call_assignments_due_at").on(t.due_at),
+  ],
+);
+export type CallAssignment = typeof callAssignments.$inferSelect;
+
+/** Caller scripts, one per key (voicemail, relevance, close_loop, live_pass). Missing keys fall back to built-in text. */
+export const callScripts = pgTable("call_scripts", {
+  ...entity(),
+  key: varchar("key", { length: 20 }).notNull(),
+  subject: varchar("subject", { length: 300 }),
+  body: text("body").notNull(),
+});
+export type CallScript = typeof callScripts.$inferSelect;

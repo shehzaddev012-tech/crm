@@ -13,6 +13,9 @@ import { createHash } from "node:crypto";
 import type { Db } from "../../db";
 import { insert } from "../../db/orm";
 import { aiCalls } from "./schema";
+import { eq } from "drizzle-orm";
+import { HttpError } from "../../core/http";
+import { users } from "../auth/schema";
 
 export interface SourceText {
   document_id: string;
@@ -118,6 +121,11 @@ export async function loggedCall<T>(
     summarize_output?: (r: T) => Record<string, any>;
   },
 ): Promise<T> {
+  // The AI acts for a person only while their AI access is on; it never sees more than they do.
+  if (o.actor_id) {
+    const [u] = await db.select({ ai: users.ai_access }).from(users).where(eq(users.id, o.actor_id));
+    if (u && u.ai === false) throw new HttpError(403, "AI features are switched off for your account");
+  }
   const started = performance.now();
   let status = "ok";
   let error: string | null = null;

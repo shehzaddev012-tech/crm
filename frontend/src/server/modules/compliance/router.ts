@@ -29,6 +29,7 @@ import {
   recordUpsert,
   restrictionIn,
   settingsUpdate,
+  stopChannelIn,
   suppressIn,
 } from "./schemas";
 import * as service from "./service";
@@ -248,6 +249,19 @@ router.post("/compliance/opt-out", async (ctx) => {
     propagated: result.propagated,
     enrollments_exited: result.enrollments_exited,
   };
+});
+
+/** Per channel (calls, texts, emails): the person's numbers or addresses and whether each may be used. */
+router.get("/compliance/people/{person_id}/channels", async (ctx) => {
+  await ctx.require("contacts", "view");
+  return service.personChannels(ctx.db, ctx.uuid("person_id"));
+});
+
+/** Stop one channel only, at the person's request, and clear that channel's queued work. */
+router.post("/compliance/people/{person_id}/stop", async (ctx) => {
+  const user = await canRecordOptOut(ctx);
+  const body = await ctx.body(stopChannelIn);
+  return service.stopChannel(ctx.db, ctx.uuid("person_id"), body.channel, body.source, user);
 });
 
 /** Records consent granted/revoked. Reversing a suppression needs compliance:approve and evidence. */

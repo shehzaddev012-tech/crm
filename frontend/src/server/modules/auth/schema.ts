@@ -1,4 +1,4 @@
-import { boolean, index, jsonb, pgTable, text, uuid, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgTable, text, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
 import { pk, softDelete, timestamps, tz } from "../../db/columns";
 
@@ -50,6 +50,10 @@ export const users = pgTable(
     is_service: boolean("is_service").notNull().$defaultFn(() => false),
     mfa_secret: varchar("mfa_secret", { length: 64 }),
     mfa_enabled: boolean("mfa_enabled").notNull().$defaultFn(() => false),
+    // Record limits: "all" sees every record its role allows; "assigned" sees only its own deals and granted records.
+    record_scope: varchar("record_scope", { length: 12 }).notNull().$defaultFn(() => "all"),
+    // Whether AI features may act for this person. When on, the AI sees exactly what the person sees.
+    ai_access: boolean("ai_access").notNull().$defaultFn(() => true),
     last_login_at: tz("last_login_at"),
     deactivated_at: tz("deactivated_at"),
   },
@@ -88,3 +92,18 @@ export const serviceCredentials = pgTable(
   },
   (t) => [index("ix_service_credentials_user_id").on(t.user_id), index("ix_service_credentials_key_prefix").on(t.key_prefix)],
 );
+
+/** A record shared with a person whose record scope is "assigned". */
+export const recordGrants = pgTable(
+  "record_grants",
+  {
+    id: pk(),
+    user_id: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    entity_type: varchar("entity_type", { length: 20 }).notNull(),
+    entity_id: uuid("entity_id").notNull(),
+    created_at: tz("created_at").notNull().$defaultFn(() => new Date()),
+    created_by_id: uuid("created_by_id"),
+  },
+  (t) => [uniqueIndex("uq_record_grants").on(t.user_id, t.entity_type, t.entity_id)],
+);
+export type RecordGrant = typeof recordGrants.$inferSelect;

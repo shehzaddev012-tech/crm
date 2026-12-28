@@ -19,8 +19,20 @@ import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDateTime, titleCase } from "@/lib/utils";
 
+import { BuyBoxesCard } from "@/features/buybox/api";
+import { BuyerPropertiesCard } from "@/features/buybox/interests";
+import { ChannelsCard } from "@/features/contacts/channels-card";
 import { AffiliationsCard } from "@/features/contacts/affiliations";
-import { ROLE_LABELS, STRENGTH_TONE, usePerson, type Person } from "@/features/contacts/api";
+import {
+  BUYER_AUTHORITY_LABELS,
+  BUYER_FUNDING_LABELS,
+  BUYER_TIMELINE_LABELS,
+  BUYER_TYPE_LABELS,
+  ROLE_LABELS,
+  STRENGTH_TONE,
+  usePerson,
+  type Person,
+} from "@/features/contacts/api";
 import { ContactPointsCard } from "@/features/contacts/contact-points";
 import { ContextPanel } from "@/features/contacts/context-panel";
 import { CompareDialog, MergeHistory } from "@/features/contacts/duplicate-review";
@@ -29,6 +41,42 @@ import { PersonPicker } from "@/features/contacts/pickers";
 import { RelationshipCard } from "@/features/contacts/relationship-card";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
 import { RecordDocuments } from "@/features/documents/record-documents";
+
+function BuyerCard({ p }: { p: Person }) {
+  if (!p.buyer_type && !p.linkedin_url) return null;
+  const missing = [
+    !p.buyer_type && "buyer type",
+    !(p.buyer_authority === "sole" || p.buyer_authority === "shared") && "authority to decide",
+    !(p.buyer_funding === "cash" || p.buyer_funding === "financing_approved") && "funding in place",
+    !(p.buyer_timeline === "within_3_months" || p.buyer_timeline === "3_to_6_months") && "timeline within 6 months",
+  ].filter(Boolean);
+  return (
+    <Card>
+      <CardHeader
+        title="Buyer"
+        actions={p.buyer_type ? <Badge tone={p.buyer_qualified ? "green" : "amber"}>{p.buyer_qualified ? "Qualified" : "Not qualified yet"}</Badge> : undefined}
+      />
+      <CardBody>
+        <FieldGrid cols={3}>
+          <FieldItem label="Buyer type">{p.buyer_type ? BUYER_TYPE_LABELS[p.buyer_type] : null}</FieldItem>
+          <FieldItem label="Authority">{p.buyer_authority ? BUYER_AUTHORITY_LABELS[p.buyer_authority] : null}</FieldItem>
+          <FieldItem label="Funding">{p.buyer_funding ? BUYER_FUNDING_LABELS[p.buyer_funding] : null}</FieldItem>
+          <FieldItem label="Timeline">{p.buyer_timeline ? BUYER_TIMELINE_LABELS[p.buyer_timeline] : null}</FieldItem>
+          <FieldItem label="Lead source">{p.source}</FieldItem>
+          <FieldItem label="LinkedIn">
+            {p.linkedin_url && (
+              <a href={p.linkedin_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                Open profile
+              </a>
+            )}
+          </FieldItem>
+        </FieldGrid>
+        {p.buyer_type && !p.buyer_qualified && missing.length > 0 && <p className="mt-3 text-xs text-ink-3">Still needed to qualify: {missing.join(", ")}.</p>}
+        {p.buyer_qualification_notes && <p className="mt-3 whitespace-pre-wrap border-t border-line pt-3 text-sm text-ink-2">{p.buyer_qualification_notes}</p>}
+      </CardBody>
+    </Card>
+  );
+}
 
 function Profile({ p }: { p: Person }) {
   const prefs = Object.entries(p.contact_preferences ?? {}).filter(([, v]) => v !== null && v !== "" && v !== undefined);
@@ -63,6 +111,10 @@ function Profile({ p }: { p: Person }) {
             {p.notes && <p className="mt-4 whitespace-pre-wrap border-t border-line pt-3 text-sm text-ink-2">{p.notes}</p>}
           </CardBody>
         </Card>
+        <BuyerCard p={p} />
+        <BuyBoxesCard personId={p.id} />
+        <BuyerPropertiesCard personId={p.id} />
+        <ChannelsCard personId={p.id} />
         <ContactPointsCard kind="person" ownerId={p.id} points={p.contact_points} compliance={p.compliance} masked={p.masked} />
         <AffiliationsCard mode="person" ownerId={p.id} items={p.affiliations} />
       </div>
@@ -133,6 +185,7 @@ function PersonDetail({ id }: { id: string }) {
               <Badge key={r} tone="outline">{ROLE_LABELS[r] ?? r}</Badge>
             ))}
             <Badge tone={STRENGTH_TONE[p.relationship_strength] ?? "neutral"} dot>{titleCase(p.relationship_strength)} relationship</Badge>
+            {p.do_not_call_at && <Badge tone="red">Do not call · since {formatDateTime(p.do_not_call_at)}</Badge>}
             {p.masked && (
               <Badge tone="neutral">
                 <Lock className="size-3" /> Contact details masked

@@ -59,6 +59,11 @@ export const opportunities = pgTable(
     closed_price: numericFloat("closed_price", 16, 2),
     closed_on: date("closed_on", { mode: "string" }),
     closed_snapshot: jsonb("closed_snapshot").$type<Record<string, any>>(),
+    // Built from old mail: the purchase is confirmed by a person before the deal can be marked closed.
+    purchase_check_needed: boolean("purchase_check_needed").notNull().$defaultFn(() => false),
+    purchase_confirmed_at: tz("purchase_confirmed_at"),
+    purchase_confirmed_by_id: uuid("purchase_confirmed_by_id"),
+    purchase_confirm_note: text("purchase_confirm_note"),
     // Dead / nurture
     dead_reason: varchar("dead_reason", { length: 40 }),
     dead_notes: text("dead_notes"),

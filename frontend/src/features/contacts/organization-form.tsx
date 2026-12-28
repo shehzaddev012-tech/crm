@@ -24,6 +24,7 @@ function toForm(o?: Organization | null): Record<string, string> {
     legal_name: o?.legal_name ?? "",
     org_type: o?.org_type ?? "other",
     website: o?.website ?? "",
+    linkedin_url: o?.linkedin_url ?? "",
     domain: o?.domain ?? "",
     phone: o?.phone ?? "",
     mailing_address: o?.mailing_address ?? "",
@@ -80,6 +81,7 @@ export function OrganizationFormSheet({
       legal_name: nul(form.legal_name),
       org_type: form.org_type,
       website: nul(form.website),
+      linkedin_url: nul(form.linkedin_url),
       domain: nul(form.domain),
       city: nul(form.city),
       state: nul(form.state),
@@ -160,6 +162,7 @@ export function OrganizationFormSheet({
 
         <Section title="Contact">
           <Field label="Website"><Input {...bind("website")} placeholder="https://" /></Field>
+          <Field label="LinkedIn"><Input {...bind("linkedin_url")} placeholder="https://www.linkedin.com/company/…" /></Field>
           {showSensitive && <Field label="Main phone"><Input {...bind("phone")} /></Field>}
         </Section>
 
