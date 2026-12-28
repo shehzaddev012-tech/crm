@@ -83,61 +83,6 @@ export const DEFAULT_ROLES: RoleSpec[] = [
     approval_limits: { underwriting: 25_000_000, offer: 25_000_000 },
   },
   {
-    key: "analyst",
-    name: "Analyst",
-    description: "Research, data quality and underwriting support.",
-    permissions: {
-      properties: RW, parcels: RW, contacts: RW, ownership: RW, territories: RO, buybox: RO,
-      pipeline: RW, outreach: RW, compliance: RO, tasks: RW, imports: RW, search: RW, dashboard: RO,
-      signals: RW, scoring: RO, reactivation: RO, comps: RW, underwriting: RW, documents: RW, offers: RO,
-      contracts: RO, leases: RW, debt: RO, assets: RO, map: RO, reports: RO,
-    },
-    approval_limits: {},
-  },
-  {
-    key: "asset_manager",
-    name: "Asset Manager",
-    description: "Operates owned assets and portfolio performance.",
-    permissions: {
-      properties: RW, parcels: RW, contacts: RW, ownership: RO, territories: RO, pipeline: RO,
-      outreach: RW, tasks: RW, search: RW, dashboard: RO,
-      assets: ALL, leases: ALL, receivables: [...RW, "approve"], debt: ALL, dispositions: ALL,
-      maintenance: [...RW, "approve"], operations: [...RW, "approve"], investors: RW, comps: RW,
-      underwriting: RO, documents: RW, closing: RO, signals: RO, map: RO, reports: [...RO, "export"],
-    },
-    approval_limits: { capital: 250_000 },
-  },
-  {
-    key: "property_manager",
-    name: "Property Manager",
-    description: "Day-to-day property operations.",
-    permissions: {
-      properties: RO, parcels: RW, contacts: RW, outreach: RW, tasks: RW, search: RW, dashboard: RO,
-      leases: RO, receivables: RW, maintenance: ALL, operations: RW, documents: RW, assets: RO, map: RO,
-    },
-    approval_limits: {},
-  },
-  {
-    key: "transaction_coordinator",
-    name: "Transaction / DD Coordinator",
-    description: "Contracts, critical dates and due diligence.",
-    permissions: {
-      properties: RO, parcels: RO, contacts: RW, pipeline: RW, tasks: ALL, search: RW, dashboard: RO,
-      offers: RO, contracts: ALL, closing: RW, documents: RW, dispositions: RW, underwriting: RO,
-    },
-    approval_limits: {},
-  },
-  {
-    key: "broker",
-    name: "Broker / Agent",
-    description: "Brokerage workflows on permitted shared data and own production.",
-    permissions: {
-      properties: RO, parcels: RO, contacts: RW, ownership: RO, outreach: RW, compliance: RO, tasks: RW,
-      search: RW, dashboard: RO, comps: RO, brokerage: RW, dealroom: RW, commissions: RO, documents: RW, map: RO,
-    },
-    approval_limits: {},
-  },
-  {
     key: "capital_partner",
     name: "Capital Partner",
     description: "Read-only access to own assets and capital accounts.",
