@@ -45,6 +45,7 @@ import { router as r24 } from "./modules/investors/router";
 import { router as r25 } from "./modules/commissions/router";
 import { router as r26 } from "./modules/platform/router";
 import { router as r27 } from "./modules/google/router";
+import { router as r28 } from "./modules/market/router";
 
 export const apiRouter = new Router();
 apiRouter.use(r0);
@@ -75,3 +76,4 @@ apiRouter.use(r24);
 apiRouter.use(r25);
 apiRouter.use(r26);
 apiRouter.use(r27);
+apiRouter.use(r28);

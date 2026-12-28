@@ -28,6 +28,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 function jobs(): Job[] {
   return [
+    { key: "market.scan_mail", everyMinutes: 15, run: async (db, a) => (await import("../modules/market/service")).scanAll(db, a) },
     { key: "google.workbook_sync", everyMinutes: 30, run: async (db, a) => (await import("../modules/google/drive")).syncAll(db, a) },
     { key: "offers.expire", everyMinutes: 15, run: async (db, a) => (await import("../modules/offers/service")).expireDue(db, a) },
     { key: "tasks.escalation", everyMinutes: 60, run: async (db, a) => (await import("../modules/tasks/service")).runEscalations(db, a) },
