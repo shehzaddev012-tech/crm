@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 const field =
   "w-full rounded-md border border-line-strong/80 bg-surface text-sm text-ink placeholder:text-ink-3 shadow-card " +
-  "transition-colors hover:border-line-strong focus:border-accent/60 focus:outline-none focus:ring-[3px] focus:ring-accent/15 " +
+  "transition-colors hover:border-line-strong focus:border-accent/50 focus:shadow-none focus:outline-none focus:ring-[3px] focus:ring-accent/[0.08] " +
   "disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-3 aria-[invalid=true]:border-negative/60";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {

@@ -75,7 +75,7 @@ export function EntityPicker<T extends { id: string }>({
           type="button"
           className={cn(
             "flex h-8 w-full items-center gap-2 rounded-md border border-line-strong/80 bg-surface px-2.5 text-left text-sm shadow-card",
-            "hover:border-line-strong focus:border-accent/60 focus:outline-none focus:ring-[3px] focus:ring-accent/15 disabled:bg-subtle",
+            "hover:border-line-strong focus:border-accent/50 focus:shadow-none focus:outline-none focus:ring-[3px] focus:ring-accent/[0.08] disabled:bg-subtle",
             className,
           )}
         >

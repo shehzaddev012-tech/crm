@@ -359,19 +359,19 @@ function PipelineView() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2">
-            <span className="h-0.5 w-6 bg-accent" /> Acquisitions
+            <span className="h-0.5 w-6 rounded-full bg-gradient-to-r from-accent to-brass" /> Acquisitions
           </p>
           <h1 className="mt-3 text-[56px] font-semibold leading-none tracking-[-0.03em] text-ink sm:text-[68px]">Deals</h1>
         </div>
-        <div className="flex items-center gap-3">
-          <HeaderSearch value={url.get("q") ?? ""} onChange={(v) => url.set({ q: v || null })} placeholder="Search deals" className="w-44 sm:w-56" />
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
+          <HeaderSearch value={url.get("q") ?? ""} onChange={(v) => url.set({ q: v || null })} placeholder="Search deals" className="w-full sm:w-56" />
           <div role="group" aria-label="View scope" className="flex rounded-lg border border-line bg-subtle p-0.5">
             {(["mine", "team"] as const).map((s) => (
               <button
                 key={s}
                 aria-pressed={scope === s}
                 onClick={() => setScope(s)}
-                className={cn("rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors", scope === s ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink")}
+                className={cn("whitespace-nowrap rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors", scope === s ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink")}
               >
                 {s === "mine" ? "My work" : "Team"}
               </button>

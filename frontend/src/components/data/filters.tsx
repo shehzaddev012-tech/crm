@@ -37,7 +37,7 @@ export function useDebouncedText(value: string, onChange: (value: string) => voi
 export function HeaderSearch({ value, onChange, placeholder, className }: { value: string; onChange: (value: string) => void; placeholder: string; className?: string }) {
   const [text, setText] = useDebouncedText(value, onChange);
   return (
-    <label className={cn("flex h-10 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm focus-within:border-accent", className)}>
+    <label className={cn("flex h-10 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-[3px] focus-within:ring-accent/[0.08]", className)}>
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}

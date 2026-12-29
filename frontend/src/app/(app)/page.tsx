@@ -222,7 +222,7 @@ export default function HomePage() {
           <h1 className="mt-3 text-[56px] font-semibold leading-none tracking-[-0.03em] text-ink sm:text-[68px]">Home</h1>
         </div>
         <div className="flex items-center gap-3">
-          <label className="flex h-10 w-48 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink-3 focus-within:border-accent sm:w-60">
+          <label className="flex h-10 w-48 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink-3 transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-[3px] focus-within:ring-accent/[0.08] sm:w-60">
             <Search className="size-4 shrink-0" />
             <input
               value={query}
