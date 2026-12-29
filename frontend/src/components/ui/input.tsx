@@ -11,16 +11,18 @@ const field =
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   leading?: ReactNode;
   trailing?: ReactNode;
+  /** Classes for the input itself when it has a leading or trailing slot (className then styles the wrapper). */
+  inputClassName?: string;
 }
 
-export const Input = forwardRef<HTMLInputElement, InputProps>(({ className, leading, trailing, ...props }, ref) => {
+export const Input = forwardRef<HTMLInputElement, InputProps>(({ className, leading, trailing, inputClassName, ...props }, ref) => {
   if (!leading && !trailing) {
     return <input ref={ref} className={cn(field, "h-8 px-2.5", className)} {...props} />;
   }
   return (
     <div className={cn("relative flex items-center", className)}>
       {leading && <span className="pointer-events-none absolute left-2.5 flex text-ink-3 [&_svg]:size-4">{leading}</span>}
-      <input ref={ref} className={cn(field, "h-8", leading ? "pl-8" : "pl-2.5", trailing ? "pr-9" : "pr-2.5")} {...props} />
+      <input ref={ref} className={cn(field, "h-8", leading ? "pl-8" : "pl-2.5", trailing ? "pr-9" : "pr-2.5", inputClassName)} {...props} />
       {trailing && <span className="absolute right-2 flex text-ink-3">{trailing}</span>}
     </div>
   );

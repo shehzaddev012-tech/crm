@@ -24,6 +24,9 @@ const config: Config = {
         brass: v("brass"),
         side: v("side"),
         info: { DEFAULT: v("info"), soft: v("info-soft") },
+        // Sign-in page only: electric blue on deep navy.
+        electric: { DEFAULT: "rgb(37 99 235 / <alpha-value>)", deep: "rgb(29 78 216 / <alpha-value>)", light: "rgb(96 165 250 / <alpha-value>)" },
+        navy: { DEFAULT: "rgb(7 12 24 / <alpha-value>)", 2: "rgb(13 22 42 / <alpha-value>)" },
       },
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
@@ -47,6 +50,9 @@ const config: Config = {
         "slide-in": { from: { transform: "translateX(24px)", opacity: "0" }, to: { transform: "none", opacity: "1" } },
         "slide-up": { from: { transform: "translate(-50%, 12px)", opacity: "0" }, to: { transform: "translate(-50%, 0)", opacity: "1" } },
         progress: { "0%": { transform: "translateX(-100%)" }, "100%": { transform: "translateX(250%)" } },
+        rise: { from: { opacity: "0", transform: "translateY(14px)" }, to: { opacity: "1", transform: "none" } },
+        drift: { "0%, 100%": { transform: "translate3d(0, 0, 0) scale(1)" }, "50%": { transform: "translate3d(3%, -4%, 0) scale(1.08)" } },
+        shake: { "0%, 100%": { transform: "none" }, "25%": { transform: "translateX(-4px)" }, "75%": { transform: "translateX(4px)" } },
       },
       animation: {
         "fade-in": "fade-in 120ms ease-out",
@@ -54,6 +60,9 @@ const config: Config = {
         "slide-in": "slide-in 180ms cubic-bezier(0.16, 1, 0.3, 1)",
         "slide-up": "slide-up 180ms cubic-bezier(0.16, 1, 0.3, 1)",
         progress: "progress 1.1s ease-in-out infinite",
+        rise: "rise 640ms cubic-bezier(0.16, 1, 0.3, 1) both",
+        drift: "drift 18s ease-in-out infinite",
+        shake: "shake 280ms ease-in-out",
       },
     },
   },
