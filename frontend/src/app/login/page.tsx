@@ -31,7 +31,7 @@ const FEATURES = [
 
 /** Tall, soft fields for the sign-in card, with the login's blue focus ring. */
 const fieldInput =
-  "h-12 rounded-xl border-slate-200 bg-slate-50/60 text-[15px] text-slate-900 shadow-[inset_0_1px_1px_rgb(15_23_42/0.03)] transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-slate-400 hover:border-slate-300 hover:bg-white focus:border-electric focus:bg-white focus:ring-4 focus:ring-electric/15";
+  "h-12 rounded-xl border-slate-200 bg-slate-50/60 text-[15px] text-slate-900 shadow-[inset_0_1px_1px_rgb(15_23_42/0.03)] transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-slate-400 hover:border-slate-300 hover:bg-white focus:border-electric/50 focus:bg-white focus:shadow-none focus:ring-[3px] focus:ring-electric/[0.08]";
 
 const primaryButton =
   "group relative h-12 w-full overflow-hidden rounded-xl border-0 bg-gradient-to-b from-[rgb(59_130_246)] to-electric-deep text-[15px] font-semibold tracking-[-0.005em] text-white shadow-[0_1px_0_rgb(255_255_255/0.25)_inset,0_10px_24px_-10px_rgb(37_99_235/0.8),0_2px_4px_rgb(29_78_216/0.25)] transition-[box-shadow,transform,filter] duration-200 hover:brightness-110 hover:shadow-[0_1px_0_rgb(255_255_255/0.25)_inset,0_14px_30px_-10px_rgb(37_99_235/0.9),0_2px_4px_rgb(29_78_216/0.3)] active:translate-y-px active:brightness-95 disabled:shadow-none [&_svg]:size-[18px]";
