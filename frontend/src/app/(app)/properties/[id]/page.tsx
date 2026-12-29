@@ -225,7 +225,7 @@ function PropertyDetail({ id }: { id: string }) {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[34px] font-semibold leading-tight tracking-tight text-ink">{propertyTitle(p)}</h1>
+          <h1 className="break-words motion-safe:animate-page-in text-[34px] font-semibold leading-tight tracking-tight text-ink">{propertyTitle(p)}</h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-2">
             <MapPin className="size-4 text-ink-3" /> {place}
           </p>
@@ -239,13 +239,13 @@ function PropertyDetail({ id }: { id: string }) {
       </div>
       <PropertySheet open={editing} onOpenChange={setEditing} property={p} />
 
-      <nav className="-mb-px mt-5 flex gap-6 border-b border-line" aria-label="Property sections">
+      <nav className="scrollbar-none mt-5 flex gap-6 overflow-x-auto shadow-[inset_0_-1px_0_rgb(var(--line))]" aria-label="Property sections">
         {TABS.map((t) => (
           <button
             key={t.value}
             onClick={() => url.set({ tab: t.value === "overview" ? null : t.value })}
             aria-current={tab === t.value ? "page" : undefined}
-            className={cn("border-b-2 pb-2.5 text-[15px] font-medium transition-colors", tab === t.value ? "border-accent text-accent" : "border-transparent text-ink-2 hover:text-ink")}
+            className={cn("shrink-0 whitespace-nowrap border-b-2 pb-2.5 text-[15px] font-medium transition-colors", tab === t.value ? "border-accent text-accent" : "border-transparent text-ink-2 hover:text-ink")}
           >
             {t.label}
           </button>

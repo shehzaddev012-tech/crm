@@ -39,7 +39,6 @@
     @apply bg-canvas text-ink text-sm;
     background-image: radial-gradient(1200px 520px at 100% -10%, rgb(37 99 235 / 0.05), transparent 70%),
       radial-gradient(900px 480px at -10% 110%, rgb(96 165 250 / 0.05), transparent 70%);
-    background-attachment: fixed;
   }
 
   ::selection {
@@ -75,6 +74,14 @@
     .grid.grid-cols-1 > [class*="col-span-"]:not([class*=":col-span-"]) {
       grid-column: 1 / -1;
     }
+  }
+
+  /* Horizontal tab bars scroll on narrow screens without showing a scrollbar. */
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
   }
 
   .tabular {

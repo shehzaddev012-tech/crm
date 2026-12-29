@@ -67,14 +67,14 @@ export function Tabs({ value, onValueChange, children, className }: { value: str
 
 export function TabList({ tabs, className }: { tabs: { value: string; label: ReactNode; count?: number }[]; className?: string }) {
   return (
-    <T.List className={cn("flex gap-5 border-b border-line", className)}>
+    <T.List className={cn("scrollbar-none flex gap-5 overflow-x-auto shadow-[inset_0_-1px_0_rgb(var(--line))]", className)}>
       {tabs.map((t) => (
         <T.Trigger
           key={t.value}
           value={t.value}
           className={cn(
-            "group relative -mb-px flex h-10 items-center gap-1.5 border-b-2 border-transparent text-sm font-medium text-ink-3 transition-colors",
-            "hover:text-ink data-[state=active]:border-accent data-[state=active]:text-ink",
+            "group relative flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent text-sm font-medium text-ink-3 transition-colors",
+            "hover:text-ink data-[state=active]:border-accent data-[state=active]:text-accent-ink",
           )}
         >
           {t.label}

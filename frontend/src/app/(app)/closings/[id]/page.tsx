@@ -159,7 +159,7 @@ function ClosingDetail({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={c.status} />
           </div>
-          <h1 className="mt-3 text-[40px] font-semibold leading-tight tracking-tight text-ink">{title}</h1>
+          <h1 className="break-words motion-safe:animate-page-in mt-3 text-[40px] font-semibold leading-tight tracking-tight text-ink">{title}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-2">
             {c.property_label ? (
               c.property_id ? (
@@ -192,18 +192,18 @@ function ClosingDetail({ id }: { id: string }) {
         </div>
       </div>
 
-      <dl className="mt-6 grid grid-cols-1 divide-y divide-line border-y border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <div className="py-4 sm:pr-6">
+      <dl className="mt-6 grid grid-cols-1 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-card motion-safe:animate-page-in sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="px-5 py-4">
           <dt className="text-xs text-ink-3">{c.status === "completed" ? "Closing date" : "Scheduled closing"}</dt>
           <dd className={`mt-1 text-2xl font-semibold tabular ${c.status === "open" && isOverdue(c.scheduled_closing_on) ? "text-negative" : "text-ink"}`}>
             {formatDate(c.closed_on ?? c.scheduled_closing_on) || "Not set"}
           </dd>
         </div>
-        <div className="py-4 sm:px-6">
+        <div className="px-5 py-4">
           <dt className="text-xs text-ink-3">{c.status === "completed" ? "Final purchase price" : "Purchase price"}</dt>
           <dd className="mt-1 text-2xl font-semibold tabular text-ink">{c.purchase_price != null ? formatCurrency(c.purchase_price) : "Not recorded"}</dd>
         </div>
-        <div className="py-4 sm:pl-6">
+        <div className="px-5 py-4">
           <dt className="text-xs text-ink-3">Coordinator</dt>
           <dd className="mt-1 text-2xl font-semibold text-ink">{c.coordinator_name ?? "Unassigned"}</dd>
         </div>

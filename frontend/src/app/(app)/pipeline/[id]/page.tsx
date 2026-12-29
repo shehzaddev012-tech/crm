@@ -313,7 +313,7 @@ function OpportunityDetail({ id }: { id: string }) {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[34px] font-semibold leading-tight tracking-tight text-ink">{o.title}</h1>
+          <h1 className="break-words motion-safe:animate-page-in text-[34px] font-semibold leading-tight tracking-tight text-ink">{o.title}</h1>
           {place && (
             <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-2">
               <MapPin className="size-4 text-ink-3" />
@@ -382,15 +382,15 @@ function OpportunityDetail({ id }: { id: string }) {
         </p>
       )}
 
-      <div className="mt-5 flex items-end justify-between border-b border-line">
-        <nav className="-mb-px flex gap-6" aria-label="Deal sections">
+      <div className="scrollbar-none mt-5 flex items-end justify-between gap-6 overflow-x-auto shadow-[inset_0_-1px_0_rgb(var(--line))]">
+        <nav className="flex shrink-0 gap-6" aria-label="Deal sections">
           {TABS.map((t) => (
             <button
               key={t.value}
               onClick={() => setTab(t.value)}
               aria-current={tab === t.value ? "page" : undefined}
               className={cn(
-                "border-b-2 pb-2.5 text-[15px] font-medium transition-colors",
+                "whitespace-nowrap border-b-2 pb-2.5 text-[15px] font-medium transition-colors",
                 tab === t.value ? "border-accent text-accent" : "border-transparent text-ink-2 hover:text-ink",
               )}
             >
@@ -398,7 +398,7 @@ function OpportunityDetail({ id }: { id: string }) {
             </button>
           ))}
         </nav>
-        <div className="mb-2.5 flex gap-5 text-sm">
+        <div className="mb-2.5 flex shrink-0 gap-5 whitespace-nowrap text-sm">
           {can("documents") && (
             <button onClick={() => setTab("documents")} className={cn("font-medium hover:text-ink", tab === "documents" ? "text-accent" : "text-ink-2")}>
               Documents

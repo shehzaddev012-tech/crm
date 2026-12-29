@@ -49,7 +49,7 @@ export function PageHeader({
               <span className="h-0.5 w-6 rounded-full bg-gradient-to-r from-accent to-brass" /> {kicker}
             </p>
           )}
-          <h1 className="truncate text-[34px] font-semibold leading-[1.05] tracking-[-0.025em] text-ink sm:text-[46px]">{title}</h1>
+          <h1 className="break-words text-[34px] font-semibold sm:truncate leading-[1.05] tracking-[-0.025em] text-ink sm:text-[46px]">{title}</h1>
           {description && <p className="mt-1 text-sm text-ink-2">{description}</p>}
           {meta && <div className="mt-2 flex flex-wrap items-center gap-2">{meta}</div>}
         </div>

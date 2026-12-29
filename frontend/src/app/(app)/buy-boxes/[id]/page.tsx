@@ -52,7 +52,7 @@ function BuyBoxDetail({ id }: { id: string }) {
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[34px] font-semibold leading-tight tracking-tight text-ink">{b.name}</h1>
+          <h1 className="break-words motion-safe:animate-page-in text-[34px] font-semibold leading-tight tracking-tight text-ink">{b.name}</h1>
           <p className="mt-1 text-sm text-ink-2">Buying criteria for {b.buyer_label ?? "a buyer"}</p>
         </div>
         <div className="flex items-center gap-2">

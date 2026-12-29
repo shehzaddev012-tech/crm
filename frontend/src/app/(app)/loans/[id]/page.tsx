@@ -69,7 +69,7 @@ function LoanDetail({ id }: { id: string }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <StatusBadge status={loan.status} />
-          <h1 className="mt-3 text-[34px] font-semibold leading-tight tracking-tight text-ink">{loan.label}</h1>
+          <h1 className="break-words motion-safe:animate-page-in mt-3 text-[34px] font-semibold leading-tight tracking-tight text-ink">{loan.label}</h1>
           <p className="mt-1 text-sm text-ink-2">{loan.property_label ?? "No property linked"}</p>
         </div>
         <div className="flex items-center gap-2">

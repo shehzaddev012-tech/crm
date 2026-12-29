@@ -77,7 +77,7 @@ function RequestDetail({ id }: { id: string }) {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[34px] font-semibold leading-tight tracking-tight text-ink">{r.title}</h1>
+          <h1 className="break-words motion-safe:animate-page-in text-[34px] font-semibold leading-tight tracking-tight text-ink">{r.title}</h1>
           <p className="mt-1 text-sm text-ink-2">
             {r.property_id ? (
               <Link href={`/properties/${r.property_id}`} className="hover:text-accent hover:underline">
