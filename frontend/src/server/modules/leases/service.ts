@@ -21,7 +21,6 @@ import * as docService from "../documents/service";
 import { spaces } from "../parcels/schema";
 import { getProperty } from "../properties/service";
 import { properties } from "../properties/schema";
-import { charges } from "../receivables/schema";
 import {
   guaranties, leaseAmendments, leaseClauses, leaseOptions, leaseRecoveries, leases, MATERIAL_FIELDS,
   OBLIGATION_CATEGORIES, OVERRIDABLE_FIELDS, recoveryReconciliations, rentSteps,
@@ -1337,16 +1336,9 @@ function tenantAmount(r: LeaseRecovery, pool: number, share: number, sf: number,
 }
 
 async function billedRecoveries(db: Db, lease_id: string, year: number): Promise<number | null> {
-  const [r] = await db
-    .select({ total: sql<number>`coalesce(sum(${charges.amount}), 0)` })
-    .from(charges)
-    .where(and(
-      eq(charges.lease_id, lease_id), isNull(charges.deleted_at),
-      sql`${charges.status} not in ('void', 'pending_approval')`,
-      inArray(charges.charge_type, RECOVERY_CHARGE_TYPES),
-      gte(charges.period_start, ymd(year, 1, 1)), lte(charges.period_start, ymd(year, 12, 31)),
-    ));
-  return Number(r?.total ?? 0);
+  // Rent charges are not part of this CRM.
+  void db; void lease_id; void year;
+  return null;
 }
 
 export async function runReconciliation(

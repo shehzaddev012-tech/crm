@@ -15,10 +15,7 @@ import { get as getRow, insert, patch } from "../../db/orm";
 import { users } from "../auth/schema";
 import { annualDebtService } from "../debt/calc";
 import { loanProperties, loans } from "../debt/schema";
-import { capitalPartners, investments } from "../investors/schema";
 import { guaranties, leases, rentSteps } from "../leases/schema";
-import { workOrders } from "../maintenance/schema";
-import { budgetLines, budgets } from "../operations/schema";
 import { properties, type Property } from "../properties/schema";
 import { tasks } from "../tasks/schema";
 import { territories, territoryMembers } from "../territories/schema";
@@ -317,22 +314,9 @@ export interface Stake {
   funded: number;
 }
 
-export async function partnerStakes(db: Db, assetIds: Set<string>): Promise<Record<string, Stake[]> | null> {
-  if (!assetIds.size) return {};
-  const rows = await db
-    .select({ inv: investments, partner: capitalPartners })
-    .from(investments)
-    .innerJoin(capitalPartners, eq(capitalPartners.id, investments.partner_id))
-    .where(inArray(investments.asset_id, [...assetIds]));
-  const out: Record<string, Stake[]> = {};
-  for (const { inv, partner } of rows) {
-    if ((inv as any).deleted_at || (partner as any).deleted_at) continue;
-    (out[inv.asset_id] ??= []).push({
-      partner_id: partner.id, name: partner.name, ownership_pct: Number(inv.ownership_pct || 0),
-      commitment: Number(inv.commitment || 0), funded: Number(inv.funded || 0),
-    });
-  }
-  return out;
+export async function partnerStakes(_db: Db, _assetIds: Set<string>): Promise<Record<string, Stake[]> | null> {
+  // Capital partners are not part of this CRM.
+  return null;
 }
 
 // --------------------------------------------------------------------------- financial aggregation
@@ -839,28 +823,9 @@ export async function deleteFinancial(db: Db, f: AssetFinancial, actor: CurrentU
 export async function budgetLinesFor(
   db: Db, assetId: string, years: Set<number>,
 ): Promise<{ values: Map<string, number>; cats: Map<string, string>; used: string[] }> {
-  const values = new Map<string, number>();
-  const cats = new Map<string, string>();
-  const used: string[] = [];
-  for (const fy of years) {
-    const [budget] = await db
-      .select()
-      .from(budgets)
-      .where(
-        and(eq(budgets.asset_id, assetId), eq(budgets.fiscal_year, fy), eq(budgets.status, "approved"), isNull(budgets.deleted_at)),
-      )
-      .orderBy(desc(budgets.version))
-      .limit(1);
-    if (!budget) continue;
-    used.push(budget.id);
-    for (const line of await db.select().from(budgetLines).where(eq(budgetLines.budget_id, budget.id))) {
-      if ((line as any).deleted_at) continue;
-      const key = mk(line.account, `${String(fy).padStart(4, "0")}-${String(Number(line.month)).padStart(2, "0")}-01`);
-      values.set(key, (values.get(key) ?? 0) + Number(line.amount || 0));
-      if (!cats.has(line.account)) cats.set(line.account, line.category);
-    }
-  }
-  return { values, cats, used };
+  // Budgets are not part of this CRM.
+  void db; void assetId; void years;
+  return { values: new Map(), cats: new Map(), used: [] };
 }
 
 /** Annual UW amounts by account (if the model exposes line items) and summary totals. */
@@ -1499,20 +1464,9 @@ export async function checkConcentration(db: Db): Promise<Record<string, any>[]>
 
 /** Returns [open work orders, overdue work orders] for the property. */
 async function maintenanceBacklog(db: Db, propertyId: string, overdueDays: number): Promise<[number, number] | null> {
-  const found = await db
-    .select()
-    .from(workOrders)
-    .where(and(eq(workOrders.property_id, propertyId), isNull(workOrders.deleted_at)));
-  const closed = new Set(["completed", "closed", "cancelled", "done", "resolved"]);
-  const open = found.filter((w) => !closed.has((w as any).status || "open"));
-  const cutoff = addDays(todayStr(), -overdueDays);
-  let overdue = 0;
-  for (const w of open) {
-    const raw = (w as any).due_on || (w as any).due_at;
-    const due = raw ? isoDate(raw) : null;
-    if (due !== null && due < cutoff) overdue += 1;
-  }
-  return [open.length, overdue];
+  // Work orders are not part of this CRM.
+  void db; void propertyId; void overdueDays;
+  return null;
 }
 
 async function persistentVariance(db: Db, a: Asset, s: Record<string, any>): Promise<string[]> {

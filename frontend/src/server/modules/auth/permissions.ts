@@ -83,14 +83,6 @@ export const DEFAULT_ROLES: RoleSpec[] = [
     approval_limits: { underwriting: 25_000_000, offer: 25_000_000 },
   },
   {
-    key: "capital_partner",
-    name: "Capital Partner",
-    description: "Read-only access to own assets and capital accounts.",
-    // Investor portal: the investors module scopes every query to the partner's own accounts.
-    permissions: { dashboard: RO, investors: RO },
-    approval_limits: {},
-  },
-  {
     key: "service",
     name: "Service Integration",
     description: "Programmatic access; scopes are set per credential.",

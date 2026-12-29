@@ -426,7 +426,6 @@ function money(v: unknown): string {
 }
 
 async function talkingContext(db: Db, person: any, user: CurrentUser) {
-  const { ownershipInterests } = await import("../ownership/schema");
   const { opportunities } = await import("../pipeline/schema");
   const { interactions: interactionsTable } = await import("../outreach/schema");
 
@@ -434,15 +433,6 @@ async function talkingContext(db: Db, person: any, user: CurrentUser) {
   const setdefault = (id: string, v: string) => {
     if (!relation.has(id)) relation.set(id, v);
   };
-  const owned: any[] = await db
-    .select({ property_id: ownershipInterests.property_id })
-    .from(ownershipInterests)
-    .where(and(
-      eq(ownershipInterests.owner_person_id, person.id), isNull(ownershipInterests.deleted_at),
-      isNull(ownershipInterests.effective_to),
-    ))
-    .limit(20);
-  for (const r of owned) setdefault(r.property_id, "owner");
   const oppStage = new Map<string, string>();
   const opps: any[] = await db
     .select({ property_id: opportunities.property_id, stage: opportunities.stage })

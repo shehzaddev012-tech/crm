@@ -24,7 +24,6 @@ interface Job {
   run: (db: Db, actor: CurrentUser) => Promise<unknown>;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 function jobs(): Job[] {
   return [
@@ -35,19 +34,7 @@ function jobs(): Job[] {
     { key: "contracts.critical_dates", everyMinutes: 60, run: async (db, a) => (await import("../modules/contracts/service")).scanCriticalDates(db, a) },
     { key: "debt.scan", everyMinutes: 720, run: async (db, a) => (await import("../modules/debt/service")).scan(db, a) },
     { key: "assets.watchlist", everyMinutes: 720, run: async (db, a) => (await import("../modules/assets/service")).scanWatchlist(db, a) },
-    { key: "operations.scan", everyMinutes: 720, run: async (db, a) => (await import("../modules/operations/service")).runScan(db, a) },
-    { key: "maintenance.pm", everyMinutes: 720, run: async (db, a) => (await import("../modules/maintenance/service")).generatePmWorkOrders(db, a) },
-    {
-      key: "receivables.delinquency",
-      everyMinutes: 720,
-      run: async (db, a) => {
-        const svc = await import("../modules/receivables/service");
-        const { evaluateIn } = await import("../modules/receivables/schemas");
-        return svc.evaluate(db, evaluateIn.parse({}), a);
-      },
-    },
     { key: "commissions.forecast_snapshot", everyMinutes: 1440, run: async (db, a) => (await import("../modules/commissions/service")).ensureSnapshot(db, a) },
-    { key: "investors.report_schedules", everyMinutes: 1440, run: async (db, a) => (await import("../modules/investors/service")).runDueSchedules(db, today(), a) },
     { key: "webhooks.deliver", everyMinutes: 5, run: async (db, a) => (await import("../modules/platform/service")).deliverPending(db, a) },
   ];
 }

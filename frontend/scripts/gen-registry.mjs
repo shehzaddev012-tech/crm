@@ -7,16 +7,16 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "server");
 
 const MODULES = [
-  "auth", "properties", "parcels", "contacts", "ownership", "territories", "buybox", "pipeline", "outreach",
+  "auth", "properties", "parcels", "contacts", "territories", "buybox", "pipeline", "outreach",
   "compliance", "tasks", "imports", "search", "dashboard",
   // Release 2 — Intelligence
   "signals", "scoring", "reactivation", "comps", "underwriting", "documents",
   // Release 3 — Transaction
   "offers", "contracts", "closing",
   // Release 4 — Ownership
-  "assets", "leases", "receivables", "debt", "dispositions",
+  "assets", "leases", "debt", "dispositions",
   // Release 5 — Operations & Brokerage
-  "maintenance", "operations", "investors", "brokerage", "dealroom", "commissions",
+  "brokerage", "dealroom", "commissions",
   // Release 6 — Leverage / platform
   "map", "reports", "platform", "google", "market",
 ];
