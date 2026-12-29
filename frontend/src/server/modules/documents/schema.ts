@@ -18,9 +18,7 @@ export const VALUE_STATUSES = ["pending", "confirmed", "rejected", "edited"];
 export const ACCESS_ACTIONS = ["view", "download", "preview"];
 // Record types a document can be linked to (polymorphic). Any lower_snake type is accepted; these are offered in the UI.
 export const LINK_TYPES = [
-  "property", "person", "organization", "opportunity", "offer", "contract", "closing", "asset", "lease", "loan",
-  "disposition", "work_order", "vendor", "capital_project", "insurance_policy", "capital_partner", "listing",
-  "brokerage_deal", "uw_model",
+  "property", "person", "organization", "opportunity", "offer", "contract", "closing", "loan",
 ];
 
 /** A stored file version. Versions of one logical document share `parent_document_id` (the chain root). */

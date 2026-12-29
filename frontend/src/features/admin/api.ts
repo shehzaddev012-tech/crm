@@ -5,9 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
 export const APPROVAL_KINDS = [
-  { key: "underwriting", label: "Underwriting" },
   { key: "offer", label: "Offers" },
-  { key: "capital", label: "Capital actions" },
 ] as const;
 
 export const USER_STATUSES = ["active", "inactive"] as const;

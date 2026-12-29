@@ -19,9 +19,8 @@ import { useAuth } from "@/lib/auth";
 import { cn, formatDate, formatDateTime, titleCase } from "@/lib/utils";
 
 const ENTITY_TYPES = [
-  "user", "role", "team", "service_credential", "property", "parcel", "person", "organization", "ownership_interest",
-  "territory", "buy_box", "opportunity", "interaction", "compliance_record", "task", "alert", "import_job", "data_source",
-  "data_quality", "saved_view",
+  "user", "role", "team", "service_credential", "property", "person", "organization", "buy_box", "opportunity",
+  "interaction", "compliance_record", "task", "alert", "import_job", "saved_view",
 ];
 
 const ACTIONS = [

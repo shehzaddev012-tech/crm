@@ -38,9 +38,7 @@ export const DOC_CLASS_LABELS: Record<string, string> = {
 };
 
 export const LINK_TYPES = [
-  "property", "person", "organization", "opportunity", "offer", "contract", "closing", "asset", "lease", "loan",
-  "disposition", "work_order", "vendor", "capital_project", "insurance_policy", "capital_partner", "listing",
-  "brokerage_deal", "uw_model",
+  "property", "person", "organization", "opportunity", "offer", "contract", "closing", "loan",
 ] as const;
 
 export const LINK_TYPE_LABELS: Record<string, string> = {
@@ -51,18 +49,7 @@ export const LINK_TYPE_LABELS: Record<string, string> = {
   offer: "Offer",
   contract: "Contract",
   closing: "Closing",
-  asset: "Asset",
-  lease: "Lease",
   loan: "Loan",
-  disposition: "Disposition",
-  work_order: "Work order",
-  vendor: "Vendor",
-  capital_project: "Capital project",
-  insurance_policy: "Insurance policy",
-  capital_partner: "Capital partner",
-  listing: "Listing",
-  brokerage_deal: "Brokerage deal",
-  uw_model: "Underwriting model",
 };
 
 /** Record types that have a searchable picker endpoint. */
@@ -302,10 +289,11 @@ export function formatValue(v: unknown): string {
   return String(v);
 }
 
-/** Signed URLs are API-relative (`/api/v1/documents/download?token=…`); resolve against the API origin. */
+/** Signed URLs are API-relative (`/api/v1/documents/download?token=…`); resolve against the API origin.
+ *  API_URL is itself relative (`/api/v1`) unless NEXT_PUBLIC_API_URL sets an absolute one, so anchor it to this page first. */
 export async function getSignedUrl(id: string, inline = false): Promise<string> {
   const res = await api.get<{ url: string; expires_at: string; inline: boolean }>(`/documents/${id}/signed-url`, { inline });
-  return new URL(res.url, API_URL).toString();
+  return new URL(res.url, new URL(API_URL, window.location.origin)).toString();
 }
 
 /** Download through a short-lived signed link (attachment disposition, so the page does not navigate). */

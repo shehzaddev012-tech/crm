@@ -17,8 +17,7 @@ export const OPEN_DATE_STATUSES = ["proposed", "confirmed", "missed"] as const;
 export const CRITICAL_DATE_SOURCES = ["manual", "rule", "ai"] as const;
 export const DATE_TYPES = [
   "effective", "deposit", "additional_deposit", "feasibility_expiry", "title_objection", "title_cure", "survey",
-  "financing", "estoppel", "snda", "closing", "extension", "post_close", "lease_expiration", "lease_option",
-  "loan_maturity", "rate_cap_expiry", "covenant_test", "offer_response", "other",
+  "financing", "estoppel", "snda", "closing", "extension", "post_close", "offer_response", "other",
 ] as const;
 
 export const DD_STATUSES = ["not_started", "in_progress", "blocked", "complete", "waived"] as const;

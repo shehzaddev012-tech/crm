@@ -5,12 +5,11 @@ import { entity, fk } from "../../db/entity";
 import { users } from "../auth/schema";
 
 export const ROLES = [
-  "owner", "principal", "broker", "agent", "tenant_contact", "vendor_contact", "lender", "attorney",
-  "title_officer", "capital_partner", "other",
+  "owner", "principal", "broker", "agent", "tenant_contact", "lender", "attorney", "title_officer", "other",
 ] as const;
 export const ORG_TYPES = [
   "owner_entity", "llc", "corporation", "partnership", "trust", "brokerage", "lender", "law_firm",
-  "title_company", "tenant", "vendor", "capital_partner", "government", "other",
+  "title_company", "tenant", "government", "other",
 ] as const;
 export const PHONE_TYPES = ["mobile", "landline", "voip", "fax", "unknown"] as const;
 export const STRENGTHS = ["none", "weak", "moderate", "strong"] as const;

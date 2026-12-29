@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 const role = z.enum([
-  "owner", "principal", "broker", "agent", "tenant_contact", "vendor_contact", "lender", "attorney",
-  "title_officer", "capital_partner", "other",
+  "owner", "principal", "broker", "agent", "tenant_contact", "lender", "attorney",
+  "title_officer", "other",
 ]);
 const strength = z.enum(["none", "weak", "moderate", "strong"]);
 const responsiveness = z.enum(["unknown", "low", "medium", "high"]);

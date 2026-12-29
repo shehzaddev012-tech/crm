@@ -11,29 +11,6 @@ export const SATISFIED = ["done", "waived", "not_applicable"];
 export const SOURCE_KINDS = ["equity", "senior_debt", "mezzanine", "seller_financing", "deposit_credit", "other"] as const;
 export const USE_KINDS = ["purchase_price", "closing_costs", "acquisition_fee", "financing_costs", "reserves", "capex", "other"] as const;
 
-export const CATEGORY_LABELS: Record<string, string> = {
-  settlement_statement: "Settlement statement",
-  prorations: "Prorations",
-  insurance: "Insurance",
-  entity_standing: "Entity standing",
-  lender_conditions: "Lender conditions",
-  tenant_notices: "Tenant notices",
-  vendors: "Vendors",
-  utilities: "Utilities",
-  other: "Other",
-};
-
-export const HANDOFF_LABELS: Record<string, string> = {
-  rent_roll: "Rent roll",
-  leases: "Leases",
-  service_contracts: "Service contracts",
-  warranties: "Warranties",
-  keys_access: "Keys & access",
-  utilities: "Utilities",
-  tax_insurance: "Tax & insurance",
-  open_dd_items: "Open DD items",
-};
-
 export interface Blocker {
   key: string;
   label: string;

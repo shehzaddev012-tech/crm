@@ -7,12 +7,11 @@ import { api } from "@/lib/api";
 export type EntityKind = "person" | "organization";
 
 export const ROLES = [
-  "owner", "principal", "broker", "agent", "tenant_contact", "vendor_contact", "lender", "attorney",
-  "title_officer", "capital_partner", "other",
+  "owner", "principal", "broker", "agent", "tenant_contact", "lender", "attorney", "title_officer", "other",
 ] as const;
 export const ORG_TYPES = [
   "owner_entity", "llc", "corporation", "partnership", "trust", "brokerage", "lender", "law_firm",
-  "title_company", "tenant", "vendor", "capital_partner", "government", "other",
+  "title_company", "tenant", "government", "other",
 ] as const;
 export const PHONE_TYPES = ["mobile", "landline", "voip", "fax", "unknown"] as const;
 export const STRENGTHS = ["none", "weak", "moderate", "strong"] as const;
@@ -44,13 +43,12 @@ export interface BuyerFields {
 
 export const ROLE_LABELS: Record<string, string> = {
   owner: "Owner", principal: "Principal", broker: "Broker", agent: "Agent", tenant_contact: "Tenant contact",
-  vendor_contact: "Vendor contact", lender: "Lender", attorney: "Attorney", title_officer: "Title officer",
-  capital_partner: "Capital partner", other: "Other",
+  lender: "Lender", attorney: "Attorney", title_officer: "Title officer", other: "Other",
 };
 export const ORG_TYPE_LABELS: Record<string, string> = {
   owner_entity: "Owner entity", llc: "LLC", corporation: "Corporation", partnership: "Partnership", trust: "Trust",
   brokerage: "Brokerage", lender: "Lender", law_firm: "Law firm", title_company: "Title company", tenant: "Tenant",
-  vendor: "Vendor", capital_partner: "Capital partner", government: "Government", other: "Other",
+  government: "Government", other: "Other",
 };
 
 export const STRENGTH_TONE: Record<string, "neutral" | "amber" | "blue" | "green"> = {

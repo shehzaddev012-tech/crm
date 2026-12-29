@@ -38,27 +38,8 @@ export const DATE_TYPE_LABELS: Record<string, string> = {
   closing: "Closing",
   extension: "Extension",
   post_close: "Post-close",
-  lease_expiration: "Lease expiration",
-  lease_option: "Lease option",
-  loan_maturity: "Loan maturity",
-  rate_cap_expiry: "Rate cap expiry",
-  covenant_test: "Covenant test",
   offer_response: "Offer response",
   other: "Other",
-};
-
-export const RELATED_TYPE_LABELS: Record<string, string> = {
-  contract: "Contract",
-  lease: "Lease",
-  loan: "Loan",
-  offer: "Offer",
-  opportunity: "Opportunity",
-  disposition: "Disposition",
-  closing: "Closing",
-  asset: "Asset",
-  property: "Property",
-  insurance_policy: "Insurance",
-  listing: "Listing",
 };
 
 /** Route for the record a critical date belongs to (falls back to the property). */
