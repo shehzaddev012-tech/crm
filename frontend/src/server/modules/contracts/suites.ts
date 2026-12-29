@@ -2,15 +2,13 @@
  * Status per property, document and suite. A document needed from every suite (estoppels, SNDAs, or any checklist item
  * split by suite) stays open until each suite's copy is in: 8 of 9 estoppels received leaves one suite open.
  */
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 
 import * as audit from "../../common/audit";
 import type { CurrentUser } from "../../core/deps";
 import { HttpError } from "../../core/http";
 import type { Db } from "../../db";
 import { insert, patch } from "../../db/orm";
-import { leases } from "../leases/schema";
-import { spaces } from "../parcels/schema";
 import { DD_DONE, ddItems, estoppels, type Contract, type DDItem } from "./schema";
 
 const ESTOPPEL_DONE = new Set(["received", "approved", "waived"]);
@@ -30,17 +28,11 @@ export async function documentStatus(db: Db, c: Contract) {
     groups.set(k, g);
   }
   const es = await db.select().from(estoppels).where(and(eq(estoppels.contract_id, c.id), isNull(estoppels.deleted_at)));
-  const leaseIds = es.map((e) => e.lease_id).filter((x): x is string => !!x);
-  const suiteOf = new Map<string, string>();
-  if (leaseIds.length) {
-    const rows = await db.select({ id: leases.id, suite: spaces.suite }).from(leases).leftJoin(spaces, eq(spaces.id, leases.space_id)).where(inArray(leases.id, leaseIds));
-    for (const r of rows) if (r.suite) suiteOf.set(r.id, r.suite);
-  }
   for (const e of es) {
     const src = e.kind === "snda" ? "snda" : "estoppel";
     const k = `${src}`;
     const g = groups.get(k) ?? { document: src === "snda" ? "SNDA" : "Estoppel", source: src, total: 0, done: 0, complete: false, open: [], parts: [] };
-    g.parts.push({ id: e.id, suite: e.lease_id ? suiteOf.get(e.lease_id) ?? null : null, tenant: e.tenant_name, status: e.status, done: ESTOPPEL_DONE.has(e.status) });
+    g.parts.push({ id: e.id, suite: null, tenant: e.tenant_name, status: e.status, done: ESTOPPEL_DONE.has(e.status) });
     groups.set(k, g);
   }
   const documents = [...groups.values()].map((g) => {
@@ -71,12 +63,13 @@ export async function documentStatus(db: Db, c: Contract) {
 export async function splitBySuite(db: Db, c: Contract, item: DDItem, suites: string[] | undefined, actor: CurrentUser) {
   if (item.contract_id !== c.id) throw new HttpError(404, "Checklist item not found");
   let list = (suites ?? []).map((s) => s.trim()).filter(Boolean);
-  if (!list.length && c.property_id) {
-    const rows = await db.select({ suite: spaces.suite }).from(spaces).where(and(eq(spaces.property_id, c.property_id), isNull(spaces.deleted_at))).orderBy(asc(spaces.suite));
-    list = rows.map((r) => r.suite);
+  if (!list.length) {
+    // The suites already used on this checklist.
+    const rows = await db.selectDistinct({ suite: ddItems.suite }).from(ddItems).where(and(eq(ddItems.contract_id, c.id), isNull(ddItems.deleted_at))).orderBy(asc(ddItems.suite));
+    list = rows.map((r) => r.suite).filter((s): s is string => !!s);
   }
   list = [...new Set(list)];
-  if (list.length < 2) throw new HttpError(422, "Give at least two suites (or add the property's suites first)");
+  if (list.length < 2) throw new HttpError(422, "Give at least two suites (or split another item by suite first)");
   const existing = await db
     .select({ suite: ddItems.suite, title: ddItems.title })
     .from(ddItems)

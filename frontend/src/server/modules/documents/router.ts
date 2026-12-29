@@ -8,7 +8,6 @@ import { z } from "zod";
 import { applySort, page, paginate } from "../../common/query";
 import { created, HttpError, noContent, status } from "../../core/http";
 import { Ctx, Router } from "../../core/router";
-import * as ai from "./ai";
 import * as matching from "./matching";
 import {
   ACCESS_ACTIONS, DOC_CLASSES, EXTRACTION_STATUSES, LINK_TYPES, VALUE_STATUSES, aiCalls, documents, extractedValues,
@@ -132,7 +131,7 @@ router.get("/documents/meta", async (ctx) => {
     doc_classes: DOC_CLASSES, link_types: LINK_TYPES, extraction_statuses: EXTRACTION_STATUSES,
     value_statuses: VALUE_STATUSES, access_actions: ACCESS_ACTIONS,
     max_upload_mb: Math.floor(service.MAX_UPLOAD_BYTES / (1024 * 1024)), inline_types: [...service.INLINE_MIME].sort(),
-    schemas: service.allSchemas(), property_fields: [...service.PROPERTY_APPLICABLE].sort(), ai: ai.providerStatus(),
+    schemas: service.allSchemas(), property_fields: [...service.PROPERTY_APPLICABLE].sort(), ai: service.aiStatus(),
   };
 });
 

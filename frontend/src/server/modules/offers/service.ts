@@ -30,7 +30,6 @@ import { opportunities } from "../pipeline/schema";
 import * as pipeline from "../pipeline/service";
 import { properties } from "../properties/schema";
 import { createTask, raiseAlert } from "../tasks/service";
-import { getApproved } from "../underwriting/service";
 import { TERM_FIELDS, offerApprovals, offerSettings, offers, type Offer, type OfferSettings } from "./schema";
 import type {
   ApprovalIn, CounterIn, OfferCreate, OfferSettingsIn, OfferTerms, RespondIn, SendIn, TermDelta, WinningPriceIn,
@@ -114,8 +113,9 @@ async function opportunity(db: Db, opportunityId: string): Promise<Row> {
 
 /** The approved model, or null for an offer made without one (a quick LOI from the deal). */
 async function approvedModel(db: Db, modelId: string | null | undefined): Promise<Row | null> {
-  if (!modelId) return null;
-  return (await getApproved(db, modelId)) as Row;
+  void db;
+  if (modelId) throw new HttpError(422, "Underwriting models are not part of this CRM");
+  return null;
 }
 
 /** Model-derived fields stored on an offer version. */

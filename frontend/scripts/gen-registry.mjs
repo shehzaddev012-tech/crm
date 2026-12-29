@@ -7,18 +7,18 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "server");
 
 const MODULES = [
-  "auth", "properties", "parcels", "contacts", "territories", "buybox", "pipeline", "outreach",
+  "auth", "properties", "contacts", "buybox", "pipeline", "outreach",
   "compliance", "tasks", "imports", "search", "dashboard",
   // Release 2 — Intelligence
-  "signals", "scoring", "reactivation", "comps", "underwriting", "documents",
+  "signals", "scoring", "reactivation", "documents",
   // Release 3 — Transaction
   "offers", "contracts", "closing",
   // Release 4 — Ownership
-  "assets", "leases", "debt", "dispositions",
+  "debt", "dispositions",
   // Release 5 — Operations & Brokerage
   "brokerage", "dealroom", "commissions",
   // Release 6 — Leverage / platform
-  "map", "reports", "platform", "google", "market",
+  "map", "reports", "google", "market",
 ];
 
 const routers = MODULES.filter((m) => existsSync(join(root, "modules", m, "router.ts")));

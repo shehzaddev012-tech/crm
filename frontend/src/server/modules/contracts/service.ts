@@ -2317,41 +2317,6 @@ function discrepancySig(list: Row[]): string {
   return createHash("sha1").update(repr).digest("hex").slice(0, 12);
 }
 
-/** Fills expected values from the leases module when a lease is linked (guarded: module may be absent). */
-async function prefillFromLease(db: Db, e: Estoppel): Promise<void> {
-  if (!e.lease_id) return;
-  let leaseSchema: any;
-  try {
-    leaseSchema = await import("../leases/schema");
-  } catch {
-    return;
-  }
-  const { leases, rentSteps } = leaseSchema;
-  if (!leases) return;
-  const [lease] = await db.select().from(leases).where(eq(leases.id, e.lease_id)).limit(1);
-  if (!lease) return;
-  const set: Row = {};
-  if (e.expected_expiration_on === null || e.expected_expiration_on === undefined) {
-    set.expected_expiration_on = lease.expiration_on ?? null;
-  }
-  if ((e.expected_monthly_rent === null || e.expected_monthly_rent === undefined) && rentSteps) {
-    const t = today();
-    const [step] = await db
-      .select()
-      .from(rentSteps)
-      .where(and(eq(rentSteps.lease_id, e.lease_id), lte(rentSteps.start_on, t), or(sql`${rentSteps.end_on} is null`, gte(rentSteps.end_on, t))))
-      .orderBy(desc(rentSteps.start_on))
-      .limit(1);
-    if (step) {
-      const monthly = step.monthly_rent;
-      const annual = step.annual_rent;
-      set.expected_monthly_rent = monthly !== null && monthly !== undefined ? monthly : annual ? Math.round((annual / 12) * 100) / 100 : null;
-    }
-  }
-  if (!e.tenant_name && lease.tenant_name) set.tenant_name = lease.tenant_name;
-  if (Object.keys(set).length) await patch(db, estoppels, e, set as never);
-}
-
 async function refreshDiscrepancies(db: Db, e: Estoppel, c: Contract): Promise<void> {
   const { raiseAlert } = await import("../tasks/service");
   const found = detectDiscrepancies(e);
@@ -2398,7 +2363,6 @@ export async function createEstoppel(db: Db, c: Contract, data: EstoppelCreate, 
     ...values, contract_id: c.id, property_id: c.property_id, discrepancies: [], has_discrepancy: false,
     created_by_id: actor.id, updated_by_id: actor.id,
   } as never);
-  await prefillFromLease(db, e);
   await refreshDiscrepancies(db, e, c);
   await audit.record(db, {
     actor, action: "estoppel.created", entity_type: "estoppel", entity_id: e.id, summary: `${e.kind}: ${e.tenant_name}`,
@@ -2414,7 +2378,6 @@ export async function updateEstoppel(db: Db, e: Estoppel, data: EstoppelUpdate, 
   estoppelDefaults(values, e);
   const changes = await apply(db, estoppels, e, values);
   if (!Object.keys(changes).length) return e;
-  if ("lease_id" in changes) await prefillFromLease(db, e);
   await refreshDiscrepancies(db, e, c);
   if (e.status === "approved" && e.has_discrepancy && !e.discrepancy_resolved_at) {
     throw new HttpError(409, "Resolve the reported discrepancies before approving");

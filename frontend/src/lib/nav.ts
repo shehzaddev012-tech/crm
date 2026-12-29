@@ -2,22 +2,16 @@ import {
   Activity,
   BookUser,
   Building2,
-  CalendarClock,
-  CheckSquare,
   ClipboardCheck,
-  Calculator,
   FileSignature,
   FileText,
   GitBranch,
-  Home,
   KeyRound,
   Landmark,
   List,
   FolderOpen,
-  Percent,
   Phone,
   PhoneOff,
-  Plug,
   ScrollText,
   Radar,
   MailOpen,
@@ -120,7 +114,6 @@ export const SECTIONS: NavSection[] = [
 
 export const ADMIN_ITEMS: NavItem[] = [
   { label: "Team", href: "/admin/users", icon: Users, module: "users" },
-  { label: "Integrations", href: "/admin/platform", icon: Plug, module: "platform" },
 ];
 
 export interface NavGroup {

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, ChevronLeft, Pencil, RefreshCw } from "lucide-react";
+import { CheckCircle2, ChevronLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/data/page";
 import { RecordTimeline } from "@/components/data/timeline";
 import { RecordInteractions } from "@/features/outreach/record-interactions";
 import { RecordDocuments } from "@/features/documents/record-documents";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, Sheet } from "@/components/ui/dialog";
@@ -100,7 +100,7 @@ function CompleteDialog({ c, open, onOpenChange }: { c: Closing; open: boolean; 
                 { closed_on: closedOn, purchase_price: toNumber(price), note: note || null },
                 {
                   onSuccess: (r) => {
-                    toast.success(r.asset_pending ? "Closed. Asset record still pending." : "Property closed");
+                    toast.success("Property closed");
                     onOpenChange(false);
                   },
                   onError: (e) => toast.error(errorMessage(e)),
@@ -128,7 +128,6 @@ function ClosingDetail({ id }: { id: string }) {
   const { data: c, isLoading, error } = useClosing(id);
   const [editing, setEditing] = useState(false);
   const [completing, setCompleting] = useState(false);
-  const retry = useClosingMutation(id, () => api.post<Closing>(`/closings/${id}/retry-asset`));
   const reopen = useClosingMutation(id, () => api.post<Closing>(`/closings/${id}/reopen`));
   const [reopening, setReopening] = useState(false);
   const tab = url.get("tab") ?? "documents";
@@ -159,7 +158,6 @@ function ClosingDetail({ id }: { id: string }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={c.status} />
-            {c.asset_pending && <Badge tone="amber">Asset pending</Badge>}
           </div>
           <h1 className="mt-3 text-[40px] font-semibold leading-tight tracking-tight text-ink">{title}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-2">
@@ -182,11 +180,6 @@ function ClosingDetail({ id }: { id: string }) {
           )}
           {can("closing", "edit") && (
             <Button onClick={() => setEditing(true)}><Pencil /> Edit</Button>
-          )}
-          {c.asset_pending && can("closing", "edit") && (
-            <Button loading={retry.isPending} onClick={() => retry.mutate(undefined, { onSuccess: (r) => toast[r.asset_pending ? "error" : "success"](r.asset_pending ? `Still pending: ${r.asset_error ?? "unknown error"}` : "Asset created"), onError: (e) => toast.error(errorMessage(e)) })}>
-              <RefreshCw /> Retry asset conversion
-            </Button>
           )}
           {c.status === "completed" && can("closing", "approve") && (
             <Button onClick={() => setReopening(true)}>Reopen property</Button>
@@ -217,9 +210,6 @@ function ClosingDetail({ id }: { id: string }) {
       </dl>
 
       {c.notes && <p className="mt-4 whitespace-pre-wrap text-sm text-ink-2">{c.notes}</p>}
-      {c.asset_pending && (
-        <p className="mt-4 flex items-center gap-2 text-sm text-caution"><AlertTriangle className="size-4" /> {c.asset_error ?? "The asset record could not be created."}</p>
-      )}
 
       <div className="h-6" />
 

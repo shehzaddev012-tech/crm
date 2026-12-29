@@ -10,7 +10,7 @@ import { HttpError } from "../../core/http";
 import { createToken, decodeToken } from "../../core/security";
 import type { Db } from "../../db";
 import { insert, patch } from "../../db/orm";
-import { decryptJson, encryptJson } from "../platform/service";
+import { decryptJson, encryptJson } from "../../common/crypto";
 import { googleAccounts, type GoogleAccount } from "./schema";
 
 export const SCOPES = [

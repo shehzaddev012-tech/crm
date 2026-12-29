@@ -1,11 +1,10 @@
 import {
-  boolean, date, doublePrecision, index, integer, jsonb, pgTable, text, unique, uuid, varchar, type AnyPgColumn,
+  date, doublePrecision, index, integer, jsonb, pgTable, text, unique, uuid, varchar, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 import { numericFloat, pk, tz } from "../../db/columns";
 import { entity, fk } from "../../db/entity";
 import { users } from "../auth/schema";
-import { assets } from "../assets/schema";
 import { organizations } from "../contacts/schema";
 import { properties } from "../properties/schema";
 
@@ -19,20 +18,6 @@ export const LOAN_TYPES = [
 export const RATE_TYPES = ["fixed", "floating"] as const;
 export const RECOURSE_TYPES = ["non_recourse", "partial", "full"] as const;
 export const PREPAYMENT_TYPES = ["none", "open", "lockout", "yield_maintenance", "defeasance", "step_down"] as const;
-export const COVENANT_KINDS = ["dscr", "debt_yield", "ltv", "occupancy", "net_worth"] as const;
-export const FREQUENCIES = ["monthly", "quarterly", "semiannual", "annual"] as const;
-export const FREQ_MONTHS: Record<string, number> = { monthly: 1, quarterly: 3, semiannual: 6, annual: 12 };
-export const TEST_STATES = ["pass", "watch", "breach", "insufficient_data"] as const;
-// Worst-first ordering used for the denormalised loan covenant_state.
-export const COVENANT_STATE_RANK: Record<string, number> = {
-  breach: 4, projected_breach: 3, watch: 2, pass: 1, insufficient_data: 0, none: -1,
-};
-export const RESERVE_TYPES = ["tax", "insurance", "replacement", "ti_lc", "interest", "capex", "debt_service", "other"] as const;
-export const RESERVE_TXN_KINDS = ["deposit", "release", "adjustment"] as const;
-export const REPORT_TYPES = [
-  "financial_statements", "operating_statement", "rent_roll", "compliance_certificate", "budget",
-  "insurance_certificate", "tax_returns", "other",
-] as const;
 export const EVENT_TYPES = [
   "created", "balance_change", "rate_change", "modification", "status_change", "payoff", "extension", "collateral_change",
 ] as const;
@@ -48,7 +33,7 @@ export const loans = pgTable(
     name: varchar("name", { length: 200 }),
     loan_number: varchar("loan_number", { length: 80 }),
     property_id: fk("property_id", () => properties.id),
-    asset_id: fk("asset_id", () => assets.id),
+    asset_id: uuid("asset_id"),
     lender_organization_id: fk("lender_organization_id", () => organizations.id),
     lender_name: varchar("lender_name", { length: 200 }),
     loan_type: varchar("loan_type", { length: 30 }).notNull().$defaultFn(() => "senior"),
@@ -139,130 +124,6 @@ export const loanEvents = pgTable(
   ],
 );
 export type LoanEvent = typeof loanEvents.$inferSelect;
-
-export const covenants = pgTable(
-  "covenants",
-  {
-    ...entity(),
-    loan_id: fkReq("loan_id", () => loans.id),
-    kind: varchar("kind", { length: 20 }).notNull(),
-    label: varchar("label", { length: 160 }),
-    operator: varchar("operator", { length: 4 }).notNull().$defaultFn(() => "min"), // min: value >= threshold; max: value <= threshold
-    threshold: doublePrecision("threshold").notNull(),
-    watch_threshold: doublePrecision("watch_threshold"),
-    frequency: varchar("frequency", { length: 12 }).notNull().$defaultFn(() => "quarterly"),
-    next_test_on: date("next_test_on", { mode: "string" }),
-    cure_period_days: integer("cure_period_days"),
-    is_active: boolean("is_active").notNull().$defaultFn(() => true),
-    last_state: varchar("last_state", { length: 20 }),
-    last_projected_state: varchar("last_projected_state", { length: 20 }),
-    notes: text("notes"),
-  },
-  (t) => [
-    index("ix_covenants_deleted_at").on(t.deleted_at),
-    index("ix_covenants_loan_id").on(t.loan_id),
-    index("ix_covenants_kind").on(t.kind),
-    index("ix_covenants_next_test_on").on(t.next_test_on),
-  ],
-);
-export type Covenant = typeof covenants.$inferSelect;
-
-/** One scheduled or manual test; full history retained. */
-export const covenantTests = pgTable(
-  "covenant_tests",
-  {
-    ...entity(),
-    covenant_id: fkReq("covenant_id", () => covenants.id),
-    loan_id: fkReq("loan_id", () => loans.id),
-    test_date: date("test_date", { mode: "string" }).notNull(),
-    period_start: date("period_start", { mode: "string" }),
-    period_end: date("period_end", { mode: "string" }),
-    measured_value: doublePrecision("measured_value"),
-    threshold: doublePrecision("threshold").notNull(),
-    state: varchar("state", { length: 20 }).notNull(),
-    projected_value: doublePrecision("projected_value"),
-    projected_state: varchar("projected_state", { length: 20 }),
-    projected_on: date("projected_on", { mode: "string" }),
-    inputs: jsonb("inputs").$type<Record<string, any>>().notNull().$defaultFn(() => ({})),
-    basis: varchar("basis", { length: 30 }).notNull().$defaultFn(() => "actual_verified"),
-    is_manual: boolean("is_manual").notNull().$defaultFn(() => false),
-    notes: text("notes"),
-  },
-  (t) => [
-    index("ix_covenant_tests_deleted_at").on(t.deleted_at),
-    index("ix_covenant_tests_covenant_id").on(t.covenant_id),
-    index("ix_covenant_tests_loan_id").on(t.loan_id),
-    index("ix_covenant_tests_test_date").on(t.test_date),
-    index("ix_covenant_tests_state").on(t.state),
-  ],
-);
-export type CovenantTest = typeof covenantTests.$inferSelect;
-
-export const loanReserves = pgTable(
-  "loan_reserves",
-  {
-    ...entity(),
-    loan_id: fkReq("loan_id", () => loans.id),
-    reserve_type: varchar("reserve_type", { length: 20 }).notNull().$defaultFn(() => "replacement"),
-    label: varchar("label", { length: 160 }),
-    required_amount: numericFloat("required_amount", 16, 2),
-    monthly_deposit: numericFloat("monthly_deposit", 16, 2),
-    cap_amount: numericFloat("cap_amount", 16, 2),
-    balance: numericFloat("balance", 16, 2).notNull().$defaultFn(() => 0),
-    release_conditions: text("release_conditions"),
-    notes: text("notes"),
-  },
-  (t) => [index("ix_loan_reserves_deleted_at").on(t.deleted_at), index("ix_loan_reserves_loan_id").on(t.loan_id)],
-);
-export type LoanReserve = typeof loanReserves.$inferSelect;
-
-export const reserveTransactions = pgTable(
-  "reserve_transactions",
-  {
-    ...entity(),
-    reserve_id: fkReq("reserve_id", () => loanReserves.id),
-    loan_id: fkReq("loan_id", () => loans.id),
-    kind: varchar("kind", { length: 12 }).notNull(),
-    amount: numericFloat("amount", 16, 2).notNull(),
-    occurred_on: date("occurred_on", { mode: "string" }).notNull(),
-    balance_after: numericFloat("balance_after", 16, 2).notNull(),
-    document_id: uuid("document_id"),
-    memo: text("memo"),
-  },
-  (t) => [
-    index("ix_reserve_transactions_deleted_at").on(t.deleted_at),
-    index("ix_reserve_transactions_reserve_id").on(t.reserve_id),
-    index("ix_reserve_transactions_loan_id").on(t.loan_id),
-    index("ix_reserve_transactions_occurred_on").on(t.occurred_on),
-  ],
-);
-export type ReserveTransaction = typeof reserveTransactions.$inferSelect;
-
-export const lenderReportingObligations = pgTable(
-  "lender_reporting_obligations",
-  {
-    ...entity(),
-    loan_id: fkReq("loan_id", () => loans.id),
-    report_type: varchar("report_type", { length: 30 }).notNull(),
-    label: varchar("label", { length: 160 }),
-    frequency: varchar("frequency", { length: 12 }).notNull().$defaultFn(() => "quarterly"),
-    days_after_period: integer("days_after_period").notNull().$defaultFn(() => 45),
-    next_due_on: date("next_due_on", { mode: "string" }),
-    owner_id: fk("owner_id", () => users.id),
-    is_active: boolean("is_active").notNull().$defaultFn(() => true),
-    last_submitted_on: date("last_submitted_on", { mode: "string" }),
-    critical_date_id: uuid("critical_date_id"),
-    task_id: uuid("task_id"),
-    notes: text("notes"),
-  },
-  (t) => [
-    index("ix_lender_reporting_obligations_deleted_at").on(t.deleted_at),
-    index("ix_lender_reporting_obligations_loan_id").on(t.loan_id),
-    index("ix_lender_reporting_obligations_next_due_on").on(t.next_due_on),
-    index("ix_lender_reporting_obligations_owner_id").on(t.owner_id),
-  ],
-);
-export type LenderReportingObligation = typeof lenderReportingObligations.$inferSelect;
 
 /** Configurable lead times and current market terms (one JSON document per key). */
 export const debtSettings = pgTable(

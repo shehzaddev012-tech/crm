@@ -163,12 +163,6 @@ router.post("/closings/{closing_id}/reopen", async (ctx) => {
   return service.toOut(ctx.db, c);
 });
 
-router.post("/closings/{closing_id}/retry-asset", async (ctx) => {
-  const user = await ctx.require("closing", "edit");
-  const c = await service.retryAsset(ctx.db, await service.get(ctx.db, ctx.uuid("closing_id")), user);
-  return service.toOut(ctx.db, c);
-});
-
 router.get("/closings/{closing_id}/snapshot", async (ctx) => {
   await ctx.require("closing", "view");
   const closing_id = ctx.uuid("closing_id");
@@ -207,11 +201,7 @@ router.patch("/closings/{closing_id}/handoff", async (ctx) => {
 });
 
 router.post("/closings/{closing_id}/handoff/acknowledge", async (ctx) => {
-  const user = await ctx.require("closing", "view");
-  // Operations (asset managers) acknowledge receipt; they may hold assets rights without closing edit.
-  if (!(user.can("closing", "edit") || user.can("assets", "edit"))) {
-    throw new HttpError(403, "Missing permission closing:edit or assets:edit");
-  }
+  const user = await ctx.require("closing", "edit");
   return handoffOut(await service.acknowledgeHandoff(ctx.db, await loadPackage(ctx.db, ctx.uuid("closing_id")), user));
 });
 
@@ -221,11 +211,8 @@ router.get("/closings/{closing_id}/post-close-audit", async (ctx) => {
 });
 
 router.post("/closings/{closing_id}/post-close-audit/complete", async (ctx) => {
-  const user = await ctx.require("closing", "view");
+  const user = await ctx.require("closing", "edit");
   const body = await ctx.body(auditCompleteIn);
-  if (!(user.can("closing", "edit") || user.can("assets", "edit"))) {
-    throw new HttpError(403, "Missing permission closing:edit or assets:edit");
-  }
   const c = await service.completeAudit(ctx.db, await service.get(ctx.db, ctx.uuid("closing_id")), body, user);
   return service.toOut(ctx.db, c);
 });

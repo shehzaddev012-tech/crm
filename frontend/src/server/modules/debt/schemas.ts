@@ -3,8 +3,6 @@ import { z } from "zod";
 const loanStatus = z.enum(["requested", "quoted", "approved", "active", "paid_off", "defeased", "refinanced", "default"]);
 const rateType = z.enum(["fixed", "floating"]);
 const recourse = z.enum(["non_recourse", "partial", "full"]);
-const frequency = z.enum(["monthly", "quarterly", "semiannual", "annual"]);
-const covenantKind = z.enum(["dscr", "debt_yield", "ltv", "occupancy", "net_worth"]);
 
 const date = () => z.string().date();
 const uuid = () => z.string().uuid();
@@ -119,66 +117,6 @@ export const collateralIn = z.object({
   release_price: z.number().min(0).nullable().default(null),
 });
 export type CollateralIn = z.infer<typeof collateralIn>;
-
-export const covenantIn = z.object({
-  kind: covenantKind,
-  label: optStr(),
-  operator: z.enum(["min", "max"]).nullable().default(null),
-  threshold: z.number(),
-  watch_threshold: z.number().nullable().default(null),
-  frequency: frequency.default("quarterly"),
-  next_test_on: optDate(),
-  cure_period_days: z.number().int().min(0).nullable().default(null),
-  is_active: z.boolean().default(true),
-  notes: optStr(),
-});
-export type CovenantIn = z.infer<typeof covenantIn>;
-
-export const covenantTestIn = z.object({
-  test_date: date().nullish(),
-  manual_value: z.number().nullish(),
-  notes: z.string().nullish(),
-});
-export type CovenantTestIn = z.infer<typeof covenantTestIn>;
-
-export const reserveIn = z.object({
-  reserve_type: z.string().default("replacement"),
-  label: optStr(),
-  required_amount: z.number().min(0).nullable().default(null),
-  monthly_deposit: z.number().min(0).nullable().default(null),
-  cap_amount: z.number().min(0).nullable().default(null),
-  release_conditions: optStr(),
-  notes: optStr(),
-});
-export type ReserveIn = z.infer<typeof reserveIn>;
-
-export const reserveTxnIn = z.object({
-  kind: z.enum(["deposit", "release", "adjustment"]),
-  amount: z.number(),
-  occurred_on: date(),
-  document_id: optUuid(),
-  memo: optStr(),
-});
-export type ReserveTxnIn = z.infer<typeof reserveTxnIn>;
-
-export const obligationIn = z.object({
-  report_type: z.string().default("operating_statement"),
-  label: optStr(),
-  frequency: frequency.default("quarterly"),
-  days_after_period: z.number().int().min(0).max(365).default(45),
-  next_due_on: optDate(),
-  owner_id: optUuid(),
-  is_active: z.boolean().default(true),
-  notes: optStr(),
-});
-export type ObligationIn = z.infer<typeof obligationIn>;
-
-export const submitIn = z.object({
-  submitted_on: date().nullish(),
-  document_id: uuid().nullish(),
-  note: z.string().nullish(),
-});
-export type SubmitIn = z.infer<typeof submitIn>;
 
 export const marketTerms = z.object({
   rate: z.number().min(0).max(100).default(6.5),

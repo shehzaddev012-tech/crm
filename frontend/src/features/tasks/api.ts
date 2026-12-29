@@ -169,33 +169,16 @@ export interface Digest {
   subscribed_alerts: Alert[];
 }
 
-/** Where a polymorphic related record lives in the app. */
 /** Detail route per related record type; every module's tasks/alerts link back to their source record. */
 const RELATED_ROUTES: Record<string, (id: string) => string> = {
   person: (id) => `/people/${id}`,
   organization: (id) => `/organizations/${id}`,
   opportunity: (id) => `/pipeline/${id}`,
-  parcel: (id) => `/parcels/${id}`,
-  territory: (id) => `/territories/${id}`,
   buy_box: (id) => `/buy-boxes/${id}`,
   document: (id) => `/documents/${id}`,
-  comp_set: (id) => `/comps/sets/${id}`,
   contract: (id) => `/contracts/${id}`,
   closing: (id) => `/closings/${id}`,
-  asset: (id) => `/assets/${id}`,
-  lease: (id) => `/leases/${id}`,
   loan: (id) => `/loans/${id}`,
-  disposition: (id) => `/dispositions/${id}`,
-  work_order: (id) => `/work-orders/${id}`,
-  inspection: (id) => `/inspections/${id}`,
-  vendor: (id) => `/vendors/${id}`,
-  capital_project: (id) => `/capital-projects/${id}`,
-  budget: (id) => `/budgets/${id}`,
-  capital_partner: (id) => `/investors/${id}`,
-  listing: (id) => `/listings/${id}`,
-  tour: (id) => `/tours/${id}`,
-  deal_room: (id) => `/tours/rooms/${id}`,
-  import_job: (id) => `/imports/${id}`,
   user: (id) => `/admin/users/${id}`,
 };
 

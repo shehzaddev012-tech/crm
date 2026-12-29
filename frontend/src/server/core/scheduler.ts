@@ -33,9 +33,6 @@ function jobs(): Job[] {
     { key: "tasks.escalation", everyMinutes: 60, run: async (db, a) => (await import("../modules/tasks/service")).runEscalations(db, a) },
     { key: "contracts.critical_dates", everyMinutes: 60, run: async (db, a) => (await import("../modules/contracts/service")).scanCriticalDates(db, a) },
     { key: "debt.scan", everyMinutes: 720, run: async (db, a) => (await import("../modules/debt/service")).scan(db, a) },
-    { key: "assets.watchlist", everyMinutes: 720, run: async (db, a) => (await import("../modules/assets/service")).scanWatchlist(db, a) },
-    { key: "commissions.forecast_snapshot", everyMinutes: 1440, run: async (db, a) => (await import("../modules/commissions/service")).ensureSnapshot(db, a) },
-    { key: "webhooks.deliver", everyMinutes: 5, run: async (db, a) => (await import("../modules/platform/service")).deliverPending(db, a) },
   ];
 }
 

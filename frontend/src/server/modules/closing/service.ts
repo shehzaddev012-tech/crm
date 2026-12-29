@@ -3,8 +3,7 @@
  *
  * A closing cannot complete until every blocking checklist item is satisfied and the current wire instructions
  * passed an independent callback (phone number sourced separately from the instructions). Completion writes an
- * immutable transaction snapshot, converts the opportunity into an owned Asset (retryable if the assets module is
- * unavailable), carries acquisition knowledge into an operations handoff package, turns open DD items into asset
+ * immutable transaction snapshot, carries acquisition knowledge into an operations handoff package, turns open DD items into asset
  * tasks and schedules the 90-day post-close audit whose variances feed back to acquisitions.
  */
 import { createHash } from "node:crypto";
@@ -758,45 +757,6 @@ async function buildSnapshot(db: Db, c: Closing, opp: Record<string, any>, actor
   return snap;
 }
 
-/** Opportunity → Asset. If the assets module is missing or fails, keep asset_pending for a later retry. */
-async function createAsset(db: Db, c: Closing, actor: CurrentUser): Promise<void> {
-  let createAssetFromClosing: (db: Db, o: Record<string, any>) => Promise<Record<string, any>>;
-  let assetsTable: any;
-  try {
-    createAssetFromClosing = (await import("../assets/service")).createAssetFromClosing as never;
-    assetsTable = (await import("../assets/schema")).assets;
-  } catch {
-    await patch(db, closings, c, { asset_pending: true, asset_error: "Assets module unavailable" });
-    return;
-  }
-  let assetId: string;
-  await db.execute(sql`SAVEPOINT closing_asset`);
-  try {
-    const asset = await createAssetFromClosing(db, {
-      property_id: c.property_id, opportunity_id: c.opportunity_id, closing_id: c.id, acquired_on: c.closed_on,
-      basis: c.basis, uw_model_id: c.uw_model_id, manager_id: c.manager_id, hold_thesis: c.hold_thesis, actor,
-    });
-    const set: Record<string, any> = {};
-    for (const attr of ["business_plan", "target_hold_years"] as const) {
-      const v = c[attr];
-      if (v !== null && v !== undefined && attr in asset && (asset[attr] === null || asset[attr] === "")) set[attr] = v;
-    }
-    if (Object.keys(set).length) await patch(db, assetsTable, asset as never, set as never);
-    assetId = asset.id;
-    await db.execute(sql`RELEASE SAVEPOINT closing_asset`);
-  } catch (e: any) {
-    // The closing must still complete; conversion is retried.
-    await db.execute(sql`ROLLBACK TO SAVEPOINT closing_asset`);
-    await db.execute(sql`RELEASE SAVEPOINT closing_asset`);
-    const fresh = await dbGet(db, closings, c.id);
-    if (fresh) Object.assign(c, fresh);
-    const name = e?.constructor?.name ?? "Error";
-    await patch(db, closings, c, { asset_pending: true, asset_error: `${name}: ${e?.message ?? e}`.slice(0, 2000) });
-    return;
-  }
-  await patch(db, closings, c, { asset_id: assetId, asset_pending: false, asset_error: null });
-}
-
 /** Open diligence items from the contracts module's `dd_items` table (read generically; optional). */
 async function openDdItems(db: Db, c: Closing): Promise<Record<string, any>[]> {
   const cols = await tableColumns(db, "dd_items");
@@ -981,7 +941,6 @@ export async function complete(db: Db, c: Closing, data: CompleteIn, actor: Curr
     data: snap,
   });
 
-  await createAsset(db, c, actor);
   const pkg = await buildHandoff(db, c, actor);
   await ddTasks(db, c, pkg, actor);
 
@@ -1019,25 +978,6 @@ export async function reopen(db: Db, c: Closing, actor: CurrentUser): Promise<Cl
   await audit.record(db, {
     actor, action: "closing.reopened", entity_type: ENTITY, entity_id: c.id,
     summary: String(opp.title ?? "Closing") + " reopened", changes: null, ip_address: actor.ip_address,
-  });
-  await db.commit();
-  return c;
-}
-
-export async function retryAsset(db: Db, c: Closing, actor: CurrentUser): Promise<Closing> {
-  if (c.status !== "completed" || !c.asset_pending) {
-    throw new HttpError(409, "Asset conversion is not pending for this closing");
-  }
-  await createAsset(db, c, actor);
-  if (c.asset_id) {
-    const pkg = await buildHandoff(db, c, actor);
-    await patch(db, handoffPackages, pkg, { asset_id: c.asset_id });
-    await ddTasks(db, c, pkg, actor);
-  }
-  await audit.record(db, {
-    actor, action: "closing.asset_conversion_retried", entity_type: ENTITY, entity_id: c.id,
-    summary: c.asset_id ? "Asset created" : "Still pending", changes: { asset_id: c.asset_id, error: c.asset_error },
-    ip_address: actor.ip_address,
   });
   await db.commit();
   return c;

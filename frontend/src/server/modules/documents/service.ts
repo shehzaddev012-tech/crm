@@ -153,20 +153,14 @@ const TARGETS: Record<string, () => Promise<Target>> = {
   person: async () => ({ table: (await import("../contacts/schema")).people, label: (r) => r.full_name }),
   organization: async () => ({ table: (await import("../contacts/schema")).organizations, label: (r) => r.name }),
   opportunity: async () => ({ table: (await import("../pipeline/schema")).opportunities, label: (r) => r.title }),
-  lease: async () => ({ table: (await import("../leases/schema")).leases, label: (r) => r.tenant_name }),
   loan: async () => ({ table: (await import("../debt/schema")).loans, label: (r) => r.lender_name }),
   contract: async () => ({ table: (await import("../contracts/schema")).contracts, label: (r) => r.title }),
   dd_item: async () => ({ table: (await import("../contracts/schema")).ddItems, label: (r) => r.title }),
-  asset: async () => ({ table: (await import("../assets/schema")).assets, label: () => null }),
-  uw_model: async () => ({ table: (await import("../underwriting/schema")).uwModels, label: (r) => r.name }),
 };
 // Linked records are only shown to users who can view the owning module.
 const LINK_MODULES: Record<string, string> = {
   property: "properties", person: "contacts", organization: "contacts", opportunity: "pipeline",
-  offer: "offers", contract: "contracts", dd_item: "contracts", closing: "closing", asset: "assets", lease: "leases",
-  loan: "debt", disposition: "dispositions", work_order: "maintenance", vendor: "operations",
-  capital_project: "operations", insurance_policy: "operations", capital_partner: "investors",
-  listing: "brokerage", brokerage_deal: "brokerage", uw_model: "underwriting",
+  offer: "offers", contract: "contracts", dd_item: "contracts", closing: "closing", loan: "debt",
 };
 
 const keyOf = (type: string, id: string) => `${type}:${id}`;
@@ -903,6 +897,12 @@ const intOrNull = (v: unknown): number | null => {
 function provider(): ai.AIProvider {
   if (ai.getProvider().name === "none") registerAi();
   return ai.getProvider();
+}
+
+/** AI status for the Documents screen (registers Claude first when a key is configured). */
+export function aiStatus() {
+  provider();
+  return ai.providerStatus();
 }
 
 /** Background task entry point. Uses its own session; never raises into the request path. */

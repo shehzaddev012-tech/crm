@@ -10,7 +10,6 @@ import { HttpError } from "../../core/http";
 import type { Db } from "../../db";
 import { patch } from "../../db/orm";
 import { contracts, ddItems } from "../contracts/schema";
-import { spaces } from "../parcels/schema";
 import { opportunities } from "../pipeline/schema";
 import { properties } from "../properties/schema";
 import { documentLinks, documents, type Document } from "./schema";
@@ -88,10 +87,9 @@ export async function suggest(db: Db, d: Document) {
     deals = os.map((o) => ({ id: o.id, label: `${o.t} (${o.s.replace(/_/g, " ")})` }));
     if (deals.length > 1) questions.push("The property has more than one open deal: which one is this for?");
     const cs = await db.select({ id: contracts.id }).from(contracts).where(and(eq(contracts.property_id, property.id), isNull(contracts.deleted_at)));
-    const sp = await db.select({ suite: spaces.suite }).from(spaces).where(and(eq(spaces.property_id, property.id), isNull(spaces.deleted_at)));
-    suites = sp.map((s) => s.suite);
     if (cs.length) {
       const rows = await db.select().from(ddItems).where(and(inArray(ddItems.contract_id, cs.map((c) => c.id)), isNull(ddItems.deleted_at)));
+      suites = [...new Set(rows.map((r) => r.suite).filter((s): s is string => !!s))];
       const w = words(`${d.filename} ${d.title} ${d.doc_class.replace(/_/g, " ")}`);
       items = rows
         .map((i) => ({ id: i.id, label: i.suite ? `${i.title} (Suite ${i.suite})` : i.title, score: overlap(w, words(i.title)), suite: i.suite, taken: !!i.document_id }))
