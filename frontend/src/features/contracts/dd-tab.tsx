@@ -2,7 +2,7 @@
 
 import { RecordDocuments } from "@/features/documents/record-documents";
 import { WorkbookLinkCard } from "@/features/google/workbook-link";
-import { AlertTriangle, ClipboardList, ClipboardPaste, Flag, Lock, MoreHorizontal, Pencil, Plus, Rows3, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertTriangle, ClipboardList, ClipboardPaste, Flag, Lock, MoreHorizontal, Pencil, Plus, Rows3, Trash2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -24,14 +24,12 @@ import {
   DD_CATEGORY_LABELS,
   DD_STATUS_TONES,
   DD_STATUSES,
-  RISK_CATEGORIES,
   SEVERITIES,
   useApplyTemplate,
   useDDItems,
   useDeleteDDItem,
   useEscalateDDItem,
   useSaveDDItem,
-  useSaveRisk,
   useTemplates,
   type Contract,
   type DDItem,
@@ -200,7 +198,6 @@ export function DDTab({ contract }: { contract: Contract }) {
   const save = useSaveDDItem(contract.id);
   const remove = useDeleteDDItem();
   const escalate = useEscalateDDItem();
-  const saveRisk = useSaveRisk(contract.id);
   const [template, setTemplate] = useState("");
   const [editing, setEditing] = useState<DDItem | null>(null);
   const [creating, setCreating] = useState(false);
@@ -237,23 +234,6 @@ export function DDTab({ contract }: { contract: Contract }) {
 
   const setStatus = (i: DDItem, status: string) =>
     save.mutate({ id: i.id, data: { status } }, { onSuccess: () => toast.success(`${i.title}: ${titleCase(status)}`), onError: (e) => toast.error(errorMessage(e)) });
-
-  const toRisk = (i: DDItem) =>
-    saveRisk.mutate(
-      {
-        data: {
-          title: i.title,
-          description: i.findings,
-          category: (RISK_CATEGORIES as readonly string[]).includes(i.category) ? i.category : "other",
-          severity: i.severity ?? "medium",
-          source_type: "dd_item",
-          source_id: i.id,
-          cost_impact: i.cost_impact,
-          owner_id: i.owner_id,
-        },
-      },
-      { onSuccess: () => toast.success("Added to the risk register"), onError: (e) => toast.error(errorMessage(e)) },
-    );
 
   const importPasted = async () => {
     const rows = parseWorkbookRows(pasteText);
@@ -425,9 +405,6 @@ export function DDTab({ contract }: { contract: Contract }) {
                               }}
                             >
                               Escalate…
-                            </MenuItem>
-                            <MenuItem icon={<ShieldAlert />} onSelect={() => toRisk(i)}>
-                              Add to risk register
                             </MenuItem>
                             <MenuSeparator />
                             <MenuItem icon={<Trash2 />} destructive onSelect={() => setDeleting(i)}>

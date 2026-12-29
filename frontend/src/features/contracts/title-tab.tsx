@@ -29,7 +29,7 @@ import {
   type Contract,
   type TitleException,
 } from "./api";
-import { EntityPickerDocument } from "./reports-tab";
+import { EntityPickerDocument } from "./document-picker";
 
 const OPEN = ["open", "objected", "cure_pending", "uncured"];
 

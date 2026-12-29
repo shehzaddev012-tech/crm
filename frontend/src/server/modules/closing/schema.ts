@@ -39,17 +39,6 @@ export const CHECKLIST_TEMPLATE: Array<{ key: string; category: string; title: s
   { key: "util_transfer", category: "utilities", title: "Transfer utility accounts to new owner", blocking: false },
 ];
 
-export const HANDOFF_SECTIONS: Record<string, string> = {
-  rent_roll: "Rent roll",
-  leases: "Leases",
-  service_contracts: "Service contracts",
-  warranties: "Warranties",
-  keys_access: "Keys & access",
-  utilities: "Utilities",
-  tax_insurance: "Tax & insurance",
-  open_dd_items: "Open DD items",
-};
-
 /** One closing per opportunity (spec 17). */
 export const closings = pgTable(
   "closings",
@@ -188,29 +177,3 @@ export const closingSnapshots = pgTable(
 );
 export type ClosingSnapshot = typeof closingSnapshots.$inferSelect;
 
-/** Operations handoff: what the operating team receives instead of re-entering acquisition knowledge. */
-export const handoffPackages = pgTable(
-  "handoff_packages",
-  {
-    ...entity(),
-    closing_id: uuid("closing_id").notNull().references(() => closings.id, { onDelete: "cascade" }),
-    asset_id: uuid("asset_id"),
-    property_id: fk("property_id", () => properties.id),
-    // {section_key: {"items": [{label, detail, document_id, status}], "notes": str}}
-    sections: jsonb("sections").$type<Record<string, any>>().notNull().$defaultFn(() => ({})),
-    open_dd_items: jsonb("open_dd_items").$type<any[]>().notNull().$defaultFn(() => []),
-    carry_forward: jsonb("carry_forward").$type<Record<string, any>>().notNull().$defaultFn(() => ({})),
-    generated_at: tz("generated_at").notNull().$defaultFn(() => new Date()),
-    recipient_id: fk("recipient_id", () => users.id),
-    acknowledged_at: tz("acknowledged_at"),
-    acknowledged_by_id: fk("acknowledged_by_id", () => users.id),
-  },
-  (t) => [
-    index("ix_handoff_packages_deleted_at").on(t.deleted_at),
-    uniqueIndex("ix_handoff_packages_closing_id").on(t.closing_id),
-    index("ix_handoff_packages_asset_id").on(t.asset_id),
-    index("ix_handoff_packages_property_id").on(t.property_id),
-    index("ix_handoff_packages_recipient_id").on(t.recipient_id),
-  ],
-);
-export type HandoffPackage = typeof handoffPackages.$inferSelect;

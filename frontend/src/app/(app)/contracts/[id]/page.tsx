@@ -37,8 +37,6 @@ import { ContractDatesTab } from "@/features/contracts/contract-dates-tab";
 import { ContractFormSheet, ExecuteDialog } from "@/features/contracts/contract-form";
 import { DDTab } from "@/features/contracts/dd-tab";
 import { EstoppelsTab } from "@/features/contracts/estoppels-tab";
-import { ReportsTab } from "@/features/contracts/reports-tab";
-import { RisksTab } from "@/features/contracts/risks-tab";
 import { TitleSurveyTab } from "@/features/contracts/title-tab";
 
 const CONTRACT_TONES = { draft: "neutral", executed: "green", closed: "sky", terminated: "red" } as const;
@@ -46,10 +44,8 @@ const CONTRACT_TONES = { draft: "neutral", executed: "green", closed: "sky", ter
 const BLOCKER_TAB: Record<Blocker["kind"], string> = {
   critical_date: "dates",
   dd_item: "dd",
-  risk: "risks",
   estoppel: "estoppels",
   title_exception: "title",
-  third_party_report: "reports",
 };
 
 function Countdown({ label, days, date, sub, tone }: { label: string; days: number | null; date: string | null; sub?: ReactNode; tone?: "neutral" | "caution" | "negative" }) {
@@ -104,19 +100,19 @@ function Header({ c, s, onTab }: { c: Contract; s: ContractStatus | undefined; o
           </p>
           <Progress value={ddPct} className="mt-2" tone="accent" />
           <p className="mt-1 text-xs text-ink-3">
-            {counts.reports_delivered ?? 0} of {counts.reports_total ?? 0} reports in · {counts.dates_proposed ?? 0} dates unconfirmed
+            {counts.dates_proposed ?? 0} dates unconfirmed
           </p>
         </div>
         <button type="button" onClick={() => blockers.length && onTab(BLOCKER_TAB[blockers[0].kind])} className="rounded-lg border border-line bg-surface p-4 text-left shadow-card transition-colors hover:bg-subtle/50">
           <p className="text-xs font-medium text-ink-3">Blockers</p>
           <p className={cn("mt-1.5 text-2xl font-semibold tracking-tight tabular", blockers.length ? "text-negative" : "text-positive")}>{blockers.length}</p>
-          <p className="mt-1 text-xs text-ink-3">{counts.risks_need_decision ? `${counts.risks_need_decision} risks need a decision` : blockers.length ? "Open items need attention" : "Nothing blocking"}</p>
+          <p className="mt-1 text-xs text-ink-3">{blockers.length ? "Open items need attention" : "Nothing blocking"}</p>
         </button>
       </div>
 
       {blockers.length > 0 && (
         <Card className="border-negative/30">
-          <CardHeader title={<span className="flex items-center gap-2"><AlertOctagon className="size-4 text-negative" /> Blockers</span>} description="Unconfirmed or missed deadlines, open high-severity findings, risks without a decision and unresolved discrepancies." />
+          <CardHeader title={<span className="flex items-center gap-2"><AlertOctagon className="size-4 text-negative" /> Blockers</span>} description="Unconfirmed or missed deadlines, open high-severity findings and unresolved discrepancies." />
           <ul className="divide-y divide-line">
             {blockers.slice(0, 12).map((b) => (
               <li key={`${b.kind}-${b.id}`}>
@@ -310,10 +306,8 @@ function ContractDetail({ id }: { id: string }) {
           tabs={[
             { value: "dates", label: "Critical dates", count: counts.dates_proposed || undefined },
             { value: "dd", label: "DD checklist", count: counts.dd_total ? counts.dd_total - (counts.dd_done ?? 0) : undefined },
-            { value: "reports", label: "Third-party reports", count: counts.reports_total || undefined },
             { value: "title", label: "Title & survey", count: counts.title_open || undefined },
             { value: "estoppels", label: "Estoppels / SNDA", count: counts.discrepancies || undefined },
-            { value: "risks", label: "Risks & decisions", count: counts.risks_need_decision || undefined },
             { value: "terms", label: "Terms" },
             { value: "activity", label: "Activity" },
           ]}
@@ -324,17 +318,11 @@ function ContractDetail({ id }: { id: string }) {
         <TabPanel value="dd">
           <DDTab contract={c} />
         </TabPanel>
-        <TabPanel value="reports">
-          <ReportsTab contract={c} />
-        </TabPanel>
         <TabPanel value="title">
           <TitleSurveyTab contract={c} />
         </TabPanel>
         <TabPanel value="estoppels">
           <EstoppelsTab contract={c} />
-        </TabPanel>
-        <TabPanel value="risks">
-          <RisksTab contract={c} feasibilityOn={s?.feasibility_on ?? null} />
         </TabPanel>
         <TabPanel value="terms">
           <TermsTab c={c} />

@@ -86,20 +86,6 @@ export const DD_CATEGORY_LABELS: Record<string, string> = {
   general: "General",
 };
 
-export const REPORT_TYPES = ["survey", "phase_i", "phase_ii", "pca", "zoning", "appraisal", "title", "lease_audit"] as const;
-export const REPORT_TYPE_LABELS: Record<string, string> = {
-  survey: "Survey",
-  phase_i: "Phase I ESA",
-  phase_ii: "Phase II ESA",
-  pca: "Property condition (PCA)",
-  zoning: "Zoning",
-  appraisal: "Appraisal",
-  title: "Title",
-  lease_audit: "Lease audit",
-};
-export const REPORT_STATUSES = ["not_ordered", "ordered", "in_progress", "delivered", "reviewed", "cancelled"] as const;
-export const REPORT_STATUS_TONES: Record<string, Tone> = { not_ordered: "neutral", ordered: "sky", in_progress: "blue", delivered: "green", reviewed: "green", cancelled: "neutral" };
-
 export const EXCEPTION_KINDS = ["title_exception", "easement", "encroachment", "survey_matter", "lien", "restriction", "other"] as const;
 export const EXCEPTION_SOURCES = ["title_commitment", "survey", "other"] as const;
 export const EXCEPTION_STATUSES = ["open", "objected", "cure_pending", "cured", "accepted", "waived", "uncured"] as const;
@@ -109,9 +95,6 @@ export const ESTOPPEL_KINDS = ["estoppel", "snda"] as const;
 export const ESTOPPEL_STATUSES = ["not_requested", "requested", "received", "approved", "waived"] as const;
 export const ESTOPPEL_STATUS_TONES: Record<string, Tone> = { not_requested: "neutral", requested: "sky", received: "blue", approved: "green", waived: "neutral" };
 
-export const RISK_CATEGORIES = ["title", "survey", "environmental", "physical", "zoning", "tenancy", "financial", "legal", "other"] as const;
-export const RISK_STATUSES = ["open", "mitigating", "decided", "closed"] as const;
-export const RISK_DECISIONS = ["proceed", "mitigate", "renegotiate", "terminate", "accept"] as const;
 export const DECISION_KINDS = ["extend", "terminate", "proceed", "waive_contingency", "renegotiate", "other"] as const;
 export const DECISION_KIND_LABELS: Record<string, string> = {
   extend: "Extend a deadline",
@@ -207,7 +190,7 @@ export interface ContractFacets {
 }
 
 export interface Blocker {
-  kind: "critical_date" | "dd_item" | "risk" | "estoppel" | "title_exception" | "third_party_report";
+  kind: "critical_date" | "dd_item" | "estoppel" | "title_exception";
   id: string;
   label: string;
   severity: string;
@@ -368,28 +351,6 @@ export interface DDItem {
   updated_at: string;
 }
 
-export interface Report {
-  id: string;
-  contract_id: string;
-  report_type: string;
-  vendor_organization_id: string | null;
-  vendor_name: string | null;
-  vendor_label: string | null;
-  status: string;
-  ordered_on: string | null;
-  expected_on: string | null;
-  delivered_on: string | null;
-  cost: number | null;
-  findings: string | null;
-  severity: string | null;
-  document_id: string | null;
-  owner_id: string | null;
-  owner_name: string | null;
-  notes: string | null;
-  is_late: boolean;
-  updated_at: string;
-}
-
 export interface TitleException {
   id: string;
   contract_id: string;
@@ -444,31 +405,6 @@ export interface Estoppel {
   discrepancy_resolved_at: string | null;
   document_id: string | null;
   notes: string | null;
-  updated_at: string;
-}
-
-export interface Risk {
-  id: string;
-  contract_id: string;
-  title: string;
-  description: string | null;
-  category: string;
-  severity: string;
-  status: string;
-  source_type: string | null;
-  source_id: string | null;
-  owner_id: string | null;
-  owner_name: string | null;
-  cost_impact: number | null;
-  mitigation: string | null;
-  decision_required: boolean;
-  decision_due_on: string | null;
-  decision: string | null;
-  decision_reason: string | null;
-  decided_by_id: string | null;
-  decided_by_name: string | null;
-  decided_at: string | null;
-  needs_decision: boolean;
   updated_at: string;
 }
 
@@ -694,7 +630,7 @@ export function useTemplates() {
   return useQuery({ queryKey: ["contracts", "dd-templates"], queryFn: () => api.get<DDTemplate[]>("/dd-templates"), staleTime: 60_000 });
 }
 
-/* Reports, title, estoppels, risks, decisions */
+/* Title, estoppels, decisions */
 
 function useChildList<T>(contractId: string, path: string) {
   return useQuery({ queryKey: ["contracts", contractId, path], queryFn: () => api.get<T[]>(`/contracts/${contractId}/${path}`) });
@@ -714,9 +650,6 @@ function useChildDelete(itemPath: string) {
   return useMutation({ mutationFn: (id: string) => api.delete(`/${itemPath}/${id}`), onSuccess: invalidate });
 }
 
-export const useReports = (id: string) => useChildList<Report>(id, "reports");
-export const useSaveReport = (id: string) => useChildSave<Report>(id, "reports", "third-party-reports");
-export const useDeleteReport = () => useChildDelete("third-party-reports");
 
 export const useTitleExceptions = (id: string) => useChildList<TitleException>(id, "title-exceptions");
 export const useSaveTitleException = (id: string) => useChildSave<TitleException>(id, "title-exceptions", "title-exceptions");
@@ -731,17 +664,6 @@ export function useResolveEstoppel() {
   return useMutation({ mutationFn: ({ id, note }: { id: string; note: string }) => api.post<Estoppel>(`/estoppels/${id}/resolve`, { note }), onSuccess: invalidate });
 }
 
-export const useRisks = (id: string) => useChildList<Risk>(id, "risks");
-export const useSaveRisk = (id: string) => useChildSave<Risk>(id, "risks", "risks");
-export const useDeleteRisk = () => useChildDelete("risks");
-
-export function useDecideRisk() {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: ({ id, decision, reason }: { id: string; decision: string; reason: string }) => api.post<Risk>(`/risks/${id}/decide`, { decision, reason }),
-    onSuccess: invalidate,
-  });
-}
 
 export const useDecisions = (id: string) => useChildList<Decision>(id, "decisions");
 

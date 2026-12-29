@@ -1,10 +1,9 @@
 /**
- * Closing & post-close handoff (spec 17).
+ * Closing (spec 17).
  *
  * A closing cannot complete until every blocking checklist item is satisfied and the current wire instructions
  * passed an independent callback (phone number sourced separately from the instructions). Completion writes an
- * immutable transaction snapshot, carries acquisition knowledge into an operations handoff package, turns open DD items into asset
- * tasks and schedules the 90-day post-close audit whose variances feed back to acquisitions.
+ * immutable transaction snapshot and marks the deal closed.
  */
 import { createHash } from "node:crypto";
 
@@ -23,21 +22,16 @@ import { opportunities } from "../pipeline/schema";
 import { properties } from "../properties/schema";
 import {
   CHECKLIST_TEMPLATE,
-  HANDOFF_SECTIONS,
   SATISFIED_STATUSES,
   closingChecklistItems,
   closingSnapshots,
   closings,
-  handoffPackages,
   wireVerifications,
   type Closing,
   type ClosingChecklistItem,
-  type HandoffPackage,
   type WireVerification,
 } from "./schema";
 import type {
-  AuditCompleteIn,
-  AuditMetric,
   Blocker,
   CallbackIn,
   ChecklistItemIn,
@@ -45,16 +39,11 @@ import type {
   ClosingCreate,
   ClosingUpdate,
   CompleteIn,
-  HandoffUpdate,
-  PostCloseAuditOut,
   SourcesUsesIn,
   WireIn,
 } from "./schemas";
 
 export const ENTITY = "closing";
-const CLOSED_DD_STATUSES = [
-  "done", "completed", "complete", "closed", "resolved", "waived", "cleared", "cancelled", "not_applicable", "n_a",
-];
 const DEBT_KINDS = ["senior_debt", "mezzanine", "seller_financing"];
 
 // Sibling services are loaded lazily (the Python imported them inside functions to avoid import cycles).
@@ -64,17 +53,6 @@ const pipelineService = () => import("../pipeline/service");
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const fmt0 = (v: number): string => Math.round(v).toLocaleString("en-US");
 const today = (): string => new Date().toISOString().slice(0, 10);
-const addDays = (d: string, n: number): string => {
-  const x = new Date(`${d}T00:00:00Z`);
-  x.setUTCDate(x.getUTCDate() + n);
-  return x.toISOString().slice(0, 10);
-};
-const at1700 = (d: string): Date => new Date(`${d}T17:00:00Z`);
-const dateStr = (v: unknown): string | null => {
-  if (v === null || v === undefined || v === "") return null;
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
-  return String(v);
-};
 const actorId = (actor: { id?: string | null } | null | undefined): string | null => actor?.id ?? null;
 const stripUndefined = (o: Record<string, any>): Record<string, any> =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -654,8 +632,8 @@ export async function toItems(db: Db, rows: Closing[]): Promise<Record<string, a
 
 const CLOSING_OUT_EXTRA = [
   "offer_id", "uw_model_id", "sources", "uses", "total_sources", "total_uses", "capital_structure", "hold_thesis",
-  "business_plan", "target_hold_years", "notes", "completed_by_id", "asset_error", "audit_task_id", "audit_due_on",
-  "audit_result", "audit_completed_at", "created_by_id",
+  "business_plan", "target_hold_years", "notes", "completed_by_id", "asset_error",
+  "created_by_id",
 ] as const;
 
 export async function toOut(db: Db, c: Closing): Promise<Record<string, any>> {
@@ -757,145 +735,6 @@ async function buildSnapshot(db: Db, c: Closing, opp: Record<string, any>, actor
   return snap;
 }
 
-/** Open diligence items from the contracts module's `dd_items` table (read generically; optional). */
-async function openDdItems(db: Db, c: Closing): Promise<Record<string, any>[]> {
-  const cols = await tableColumns(db, "dd_items");
-  if (!cols) return [];
-  const id = sql.identifier;
-  const conds: SQL[] = [];
-  if (cols.has("opportunity_id")) conds.push(sql`${id("opportunity_id")} = ${c.opportunity_id}`);
-  if (cols.has("property_id") && c.property_id) conds.push(sql`${id("property_id")} = ${c.property_id}`);
-  const ccols = await tableColumns(db, "contracts");
-  if (cols.has("contract_id") && ccols) {
-    const sub: SQL[] = [];
-    if (ccols.has("opportunity_id")) sub.push(sql`${id("opportunity_id")} = ${c.opportunity_id}`);
-    if (ccols.has("property_id") && c.property_id) sub.push(sql`${id("property_id")} = ${c.property_id}`);
-    if (sub.length) conds.push(sql`${id("contract_id")} in (select id from contracts where ${sql.join(sub, sql` or `)})`);
-  }
-  if (!conds.length) return [];
-  const where: SQL[] = [sql`(${sql.join(conds, sql` or `)})`];
-  if (cols.has("deleted_at")) where.push(sql`${id("deleted_at")} is null`);
-  if (cols.has("status")) {
-    where.push(sql`${id("status")} not in (${sql.join(CLOSED_DD_STATUSES.map((s) => sql`${s}`), sql`, `)})`);
-  }
-  const rows = await raw(db, sql`select * from dd_items where ${sql.join(where, sql` and `)} limit 500`);
-  const first = (r: Record<string, any>, keys: string[]) => keys.map((k) => r[k]).find((v) => v) ?? null;
-  return rows.map((r) => {
-    // date columns serialize as YYYY-MM-DD, timestamp columns (due_at) as full ISO datetimes
-    const dueDay = first(r, ["due_on", "due_date"]);
-    const due = dueDay ? dateStr(dueDay) : (r.due_at ?? null);
-    return toJsonable({
-      id: r.id, title: first(r, ["title", "name", "label", "description"]) ?? "DD item", status: r.status ?? null,
-      severity: r.severity ?? null, due_on: due,
-      owner_id: r.owner_id ?? null, findings: r.findings ?? null, category: r.category ?? null,
-    });
-  });
-}
-
-async function leasesFor(db: Db, property_id: string | null): Promise<Record<string, any>[]> {
-  const cols = await tableColumns(db, "leases");
-  if (!cols || !property_id || !cols.has("property_id")) return [];
-  const extra = cols.has("deleted_at") ? sql` and deleted_at is null` : sql``;
-  return raw(db, sql`select * from leases where property_id = ${property_id}${extra} limit 1000`);
-}
-
-const handoffItem = (label: string, detail: string | null = null, document_id: any = null, st = "pending") =>
-  toJsonable({ label, detail, document_id, status: st });
-
-async function buildHandoff(db: Db, c: Closing, actor: CurrentUser): Promise<HandoffPackage> {
-  const [existing] = await db.select().from(handoffPackages).where(eq(handoffPackages.closing_id, c.id)).limit(1);
-  if (existing) return existing;
-  const t = closingChecklistItems;
-  const checklist = await db.select().from(t).where(and(eq(t.closing_id, c.id), isNull(t.deleted_at)));
-
-  const fromChecklist = (...cats: string[]) =>
-    checklist
-      .filter((i) => cats.includes(i.category))
-      .map((i) =>
-        handoffItem(
-          i.title, `Closing item: ${i.status.replaceAll("_", " ")}`, i.document_id,
-          i.status === "done" ? "delivered" : i.status === "not_applicable" ? "not_applicable" : "pending",
-        ),
-      );
-
-  const leases = await leasesFor(db, c.property_id);
-  const leaseItems = leases.map((l) =>
-    handoffItem(
-      String(l.tenant_name || "Lease"),
-      [
-        String(l.status || ""),
-        l.expiration_on ? `expires ${dateStr(l.expiration_on)}` : "",
-        l.rentable_sf ? `${fmt0(Number(l.rentable_sf))} SF` : "",
-      ].filter((x) => x).join(" · "),
-      l.document_id ?? null,
-    ),
-  );
-  const dd = await openDdItems(db, c);
-  const orElse = (xs: any[], fallback: any[]) => (xs.length ? xs : fallback);
-  const sections = {
-    rent_roll: {
-      items: [handoffItem("Rent roll as of closing date", leases.length ? `${leases.length} lease(s) on file` : "No leases on file")],
-      notes: null,
-    },
-    leases: { items: orElse(leaseItems, [handoffItem("Executed leases, amendments and guaranties")]), notes: null },
-    service_contracts: {
-      items: orElse(fromChecklist("vendors"), [handoffItem("Assumed service contracts")]), notes: null,
-    },
-    warranties: { items: [handoffItem("Roof, HVAC and equipment warranties")], notes: null },
-    keys_access: {
-      items: [handoffItem("Keys, access cards and codes"), handoffItem("Alarm and security credentials")], notes: null,
-    },
-    utilities: { items: orElse(fromChecklist("utilities"), [handoffItem("Utility accounts transferred")]), notes: null },
-    tax_insurance: {
-      items: [...fromChecklist("insurance"), handoffItem("Property tax accounts and current bills")], notes: null,
-    },
-    open_dd_items: { items: dd.map((d) => handoffItem(d.title, d.findings || d.status)), notes: null },
-  };
-  return insert(db, handoffPackages, {
-    closing_id: c.id, asset_id: c.asset_id, property_id: c.property_id, sections, open_dd_items: dd,
-    carry_forward: toJsonable({
-      capital_structure: c.capital_structure, hold_thesis: c.hold_thesis, business_plan: c.business_plan,
-      target_hold_years: c.target_hold_years, uw_model_id: c.uw_model_id, manager_id: c.manager_id,
-      purchase_price: c.purchase_price, basis: c.basis, closed_on: c.closed_on, offer_id: c.offer_id,
-      opportunity_id: c.opportunity_id,
-    }),
-    generated_at: new Date(), recipient_id: c.manager_id, created_by_id: actor.id, updated_by_id: actor.id,
-  } as never);
-}
-
-function dueDt(value: unknown, fallback: Date): Date {
-  if (value instanceof Date) return value;
-  if (typeof value === "string") {
-    // Python fromisoformat: naive values are taken as UTC.
-    const hasTime = /T\d{2}:\d{2}/.test(value);
-    const hasZone = /(Z|[+-]\d{2}:?\d{2})$/.test(value);
-    const d = new Date(hasTime && !hasZone ? `${value}Z` : value);
-    return Number.isNaN(d.getTime()) ? fallback : d;
-  }
-  return fallback;
-}
-
-/** Open DD items survive into operations as tasks linked to the asset. */
-async function ddTasks(db: Db, c: Closing, pkg: HandoffPackage, actor: CurrentUser): Promise<number> {
-  if (!c.asset_id) return 0;
-  const { createTask } = await tasksService();
-  const now = new Date();
-  for (const d of pkg.open_dd_items ?? []) {
-    const sev = String(d.severity ?? "").toLowerCase();
-    const owner = d.owner_id;
-    await createTask(db, {
-      title: `Open DD item from acquisition: ${d.title}`,
-      description: d.findings || "Carried forward from acquisition due diligence at closing.",
-      assignee_id: owner ? owner : (c.manager_id || c.coordinator_id),
-      due_at: dueDt(d.due_on, new Date(now.getTime() + 14 * 86_400_000)), task_type: "due_diligence",
-      priority: ["high", "critical", "4", "5"].includes(sev) ? "high" : "normal",
-      related_type: "asset", related_id: c.asset_id, related_label: d.title, source: "closing",
-      idempotency_key: `closing-dd:${c.id}:${d.id}`, actor_id: actor.id,
-    });
-  }
-  return (pkg.open_dd_items ?? []).length;
-}
-
 /** Moves the opportunity to closed through the pipeline's gated move (which commits). */
 async function closeOpportunity(db: Db, c: Closing, opp: Record<string, any>, actor: CurrentUser): Promise<void> {
   if (["closed", "dead", "nurture"].includes(opp.stage)) {
@@ -941,24 +780,10 @@ export async function complete(db: Db, c: Closing, data: CompleteIn, actor: Curr
     data: snap,
   });
 
-  const pkg = await buildHandoff(db, c, actor);
-  await ddTasks(db, c, pkg, actor);
-
-  const { createTask } = await tasksService();
   const label = opp.title;
-  const auditDue = addDays(data.closed_on, 90);
-  const task = await createTask(db, {
-    title: `90-day post-close audit: ${label}`,
-    description: "Compare actual operations with the acquisition underwriting and report variances back to acquisitions.",
-    assignee_id: c.manager_id || c.coordinator_id || actor.id, due_at: at1700(auditDue), task_type: "review",
-    priority: "normal", related_type: "closing", related_id: c.id, related_label: label, source: "closing",
-    idempotency_key: `closing-audit:${c.id}`, actor_id: actor.id,
-  });
-  await patch(db, closings, c, { audit_task_id: task.id, audit_due_on: auditDue });
-
   await audit.record(db, {
     actor, action: "closing.completed", entity_type: ENTITY, entity_id: c.id,
-    summary: label + (c.asset_pending ? " (asset conversion pending)" : ""),
+    summary: label,
     changes: { closed_on: data.closed_on, basis: c.basis, asset_id: c.asset_id, snapshot_sha256: digest, note: data.note },
     ip_address: actor.ip_address,
   });
@@ -979,174 +804,6 @@ export async function reopen(db: Db, c: Closing, actor: CurrentUser): Promise<Cl
     actor, action: "closing.reopened", entity_type: ENTITY, entity_id: c.id,
     summary: String(opp.title ?? "Closing") + " reopened", changes: null, ip_address: actor.ip_address,
   });
-  await db.commit();
-  return c;
-}
-
-// ----------------------------------------------------------------------------- handoff
-
-export async function updateHandoff(db: Db, pkg: HandoffPackage, data: HandoffUpdate, actor: CurrentUser): Promise<HandoffPackage> {
-  if (pkg.acknowledged_at) throw new HttpError(409, "The handoff package was acknowledged by operations");
-  const sections: Record<string, any> = { ...(pkg.sections ?? {}) };
-  for (const [key, sec] of Object.entries(data.sections)) {
-    if (!(key in HANDOFF_SECTIONS)) throw new HttpError(422, `Unknown handoff section '${key}'`);
-    sections[key] = toJsonable(sec);
-  }
-  const values: Record<string, any> = { sections };
-  if ("recipient_id" in data) values.recipient_id = data.recipient_id ?? null;
-  const changes = audit.diff(pkg, values);
-  if (!Object.keys(changes).length) return pkg;
-  await patch(db, handoffPackages, pkg, { ...values, updated_by_id: actor.id } as never);
-  await audit.record(db, {
-    actor, action: "closing.handoff_updated", entity_type: ENTITY, entity_id: pkg.closing_id,
-    changes: { sections: Object.keys(data.sections) }, ip_address: actor.ip_address,
-  });
-  await db.commit();
-  return pkg;
-}
-
-export async function acknowledgeHandoff(db: Db, pkg: HandoffPackage, actor: CurrentUser): Promise<HandoffPackage> {
-  if (pkg.acknowledged_at) throw new HttpError(409, "Already acknowledged");
-  await patch(db, handoffPackages, pkg, { acknowledged_at: new Date(), acknowledged_by_id: actor.id, updated_by_id: actor.id });
-  await audit.record(db, {
-    actor, action: "closing.handoff_acknowledged", entity_type: ENTITY, entity_id: pkg.closing_id,
-    ip_address: actor.ip_address,
-  });
-  await db.commit();
-  return pkg;
-}
-
-// ----------------------------------------------------------------------------- 90-day audit
-
-function variance(key: string, label: string, assumed: unknown, actual: number | null, unit: AuditMetric["unit"] = "currency"): AuditMetric {
-  const a = typeof assumed === "number" ? assumed : null;
-  const m: AuditMetric = {
-    key, label, assumed: a, actual: actual !== null ? Math.round(actual * 1e4) / 1e4 : null, variance: null,
-    variance_pct: null, unit,
-  };
-  if (a !== null && actual !== null) {
-    m.variance = Math.round((actual - a) * 1e4) / 1e4;
-    m.variance_pct = a ? r2(((actual - a) / Math.abs(a)) * 100) : null;
-  }
-  return m;
-}
-
-export async function postCloseAudit(db: Db, c: Closing): Promise<PostCloseAuditOut> {
-  const out: PostCloseAuditOut = {
-    closing_id: c.id, asset_id: c.asset_id, closed_on: c.closed_on, due_on: c.audit_due_on, period_start: null,
-    period_end: null, months_of_data: 0, metrics: [], notes: [], completed: c.audit_result ?? null,
-  };
-  if (c.status !== "completed" || !c.closed_on) {
-    out.notes.push("Available after the closing is completed");
-    return out;
-  }
-  const uw = await uwModelRow(db, c.uw_model_id);
-  const outputs: Record<string, any> = uw?.outputs || {};
-  if (!Object.keys(outputs).length) out.notes.push("Approved underwriting outputs are unavailable");
-
-  const totals: Record<string, number> = {};
-  let months = 0;
-  const hasFinancials = await tableColumns(db, "asset_financials");
-  if (!c.asset_id) {
-    out.notes.push("Asset not yet created; no operating actuals");
-  } else if (!hasFinancials) {
-    out.notes.push("Asset financials are unavailable");
-  } else {
-    const start = `${c.closed_on.slice(0, 8)}01`;
-    const rows = await raw<{ category: string; amt: string | null; n: number; first: string; last: string }>(
-      db,
-      sql`select category, sum(amount) as amt, count(distinct period)::int as n, min(period)::text as first, max(period)::text as last
-          from asset_financials
-          where asset_id = ${c.asset_id} and period >= ${start} and is_current is true and deleted_at is null
-          group by category`,
-    );
-    const firsts: string[] = [];
-    const lasts: string[] = [];
-    for (const r of rows) {
-      totals[String(r.category)] = Number(r.amt || 0);
-      months = Math.max(months, Number(r.n || 0));
-      firsts.push(r.first);
-      lasts.push(r.last);
-    }
-    out.period_start = firsts.length ? firsts.reduce((a, b) => (a < b ? a : b)) : null;
-    out.period_end = lasts.length ? lasts.reduce((a, b) => (a > b ? a : b)) : null;
-    if (!rows.length) out.notes.push("No operating actuals posted since closing");
-  }
-  out.months_of_data = months;
-
-  const annual = months ? 12 / months : null;
-  const income = totals.income;
-  const expense = Math.abs(totals.expense ?? 0);
-  const debtService = Math.abs(totals.debt_service ?? 0);
-  const noi = annual && income !== undefined ? (income - expense) * annual : null;
-  const ds = annual && debtService ? debtService * annual : null;
-  const price = c.purchase_price ? Number(c.purchase_price) : null;
-  const equity = Number((c.capital_structure as Record<string, any>)?.equity || 0) || null;
-
-  // Underwriting may store rates as fractions (0.065) or percents (6.5): compare in the same scale.
-  const scaled = (assumed: unknown, fraction: number | null): number | null => {
-    if (fraction === null) return null;
-    return typeof assumed === "number" && assumed > 1 ? fraction * 100 : fraction;
-  };
-
-  out.metrics = [
-    variance("purchase_price", "Purchase price", outputs.purchase_price, price),
-    variance("noi", "NOI (annualized)", outputs.noi_year1, noi),
-    variance(
-      "going_in_cap", "Yield on purchase price", outputs.going_in_cap,
-      scaled(outputs.going_in_cap, noi !== null && price ? noi / price : null), "percent",
-    ),
-    variance("dscr", "DSCR", outputs.dscr, noi !== null && ds ? noi / ds : null, "ratio"),
-    variance(
-      "cash_on_cash", "Cash-on-cash", outputs.cash_on_cash,
-      scaled(outputs.cash_on_cash, noi !== null && equity ? (noi - (ds || 0)) / equity : null), "percent",
-    ),
-  ];
-  if ("capex" in totals) out.metrics.push(variance("capex", "Capex to date", null, Math.abs(totals.capex)));
-  return out;
-}
-
-export async function completeAudit(db: Db, c: Closing, data: AuditCompleteIn, actor: CurrentUser): Promise<Closing> {
-  if (c.status !== "completed") throw new HttpError(409, "The post-close audit runs after closing");
-  if (c.audit_completed_at) throw new HttpError(409, "The post-close audit is already recorded");
-  const result = await postCloseAudit(db, c);
-  const opp = await opportunity(db, c.opportunity_id);
-  const now = new Date();
-  const auditResult = toJsonable({
-    metrics: result.metrics, months_of_data: result.months_of_data, period_start: result.period_start,
-    period_end: result.period_end, notes: result.notes, findings: data.findings,
-    lessons_for_acquisitions: data.lessons_for_acquisitions, completed_by: actor.full_name, completed_at: now,
-  });
-  await patch(db, closings, c, {
-    audit_result: auditResult, audit_completed_at: now, audit_completed_by_id: actor.id, updated_by_id: actor.id,
-  });
-  const { createTask, complete: completeTask } = await tasksService();
-
-  // Variance feedback returns to acquisitions (the opportunity owner who underwrote the deal).
-  await createTask(db, {
-    title: `Review 90-day variance feedback: ${opp.title}`, description: data.lessons_for_acquisitions || data.findings,
-    assignee_id: opp.owner_id, due_at: new Date(now.getTime() + 7 * 86_400_000), task_type: "review",
-    priority: "normal", related_type: "closing", related_id: c.id, related_label: opp.title, source: "closing",
-    idempotency_key: `closing-audit-feedback:${c.id}`, actor_id: actor.id,
-  });
-  await audit.record(db, {
-    actor, action: "closing.post_close_audit_completed", entity_type: ENTITY, entity_id: c.id,
-    summary: data.findings.slice(0, 300), changes: { metrics: auditResult.metrics }, ip_address: actor.ip_address,
-  });
-  await events.emit(db, "closing.audit_completed", {
-    closing_id: c.id, opportunity_id: c.opportunity_id, uw_model_id: c.uw_model_id, asset_id: c.asset_id,
-    variances: auditResult.metrics, actor,
-  });
-  const { tasks } = await import("../tasks/schema");
-  const task = c.audit_task_id ? await dbGet(db, tasks as any, c.audit_task_id) : undefined;
-  if (task && ["open", "in_progress"].includes((task as any).status)) {
-    try {
-      await completeTask(db, task as never, "Post-close audit recorded", actor); // commits
-      return c;
-    } catch (e) {
-      if (!(e instanceof HttpError)) throw e;
-    }
-  }
   await db.commit();
   return c;
 }

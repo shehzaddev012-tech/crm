@@ -111,57 +111,10 @@ export const completeIn = z.object({
 });
 export type CompleteIn = z.infer<typeof completeIn>;
 
-export const handoffItem = z.object({
-  label: z.string().min(1).max(300),
-  detail: z.string().nullish().transform((v) => v ?? null),
-  document_id: uuid.nullish().transform((v) => v ?? null),
-  status: z.enum(["pending", "delivered", "not_applicable"]).default("pending"),
-});
-
-export const handoffSectionIn = z.object({
-  items: z.array(handoffItem).default([]),
-  notes: z.string().nullish().transform((v) => v ?? null),
-});
-
-export const handoffUpdate = z.object({
-  sections: z.record(z.string(), handoffSectionIn).default({}),
-  recipient_id: uuid.nullish(),
-});
-export type HandoffUpdate = z.infer<typeof handoffUpdate>;
-
-export const auditCompleteIn = z.object({
-  findings: z.string().min(1).max(8000),
-  lessons_for_acquisitions: z.string().max(8000).nullish().transform((v) => v ?? null),
-});
-export type AuditCompleteIn = z.infer<typeof auditCompleteIn>;
-
 // ----- plain output shapes (response_model equivalents)
 
 export interface Blocker {
   key: string;
   label: string;
   detail?: string | null;
-}
-
-export interface AuditMetric {
-  key: string;
-  label: string;
-  assumed: number | null;
-  actual: number | null;
-  variance: number | null;
-  variance_pct: number | null;
-  unit: "currency" | "percent" | "ratio";
-}
-
-export interface PostCloseAuditOut {
-  closing_id: string;
-  asset_id: string | null;
-  closed_on: string | null;
-  due_on: string | null;
-  period_start: string | null;
-  period_end: string | null;
-  months_of_data: number;
-  metrics: AuditMetric[];
-  notes: string[];
-  completed: Record<string, any> | null;
 }

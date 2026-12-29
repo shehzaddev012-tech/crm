@@ -1,12 +1,12 @@
 import { and, eq, isNull } from "drizzle-orm";
 
 import * as events from "../../core/events";
-import { contracts, criticalDates, ddItems, riskItems, thirdPartyReports } from "./schema";
+import { contracts, criticalDates, ddItems } from "./schema";
 
 /** Accountable owners must never point at an inactive user. */
 events.on("user.deactivated", async (db, { user_id, reassign_to_id }) => {
   if (!reassign_to_id) return;
-  for (const t of [contracts, criticalDates, ddItems, riskItems, thirdPartyReports]) {
+  for (const t of [contracts, criticalDates, ddItems]) {
     await db
       .update(t)
       .set({ owner_id: reassign_to_id })

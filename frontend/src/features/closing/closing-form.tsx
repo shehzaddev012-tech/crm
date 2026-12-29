@@ -32,7 +32,6 @@ export function ClosingCreateSheet({
   const [oppId, setOppId] = useState<string | null>(opportunityId ?? null);
   const [date, setDate] = useState("");
   const [coordinator, setCoordinator] = useState<string | null>(null);
-  const [manager, setManager] = useState<string | null>(null);
   const create = useCreateClosing();
 
   useEffect(() => {
@@ -40,7 +39,6 @@ export function ClosingCreateSheet({
       setOppId(opportunityId ?? null);
       setDate("");
       setCoordinator(null);
-      setManager(null);
     }
   }, [open, opportunityId]);
 
@@ -48,7 +46,7 @@ export function ClosingCreateSheet({
     e.preventDefault();
     if (!oppId) return;
     create.mutate(
-      { opportunity_id: oppId, scheduled_closing_on: date || null, coordinator_id: coordinator, manager_id: manager },
+      { opportunity_id: oppId, scheduled_closing_on: date || null, coordinator_id: coordinator },
       {
         onSuccess: (c) => {
           toast.success("Closing opened with the standard checklist");
@@ -95,9 +93,6 @@ export function ClosingCreateSheet({
         </Field>
         <Field label="Closing coordinator" hint="Defaults to the opportunity owner.">
           <UserPicker value={coordinator} onChange={setCoordinator} />
-        </Field>
-        <Field label="Responsible asset manager" hint="Receives the operations handoff and the 90-day audit.">
-          <UserPicker value={manager} onChange={setManager} />
         </Field>
       </form>
     </Sheet>

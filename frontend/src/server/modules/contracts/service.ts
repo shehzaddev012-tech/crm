@@ -29,15 +29,14 @@ import { properties } from "../properties/schema";
 import { addDays, diffDays, endOfDay, isIsoDate, mod, today, weekday, yearOf, ymd } from "./dates";
 import {
   CRITICAL_DATE_STATUSES, DD_DONE, EXCEPTION_OPEN, HIGH_SEVERITIES, OPEN_DATE_STATUSES, contractDecisions, contracts,
-  criticalDateEvents, criticalDates, ddItems, ddTemplates, estoppels, holidayCalendars, holidays, riskItems,
-  thirdPartyReports, titleExceptions,
+  criticalDateEvents, criticalDates, ddItems, ddTemplates, estoppels, holidayCalendars, holidays, titleExceptions,
   type Contract, type ContractDecision, type CriticalDate, type DDItem, type DDTemplate, type Estoppel,
-  type HolidayCalendar, type RiskItem, type ThirdPartyReport, type TitleException,
+  type HolidayCalendar, type TitleException,
 } from "./schema";
 import type {
   ConfirmIn, ContractCreate, ContractUpdate, CriticalDateCreate, CriticalDateUpdate, DDItemCreate, DDItemUpdate,
   DDTemplateCreate, DDTemplateUpdate, DecisionCreate, EstoppelCreate, EstoppelUpdate, ExecuteIn, HolidayCalendarCreate,
-  ReportCreate, ReportUpdate, RiskCreate, RiskDecideIn, RiskUpdate, TitleExceptionCreate, TitleExceptionUpdate,
+  TitleExceptionCreate, TitleExceptionUpdate,
 } from "./schemas";
 
 export { today };
@@ -776,8 +775,7 @@ async function scanConfig(db: Db): Promise<[boolean, Row]> {
       key: SCAN_RULE_KEY, name: "Critical dates: lead time and escalation", event: "schedule", enabled: true,
       description:
         "Creates owner tasks as critical dates enter their lead window, asks for confirmation of " +
-        "proposed dates, alerts on imminent deadlines and escalates missed dates, overdue DD items, " +
-        "late third-party reports and high-severity risks without a decision before feasibility.",
+        "proposed dates, alerts on imminent deadlines and escalates missed dates and overdue DD items.",
       thresholds: { ...SCAN_DEFAULTS }, run_count: 0, error_count: 0,
     } as never);
   }
@@ -916,64 +914,6 @@ export async function scanCriticalDates(db: Db, actor?: Actor, opts: { on?: stri
         owner_id: (await managerOf(db, owner)) || c_owner,
         reason: `${item.title} is ${overdue} days overdue on ${c_title}.`,
         idempotency_key: `${key}:escalation2`, ...link,
-      });
-    }
-  }
-
-  // Late third-party reports
-  const repRows = await db
-    .select({ rep: thirdPartyReports, c_title: contracts.title, c_owner: contracts.owner_id })
-    .from(thirdPartyReports)
-    .innerJoin(contracts, eq(contracts.id, thirdPartyReports.contract_id))
-    .where(
-      and(
-        isNull(thirdPartyReports.deleted_at), lt(thirdPartyReports.expected_on, t),
-        inArray(thirdPartyReports.status, ["ordered", "in_progress"]), isNull(contracts.deleted_at),
-      ),
-    );
-  for (const { rep, c_title, c_owner } of repRows) {
-    await alert({
-      title: `Late ${rep.report_type.replace(/_/g, " ")} report: ${c_title}`, severity: "medium",
-      owner_id: rep.owner_id || c_owner,
-      reason: `Expected ${rep.expected_on} from ${rep.vendor_name || "vendor"}; not delivered.`,
-      related_type: "contract", related_id: rep.contract_id, related_label: c_title,
-      idempotency_key: `third_party_report:${rep.id}:${rep.expected_on}:late`,
-    });
-  }
-
-  // High-severity risks without a decision as the feasibility deadline approaches
-  const window = Math.trunc(Number(cfg.risk_decision_window_days ?? 7));
-  const feas = await db
-    .select({ related_id: criticalDates.related_id, due_on: criticalDates.due_on })
-    .from(criticalDates)
-    .where(
-      and(
-        eq(criticalDates.related_type, "contract"), eq(criticalDates.key, "feasibility_expiry"),
-        isNull(criticalDates.deleted_at), inArray(criticalDates.status, [...OPEN]),
-        lte(criticalDates.due_on, addDays(t, window)),
-      ),
-    );
-  const feasByContract = new Map(feas.map((r) => [r.related_id, r.due_on]));
-  if (feasByContract.size) {
-    const riskRows = await db
-      .select({ risk: riskItems, c_title: contracts.title, c_owner: contracts.owner_id })
-      .from(riskItems)
-      .innerJoin(contracts, eq(contracts.id, riskItems.contract_id))
-      .where(
-        and(
-          inArray(riskItems.contract_id, [...feasByContract.keys()]), isNull(riskItems.deleted_at),
-          inArray(riskItems.severity, [...HIGH]), eq(riskItems.decision_required, true), isNull(riskItems.decision),
-          ne(riskItems.status, "closed"), eq(contracts.status, "executed"),
-        ),
-      );
-    for (const { risk, c_title, c_owner } of riskRows) {
-      const fd = feasByContract.get(risk.contract_id) as string;
-      await alert({
-        title: `Decision required before feasibility: ${risk.title}`, severity: "critical",
-        owner_id: risk.owner_id || c_owner,
-        reason: `${cap(risk.severity)} risk on ${c_title} has no recorded decision; feasibility expires ${fd}.`,
-        related_type: "contract", related_id: risk.contract_id, related_label: c_title,
-        idempotency_key: `risk_item:${risk.id}:${fd}:decision`,
       });
     }
   }
@@ -1255,16 +1195,6 @@ export async function contractItems(db: Db, rows: Contract[], full = false): Pro
         )
         .groupBy(criticalDates.related_id),
       await db
-        .select({ cid: riskItems.contract_id, n: sql<number>`count(*)::int` })
-        .from(riskItems)
-        .where(
-          and(
-            inArray(riskItems.contract_id, ids), isNull(riskItems.deleted_at), inArray(riskItems.severity, [...HIGH]),
-            eq(riskItems.decision_required, true), isNull(riskItems.decision), ne(riskItems.status, "closed"),
-          ),
-        )
-        .groupBy(riskItems.contract_id),
-      await db
         .select({ cid: ddItems.contract_id, n: sql<number>`count(*)::int` })
         .from(ddItems)
         .where(
@@ -1502,13 +1432,6 @@ export async function contractStatus(db: Db, c: Contract): Promise<Row> {
       blocker("dd_item", i.id, `Overdue: ${i.title}`, "medium", `Was due ${i.due_on}`);
     }
   }
-  const risks = await db.select().from(riskItems).where(and(eq(riskItems.contract_id, c.id), isNull(riskItems.deleted_at)));
-  for (const r of risks) {
-    if (needsDecision(r)) {
-      const due = r.decision_due_on || (feas ? feas.due_on : null);
-      blocker("risk", r.id, `Decision required: ${r.title}`, r.severity, due ? `Decide before ${due}` : null);
-    }
-  }
   const ests = await db.select().from(estoppels).where(and(eq(estoppels.contract_id, c.id), isNull(estoppels.deleted_at)));
   for (const e of ests) {
     if (e.has_discrepancy && !e.discrepancy_resolved_at) {
@@ -1527,12 +1450,6 @@ export async function contractStatus(db: Db, c: Contract): Promise<Row> {
       );
     }
   }
-  const reps = await db.select().from(thirdPartyReports).where(and(eq(thirdPartyReports.contract_id, c.id), isNull(thirdPartyReports.deleted_at)));
-  for (const r of reps) {
-    if (r.expected_on && r.expected_on < t && (r.status === "ordered" || r.status === "in_progress")) {
-      blocker("third_party_report", r.id, `Late report: ${r.report_type.replace(/_/g, " ")}`, "medium", `Expected ${r.expected_on}`);
-    }
-  }
   blockers.sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 4) - (SEVERITY_ORDER[b.severity] ?? 4));
   const n = <T>(list: T[], pred: (x: T) => boolean) => list.filter(pred).length;
   const counts = {
@@ -1540,11 +1457,9 @@ export async function contractStatus(db: Db, c: Contract): Promise<Row> {
     dates_confirmed: n(dates, (d) => d.status === "confirmed"), dates_missed: n(dates, (d) => d.status === "missed"),
     dd_total: items.length, dd_done: n(items, (i) => DONE.includes(i.status)),
     dd_open_high: n(items, (i) => !DONE.includes(i.status) && !!i.severity && HIGH.includes(i.severity)),
-    reports_total: reps.length, reports_delivered: n(reps, (r) => r.status === "delivered" || r.status === "reviewed"),
     title_open: n(excs, (x) => (EXCEPTION_OPEN as readonly string[]).includes(x.status)), estoppels_total: ests.length,
     estoppels_received: n(ests, (e) => e.status === "received" || e.status === "approved"),
     discrepancies: n(ests, (e) => e.has_discrepancy && !e.discrepancy_resolved_at),
-    risks_open: n(risks, (r) => r.status !== "closed"), risks_need_decision: n(risks, needsDecision),
   };
   const live = (d: CriticalDate | undefined): d is CriticalDate => !!d && d.status !== "waived";
   return {
@@ -1670,10 +1585,8 @@ export async function contractActivity(db: Db, c: Contract, limit = 200) {
   const child: Array<[string, SQL | any]> = [
     ["critical_date", db.select({ id: criticalDates.id }).from(criticalDates).where(and(eq(criticalDates.related_type, "contract"), eq(criticalDates.related_id, c.id)))],
     ["dd_item", db.select({ id: ddItems.id }).from(ddItems).where(eq(ddItems.contract_id, c.id))],
-    ["third_party_report", db.select({ id: thirdPartyReports.id }).from(thirdPartyReports).where(eq(thirdPartyReports.contract_id, c.id))],
     ["title_exception", db.select({ id: titleExceptions.id }).from(titleExceptions).where(eq(titleExceptions.contract_id, c.id))],
     ["estoppel", db.select({ id: estoppels.id }).from(estoppels).where(eq(estoppels.contract_id, c.id))],
-    ["risk_item", db.select({ id: riskItems.id }).from(riskItems).where(eq(riskItems.contract_id, c.id))],
   ];
   const conds: SQL[] = [and(eq(auditEvents.entity_type, ENTITY), eq(auditEvents.entity_id, c.id)) as SQL];
   for (const [et, sub] of child) conds.push(and(eq(auditEvents.entity_type, et), inArray(auditEvents.entity_id, sub)) as SQL);
@@ -1851,7 +1764,7 @@ export async function templateFor(db: Db, property_type: string | null | undefin
   return rows.find((t) => t.is_generic) ?? rows[0];
 }
 
-/** Creates DD items (and their third-party report placeholders) from a template. Items whose key already
+/** Creates DD items from a template. Items whose key already
  *  exists on the contract are skipped, so re-applying is safe. Does not commit. */
 export async function applyTemplate(db: Db, c: Contract, template_id: string | null | undefined, actor: Actor): Promise<DDItem[]> {
   let tpl: DDTemplate | undefined;
@@ -1865,16 +1778,8 @@ export async function applyTemplate(db: Db, c: Contract, template_id: string | n
   for (const i of await db.select().from(ddItems).where(and(eq(ddItems.contract_id, c.id), isNull(ddItems.deleted_at)))) {
     if (i.key) existing.set(i.key, i);
   }
-  const reports = new Map<string, { id: string }>();
-  for (const r of await db
-    .select()
-    .from(thirdPartyReports)
-    .where(and(eq(thirdPartyReports.contract_id, c.id), isNull(thirdPartyReports.deleted_at)))) {
-    reports.set(r.report_type, r);
-  }
   const actor_id = actor?.id ?? null;
   const created: Array<{ id: string; spec: Row; due: string | null; n: number }> = [];
-  const newReports: Row[] = [];
   const base_order = existing.size;
   (tpl.items || []).forEach((spec: Row, n: number) => {
     if (existing.has(spec.key)) return;
@@ -1882,19 +1787,10 @@ export async function applyTemplate(db: Db, c: Contract, template_id: string | n
       ? addDays(c.effective_on, Math.trunc(Number(spec.due_days)))
       : null;
     const id = newId();
-    const rt = spec.report_type;
-    if (rt && !reports.has(rt)) {
-      const rid = newId();
-      newReports.push({
-        id: rid, contract_id: c.id, property_id: c.property_id, report_type: rt, status: "not_ordered", expected_on: due,
-        owner_id: c.owner_id, created_by_id: actor_id, updated_by_id: actor_id,
-      });
-      reports.set(rt, { id: rid });
-    }
     created.push({ id, spec, due, n });
     existing.set(spec.key, { id });
   });
-  // Items are inserted with their final dependencies / report links (ids are generated up front).
+  // Items are inserted with their final dependencies (ids are generated up front).
   const createdRows = await insertMany(
     db,
     ddItems,
@@ -1904,11 +1800,9 @@ export async function applyTemplate(db: Db, c: Contract, template_id: string | n
       owner_id: c.owner_id, status: "not_started", due_on: due,
       depends_on: (spec.depends_on || []).filter((k: string) => existing.has(k)).map((k: string) => existing.get(k)!.id),
       source: "template", severity: spec.severity ?? null, escalation_level: 0, sort_order: base_order + n,
-      report_id: spec.report_type && reports.has(spec.report_type) ? reports.get(spec.report_type)!.id : null,
       created_by_id: actor_id, updated_by_id: actor_id,
     })) as never,
   );
-  await insertMany(db, thirdPartyReports, newReports as never);
   if (created.length) {
     await audit.record(db, {
       actor, action: "contract.dd_template_applied", entity_type: ENTITY, entity_id: c.id,
@@ -2133,8 +2027,6 @@ export async function deleteDdItem(db: Db, i: DDItem, actor: CurrentUser): Promi
 export const ddTemplateOut = (t: Row) =>
   pick(t, ["id", "code", "name", "property_types", "is_generic", "is_active", "version", "items", "updated_at"]);
 
-// =========================================================================== third-party reports
-
 export async function child<T extends { id: any; deleted_at: any }>(db: Db, table: T, obj_id: string, what: string): Promise<any> {
   const obj = await get(db, table as never, obj_id);
   if (!obj || (obj as Row).deleted_at) throw new HttpError(404, `${what} not found`);
@@ -2155,62 +2047,6 @@ async function personNames(db: Db, ids: Iterable<string | null | undefined>): Pr
   const { people } = await import("../contacts/schema");
   const rows = await db.select({ id: people.id, name: people.full_name }).from(people).where(inArray(people.id, set));
   return new Map(rows.map((r: Row) => [r.id, r.name]));
-}
-
-const REPORT_OUT_KEYS = [
-  "id", "contract_id", "vendor_organization_id", "vendor_name", "report_type", "status", "ordered_on", "expected_on",
-  "delivered_on", "cost", "findings", "severity", "document_id", "owner_id", "notes", "updated_at",
-] as const;
-
-export async function reportOuts(db: Db, rows: ThirdPartyReport[]): Promise<Row[]> {
-  const orgs = await orgNames(db, rows.map((r) => r.vendor_organization_id));
-  const names = await userNames(db, rows.map((r) => r.owner_id));
-  const t = today();
-  return rows.map((r) => ({
-    ...pick(r, REPORT_OUT_KEYS),
-    vendor_label: (r.vendor_organization_id && orgs.get(r.vendor_organization_id)) || r.vendor_name || null,
-    owner_name: (r.owner_id && names.get(r.owner_id)) || null,
-    is_late: Boolean(r.expected_on && r.expected_on < t && ["not_ordered", "ordered", "in_progress"].includes(r.status)),
-  }));
-}
-
-function reportDefaults(values: Row, current?: ThirdPartyReport): void {
-  const st = values.status;
-  if ((st === "ordered" || st === "in_progress") && !values.ordered_on && !(current && current.ordered_on)) {
-    values.ordered_on = today();
-  }
-  if ((st === "delivered" || st === "reviewed") && !values.delivered_on && !(current && current.delivered_on)) {
-    values.delivered_on = today();
-  }
-}
-
-export async function createReport(db: Db, c: Contract, data: ReportCreate, actor: CurrentUser): Promise<ThirdPartyReport> {
-  const values: Row = { ...data };
-  reportDefaults(values);
-  const r = await insert(db, thirdPartyReports, {
-    ...values, contract_id: c.id, property_id: c.property_id, created_by_id: actor.id, updated_by_id: actor.id,
-  } as never);
-  await audit.record(db, {
-    actor, action: "third_party_report.created", entity_type: "third_party_report", entity_id: r.id,
-    summary: r.report_type, ip_address: actor.ip_address,
-  });
-  await db.commit();
-  return r;
-}
-
-export async function updateReport(db: Db, r: ThirdPartyReport, data: ReportUpdate, actor: CurrentUser): Promise<ThirdPartyReport> {
-  const values: Row = { ...data };
-  reportDefaults(values, r);
-  const changes = await apply(db, thirdPartyReports, r, values);
-  if (Object.keys(changes).length) {
-    await patch(db, thirdPartyReports, r, { updated_by_id: actor.id });
-    await audit.record(db, {
-      actor, action: "third_party_report.updated", entity_type: "third_party_report", entity_id: r.id,
-      summary: r.report_type, changes, ip_address: actor.ip_address,
-    });
-    await db.commit();
-  }
-  return r;
 }
 
 // =========================================================================== title & survey
@@ -2405,80 +2241,6 @@ export async function resolveEstoppel(db: Db, e: Estoppel, note: string, actor: 
   return e;
 }
 
-// =========================================================================== risks
-
-export function needsDecision(r: Pick<RiskItem, "decision_required" | "decision" | "status" | "severity">): boolean {
-  return Boolean(r.decision_required && (r.decision === null || r.decision === undefined) && r.status !== "closed" && HIGH.includes(r.severity));
-}
-
-const RISK_OUT_KEYS = [
-  "id", "contract_id", "title", "description", "category", "severity", "status", "source_type", "source_id", "owner_id",
-  "cost_impact", "mitigation", "decision_required", "decision_due_on", "decision", "decision_reason", "decided_by_id",
-  "decided_at", "updated_at",
-] as const;
-
-export async function riskOuts(db: Db, rows: RiskItem[]): Promise<Row[]> {
-  const names = await userNames(db, [...rows.map((r) => r.owner_id), ...rows.map((r) => r.decided_by_id)]);
-  return rows.map((r) => ({
-    ...pick(r, RISK_OUT_KEYS),
-    owner_name: (r.owner_id && names.get(r.owner_id)) || null,
-    decided_by_name: (r.decided_by_id && names.get(r.decided_by_id)) || null,
-    needs_decision: needsDecision(r),
-  }));
-}
-
-export async function createRisk(db: Db, c: Contract, data: RiskCreate, actor: CurrentUser): Promise<RiskItem> {
-  const values: Row = { ...data };
-  if (values.decision_required === null || values.decision_required === undefined) {
-    values.decision_required = HIGH.includes(values.severity);
-  }
-  if (values.decision_due_on === null || values.decision_due_on === undefined) {
-    const feas = await feasibilityDate(db, c.id);
-    values.decision_due_on = feas ? feas.due_on : null;
-  }
-  if (values.owner_id === null || values.owner_id === undefined) values.owner_id = c.owner_id;
-  const r = await insert(db, riskItems, {
-    ...values, contract_id: c.id, property_id: c.property_id, status: "open", created_by_id: actor.id,
-    updated_by_id: actor.id,
-  } as never);
-  await audit.record(db, {
-    actor, action: "risk_item.created", entity_type: "risk_item", entity_id: r.id, summary: `${r.severity}: ${r.title}`,
-    ip_address: actor.ip_address,
-  });
-  await db.commit();
-  return r;
-}
-
-export async function updateRisk(db: Db, r: RiskItem, data: RiskUpdate, actor: CurrentUser): Promise<RiskItem> {
-  const changes = await apply(db, riskItems, r, data);
-  if (Object.keys(changes).length) {
-    await patch(db, riskItems, r, { updated_by_id: actor.id });
-    await audit.record(db, {
-      actor, action: "risk_item.updated", entity_type: "risk_item", entity_id: r.id, summary: r.title, changes,
-      ip_address: actor.ip_address,
-    });
-    await db.commit();
-  }
-  return r;
-}
-
-/** Every decision (including revisions) is kept in the audit trail with its reasoning. */
-export async function decideRisk(db: Db, r: RiskItem, data: RiskDecideIn, actor: CurrentUser): Promise<RiskItem> {
-  const prev = { decision: r.decision, reason: r.decision_reason };
-  await patch(db, riskItems, r, {
-    decision: data.decision, decision_reason: data.reason, decided_by_id: actor.id, decided_at: utcnow(),
-    ...(r.status === "open" || r.status === "mitigating" ? { status: "decided" } : {}),
-    updated_by_id: actor.id,
-  });
-  await audit.record(db, {
-    actor, action: "risk_item.decided", entity_type: "risk_item", entity_id: r.id, summary: `${data.decision}: ${r.title}`,
-    ip_address: actor.ip_address,
-    changes: { decision: { from: prev.decision, to: data.decision }, reason: { from: prev.reason, to: data.reason } },
-  });
-  await db.commit();
-  return r;
-}
-
 // =========================================================================== extension / termination decisions
 
 /** Immutable decision history. Extensions reschedule the targeted date (default: closing) with the reasoning;
@@ -2518,14 +2280,6 @@ export async function recordDecision(db: Db, c: Contract, data: DecisionCreate, 
       changes: { status: { from: prev, to: "terminated" } }, ip_address: actor.ip_address,
     });
   } else if (data.kind === "proceed") {
-    const risks = await db.select().from(riskItems).where(and(eq(riskItems.contract_id, c.id), isNull(riskItems.deleted_at)));
-    const pending = risks.filter(needsDecision);
-    if (pending.length) {
-      throw new HttpError(422, {
-        message: "Record a decision on every high-severity risk before proceeding past feasibility",
-        risks: pending.map((r) => ({ id: r.id, title: r.title, severity: r.severity })),
-      });
-    }
     const feas = target || dates.get("feasibility_expiry");
     if (feas && OPEN.includes(feas.status)) {
       if (feas.status === "proposed") throw new HttpError(422, "Confirm the feasibility deadline against the contract first");

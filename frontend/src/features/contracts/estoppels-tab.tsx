@@ -27,7 +27,7 @@ import {
   type Contract,
   type Estoppel,
 } from "./api";
-import { EntityPickerDocument } from "./reports-tab";
+import { EntityPickerDocument } from "./document-picker";
 
 function flagged(e: Estoppel, field: string) {
   return e.discrepancies.some((d) => d.field === field);

@@ -90,10 +90,6 @@ export interface Closing extends ClosingListItem {
   notes: string | null;
   completed_by_id: string | null;
   asset_error: string | null;
-  audit_task_id: string | null;
-  audit_due_on: string | null;
-  audit_result: Record<string, unknown> | null;
-  audit_completed_at: string | null;
   blockers: Blocker[];
   can_complete: boolean;
   has_snapshot: boolean;
@@ -155,51 +151,6 @@ export interface Snapshot {
   data: Record<string, unknown>;
 }
 
-export interface HandoffItem {
-  label: string;
-  detail: string | null;
-  document_id: string | null;
-  status: "pending" | "delivered" | "not_applicable";
-}
-
-export interface HandoffPackage {
-  id: string;
-  closing_id: string;
-  asset_id: string | null;
-  property_id: string | null;
-  sections: Record<string, { items: HandoffItem[]; notes: string | null }>;
-  open_dd_items: { id: string; title: string; status: string | null; severity: unknown; due_on: string | null; findings: string | null }[];
-  carry_forward: Record<string, unknown>;
-  generated_at: string;
-  recipient_id: string | null;
-  acknowledged_at: string | null;
-  acknowledged_by_id: string | null;
-  updated_at: string;
-}
-
-export interface AuditMetric {
-  key: string;
-  label: string;
-  assumed: number | null;
-  actual: number | null;
-  variance: number | null;
-  variance_pct: number | null;
-  unit: "currency" | "percent" | "ratio";
-}
-
-export interface PostCloseAudit {
-  closing_id: string;
-  asset_id: string | null;
-  closed_on: string | null;
-  due_on: string | null;
-  period_start: string | null;
-  period_end: string | null;
-  months_of_data: number;
-  metrics: AuditMetric[];
-  notes: string[];
-  completed: Record<string, unknown> | null;
-}
-
 export interface ClosingFacets {
   status: Record<string, number>;
 }
@@ -222,14 +173,6 @@ export function useWires(id: string) {
 
 export function useSnapshot(id: string, enabled: boolean) {
   return useQuery({ queryKey: ["closings", id, "snapshot"], queryFn: () => api.get<Snapshot>(`/closings/${id}/snapshot`), enabled, retry: false });
-}
-
-export function useHandoff(id: string, enabled: boolean) {
-  return useQuery({ queryKey: ["closings", id, "handoff"], queryFn: () => api.get<HandoffPackage>(`/closings/${id}/handoff`), enabled, retry: false });
-}
-
-export function usePostCloseAudit(id: string, enabled: boolean) {
-  return useQuery({ queryKey: ["closings", id, "audit"], queryFn: () => api.get<PostCloseAudit>(`/closings/${id}/post-close-audit`), enabled });
 }
 
 /** Any mutation on a closing refreshes the record, its checklist/wires and readiness. */

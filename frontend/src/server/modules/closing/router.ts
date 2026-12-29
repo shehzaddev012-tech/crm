@@ -5,16 +5,15 @@ import { applySort, page } from "../../common/query";
 import { created, HttpError, noContent } from "../../core/http";
 import { Ctx, Router } from "../../core/router";
 import {
-  CHECKLIST_CATEGORIES, CHECKLIST_TEMPLATE, CLOSING_STATUSES, HANDOFF_SECTIONS, ITEM_STATUSES, SOURCE_KINDS, USE_KINDS,
-  closingSnapshots, closings, handoffPackages, wireVerifications,
+  CHECKLIST_CATEGORIES, CHECKLIST_TEMPLATE, CLOSING_STATUSES, ITEM_STATUSES, SOURCE_KINDS, USE_KINDS,
+  closingSnapshots, closings, wireVerifications,
 } from "./schema";
 import {
-  auditCompleteIn, callbackIn, checklistItemIn, checklistItemUpdate, closingCreate, closingUpdate, completeIn,
-  handoffUpdate, sourcesUsesIn, wireIn,
+  callbackIn, checklistItemIn, checklistItemUpdate, closingCreate, closingUpdate, completeIn,
+  sourcesUsesIn, wireIn,
 } from "./schemas";
 import * as service from "./service";
 import type { ClosingFilters } from "./service";
-import type { Db } from "../../db";
 
 export const router = new Router();
 
@@ -64,7 +63,7 @@ router.get("/closings/meta", async (ctx) => {
   await ctx.require("closing", "view");
   return {
     statuses: CLOSING_STATUSES, categories: CHECKLIST_CATEGORIES, item_statuses: ITEM_STATUSES,
-    source_kinds: SOURCE_KINDS, use_kinds: USE_KINDS, template: CHECKLIST_TEMPLATE, handoff_sections: HANDOFF_SECTIONS,
+    source_kinds: SOURCE_KINDS, use_kinds: USE_KINDS, template: CHECKLIST_TEMPLATE,
   };
 });
 
@@ -172,47 +171,3 @@ router.get("/closings/{closing_id}/snapshot", async (ctx) => {
   return snap;
 });
 
-const HANDOFF_OUT = [
-  "id", "closing_id", "asset_id", "property_id", "sections", "open_dd_items", "carry_forward", "generated_at",
-  "recipient_id", "acknowledged_at", "acknowledged_by_id", "updated_at",
-] as const;
-const handoffOut = (pkg: Record<string, any>) => Object.fromEntries(HANDOFF_OUT.map((k) => [k, pkg[k]]));
-
-async function loadPackage(db: Db, closing_id: string) {
-  await service.get(db, closing_id);
-  const [pkg] = await db
-    .select()
-    .from(handoffPackages)
-    .where(and(eq(handoffPackages.closing_id, closing_id), isNull(handoffPackages.deleted_at)))
-    .limit(1);
-  if (!pkg) throw new HttpError(404, "The handoff package is generated when the closing completes");
-  return pkg;
-}
-
-router.get("/closings/{closing_id}/handoff", async (ctx) => {
-  await ctx.require("closing", "view");
-  return handoffOut(await loadPackage(ctx.db, ctx.uuid("closing_id")));
-});
-
-router.patch("/closings/{closing_id}/handoff", async (ctx) => {
-  const user = await ctx.require("closing", "edit");
-  const body = await ctx.body(handoffUpdate);
-  return handoffOut(await service.updateHandoff(ctx.db, await loadPackage(ctx.db, ctx.uuid("closing_id")), body, user));
-});
-
-router.post("/closings/{closing_id}/handoff/acknowledge", async (ctx) => {
-  const user = await ctx.require("closing", "edit");
-  return handoffOut(await service.acknowledgeHandoff(ctx.db, await loadPackage(ctx.db, ctx.uuid("closing_id")), user));
-});
-
-router.get("/closings/{closing_id}/post-close-audit", async (ctx) => {
-  await ctx.require("closing", "view");
-  return service.postCloseAudit(ctx.db, await service.get(ctx.db, ctx.uuid("closing_id")));
-});
-
-router.post("/closings/{closing_id}/post-close-audit/complete", async (ctx) => {
-  const user = await ctx.require("closing", "edit");
-  const body = await ctx.body(auditCompleteIn);
-  const c = await service.completeAudit(ctx.db, await service.get(ctx.db, ctx.uuid("closing_id")), body, user);
-  return service.toOut(ctx.db, c);
-});

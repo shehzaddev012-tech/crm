@@ -2,8 +2,7 @@ import { z } from "zod";
 
 import {
   CONTRACT_STATUSES, CONTRACT_TYPES, DECISION_KINDS, DD_STATUSES, ESTOPPEL_KINDS, ESTOPPEL_STATUSES, EXCEPTION_KINDS,
-  EXCEPTION_SOURCES, EXCEPTION_STATUSES, REPORT_STATUSES, REPORT_TYPES, RISK_CATEGORIES, RISK_DECISIONS, RISK_STATUSES,
-  SEVERITIES,
+  EXCEPTION_SOURCES, EXCEPTION_STATUSES, REPORT_TYPES, SEVERITIES,
 } from "./schema";
 
 const contractStatus = z.enum(CONTRACT_STATUSES);
@@ -11,15 +10,11 @@ const contractType = z.enum(CONTRACT_TYPES);
 const severity = z.enum(SEVERITIES);
 const ddStatus = z.enum(DD_STATUSES);
 const reportType = z.enum(REPORT_TYPES);
-const reportStatus = z.enum(REPORT_STATUSES);
 const exceptionKind = z.enum(EXCEPTION_KINDS);
 const exceptionSource = z.enum(EXCEPTION_SOURCES);
 const exceptionStatus = z.enum(EXCEPTION_STATUSES);
 const estoppelKind = z.enum(ESTOPPEL_KINDS);
 const estoppelStatus = z.enum(ESTOPPEL_STATUSES);
-const riskCategory = z.enum(RISK_CATEGORIES);
-const riskStatus = z.enum(RISK_STATUSES);
-const riskDecision = z.enum(RISK_DECISIONS);
 const decisionKind = z.enum(DECISION_KINDS);
 
 const uuid = () => z.string().uuid();
@@ -232,35 +227,6 @@ export const splitSuitesIn = z.object({ suites: z.array(z.string().min(1).max(60
 export const escalateIn = z.object({ note: z.string().min(1).max(2000) });
 export type EscalateIn = z.infer<typeof escalateIn>;
 
-// --------------------------------------------------------------------------- third-party reports
-
-const reportFields = {
-  vendor_organization_id: uuid().nullish(),
-  vendor_name: z.string().max(200).nullish(),
-  status: reportStatus.default("not_ordered"),
-  ordered_on: day().nullish(),
-  expected_on: day().nullish(),
-  delivered_on: day().nullish(),
-  cost: z.number().min(0).nullish(),
-  findings: z.string().nullish(),
-  severity: severity.nullish(),
-  document_id: uuid().nullish(),
-  owner_id: uuid().nullish(),
-  notes: z.string().nullish(),
-};
-
-export const reportCreate = z.object({ ...reportFields, report_type: reportType });
-export type ReportCreate = z.infer<typeof reportCreate>;
-
-export const reportUpdate = z
-  .object({
-    ...reportFields,
-    report_type: reportType.nullish(),
-    status: reportStatus.nullish(),
-  })
-  .strict();
-export type ReportUpdate = z.infer<typeof reportUpdate>;
-
 // --------------------------------------------------------------------------- title & survey
 
 const exceptionFields = {
@@ -328,41 +294,7 @@ export const estoppelUpdate = z
   .strict();
 export type EstoppelUpdate = z.infer<typeof estoppelUpdate>;
 
-// --------------------------------------------------------------------------- risks & decisions
-
-export const riskCreate = z.object({
-  title: z.string().min(1).max(300),
-  description: z.string().nullish(),
-  category: riskCategory.default("other"),
-  severity: severity.default("medium"),
-  source_type: z.string().max(40).nullish(),
-  source_id: uuid().nullish(),
-  owner_id: uuid().nullish(),
-  cost_impact: z.number().nullish(),
-  mitigation: z.string().nullish(),
-  decision_required: z.boolean().nullish(), // defaults to true for high/critical
-  decision_due_on: day().nullish(),
-});
-export type RiskCreate = z.infer<typeof riskCreate>;
-
-export const riskUpdate = z
-  .object({
-    title: z.string().min(1).max(300).nullish(),
-    description: z.string().nullish(),
-    category: riskCategory.nullish(),
-    severity: severity.nullish(),
-    status: riskStatus.nullish(),
-    owner_id: uuid().nullish(),
-    cost_impact: z.number().nullish(),
-    mitigation: z.string().nullish(),
-    decision_required: z.boolean().nullish(),
-    decision_due_on: day().nullish(),
-  })
-  .strict();
-export type RiskUpdate = z.infer<typeof riskUpdate>;
-
-export const riskDecideIn = z.object({ decision: riskDecision, reason: z.string().min(1).max(4000) });
-export type RiskDecideIn = z.infer<typeof riskDecideIn>;
+// --------------------------------------------------------------------------- decisions
 
 export const decisionCreate = z.object({
   kind: decisionKind,

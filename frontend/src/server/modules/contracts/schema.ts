@@ -28,8 +28,6 @@ export const HIGH_SEVERITIES = ["high", "critical"] as const;
 export const DD_SOURCES = ["template", "manual", "third_party_report", "title", "estoppel", "ai"] as const;
 
 export const REPORT_TYPES = ["survey", "phase_i", "phase_ii", "pca", "zoning", "appraisal", "title", "lease_audit"] as const;
-export const REPORT_STATUSES = ["not_ordered", "ordered", "in_progress", "delivered", "reviewed", "cancelled"] as const;
-export const REPORT_DONE = ["delivered", "reviewed", "cancelled"] as const;
 
 export const EXCEPTION_KINDS = ["title_exception", "easement", "encroachment", "survey_matter", "lien", "restriction", "other"] as const;
 export const EXCEPTION_SOURCES = ["title_commitment", "survey", "other"] as const;
@@ -39,9 +37,6 @@ export const EXCEPTION_OPEN = ["open", "objected", "cure_pending", "uncured"] as
 export const ESTOPPEL_KINDS = ["estoppel", "snda"] as const;
 export const ESTOPPEL_STATUSES = ["not_requested", "requested", "received", "approved", "waived"] as const;
 
-export const RISK_CATEGORIES = ["title", "survey", "environmental", "physical", "zoning", "tenancy", "financial", "legal", "other"] as const;
-export const RISK_STATUSES = ["open", "mitigating", "decided", "closed"] as const;
-export const RISK_DECISIONS = ["proceed", "mitigate", "renegotiate", "terminate", "accept"] as const;
 
 export const DECISION_KINDS = ["extend", "terminate", "proceed", "waive_contingency", "renegotiate", "other"] as const;
 
@@ -270,39 +265,6 @@ export const ddItems = pgTable(
 );
 export type DDItem = typeof ddItems.$inferSelect;
 
-export const thirdPartyReports = pgTable(
-  "third_party_reports",
-  {
-    ...entity(),
-    contract_id: uuid("contract_id").notNull().references(() => contracts.id, { onDelete: "cascade" }),
-    property_id: fk("property_id", () => properties.id),
-    report_type: varchar("report_type", { length: 30 }).notNull(),
-    vendor_organization_id: uuid("vendor_organization_id"),
-    vendor_name: varchar("vendor_name", { length: 200 }),
-    status: varchar("status", { length: 20 }).notNull().$defaultFn(() => "not_ordered"),
-    ordered_on: date("ordered_on", { mode: "string" }),
-    expected_on: date("expected_on", { mode: "string" }),
-    delivered_on: date("delivered_on", { mode: "string" }),
-    cost: numericFloat("cost", 16, 2),
-    findings: text("findings"),
-    severity: varchar("severity", { length: 10 }),
-    document_id: uuid("document_id"),
-    owner_id: fk("owner_id", () => users.id),
-    notes: text("notes"),
-  },
-  (t) => [
-    index("ix_third_party_reports_deleted_at").on(t.deleted_at),
-    index("ix_third_party_reports_contract_id").on(t.contract_id),
-    index("ix_third_party_reports_property_id").on(t.property_id),
-    index("ix_third_party_reports_report_type").on(t.report_type),
-    index("ix_third_party_reports_vendor_organization_id").on(t.vendor_organization_id),
-    index("ix_third_party_reports_status").on(t.status),
-    index("ix_third_party_reports_expected_on").on(t.expected_on),
-    index("ix_third_party_reports_owner_id").on(t.owner_id),
-  ],
-);
-export type ThirdPartyReport = typeof thirdPartyReports.$inferSelect;
-
 /** Title commitment / survey matter with objection and cure tracking. */
 export const titleExceptions = pgTable(
   "title_exceptions",
@@ -377,42 +339,6 @@ export const estoppels = pgTable(
   ],
 );
 export type Estoppel = typeof estoppels.$inferSelect;
-
-/** Risk register entry. High-severity risks need a recorded decision before the feasibility deadline. */
-export const riskItems = pgTable(
-  "risk_items",
-  {
-    ...entity(),
-    contract_id: uuid("contract_id").notNull().references(() => contracts.id, { onDelete: "cascade" }),
-    property_id: fk("property_id", () => properties.id),
-    title: varchar("title", { length: 300 }).notNull(),
-    description: text("description"),
-    category: varchar("category", { length: 30 }).notNull().$defaultFn(() => "other"),
-    severity: varchar("severity", { length: 10 }).notNull().$defaultFn(() => "medium"),
-    status: varchar("status", { length: 20 }).notNull().$defaultFn(() => "open"),
-    source_type: varchar("source_type", { length: 40 }), // dd_item | third_party_report | title_exception | estoppel
-    source_id: uuid("source_id"),
-    owner_id: fk("owner_id", () => users.id),
-    cost_impact: numericFloat("cost_impact", 16, 2),
-    mitigation: text("mitigation"),
-    decision_required: boolean("decision_required").notNull().$defaultFn(() => true),
-    decision_due_on: date("decision_due_on", { mode: "string" }),
-    decision: varchar("decision", { length: 20 }),
-    decision_reason: text("decision_reason"),
-    decided_by_id: fk("decided_by_id", () => users.id),
-    decided_at: tz("decided_at"),
-  },
-  (t) => [
-    index("ix_risk_items_deleted_at").on(t.deleted_at),
-    index("ix_risk_items_contract_id").on(t.contract_id),
-    index("ix_risk_items_property_id").on(t.property_id),
-    index("ix_risk_items_category").on(t.category),
-    index("ix_risk_items_severity").on(t.severity),
-    index("ix_risk_items_status").on(t.status),
-    index("ix_risk_items_owner_id").on(t.owner_id),
-  ],
-);
-export type RiskItem = typeof riskItems.$inferSelect;
 
 /** Immutable extension / termination / go-hard decisions with the reasoning given. */
 export const contractDecisions = pgTable(

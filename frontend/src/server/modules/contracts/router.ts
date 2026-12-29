@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 
 import { applySort, facetCounts, page, paginate } from "../../common/query";
 import { created, HttpError, noContent } from "../../core/http";
@@ -7,16 +7,15 @@ import { addDays, diffDays } from "./dates";
 import {
   CONTRACT_STATUSES, CONTRACT_TYPES, CRITICAL_DATE_SOURCES, CRITICAL_DATE_STATUSES, DATE_TYPES, DD_STATUSES,
   DECISION_KINDS, ESTOPPEL_KINDS, ESTOPPEL_STATUSES, EXCEPTION_KINDS, EXCEPTION_SOURCES, EXCEPTION_STATUSES,
-  PARTY_ROLES, REPORT_STATUSES, REPORT_TYPES, RISK_CATEGORIES, RISK_DECISIONS, RISK_STATUSES, SEVERITIES,
-  contractDecisions, contracts, criticalDates, ddItems, estoppels, holidayCalendars, riskItems, thirdPartyReports,
-  titleExceptions,
+  PARTY_ROLES, SEVERITIES,
+  contractDecisions, contracts, criticalDates, ddItems, estoppels, holidayCalendars, titleExceptions,
 } from "./schema";
 import {
   applyTemplateIn, bulkDatesIn, confirmIn, contractCreate, contractUpdate, criticalDateCreate, criticalDateUpdate,
   ddItemCreate,
   splitSuitesIn, ddItemUpdate, ddTemplateCreate, ddTemplateUpdate, decisionCreate, escalateIn, estoppelCreate,
-  estoppelUpdate, executeIn, holidayCalendarCreate, holidayIn, noteIn, reportCreate, reportUpdate, requiredNoteIn,
-  rescheduleIn, riskCreate, riskDecideIn, riskUpdate, titleExceptionCreate, titleExceptionUpdate,
+  estoppelUpdate, executeIn, holidayCalendarCreate, holidayIn, noteIn, requiredNoteIn,
+  rescheduleIn, titleExceptionCreate, titleExceptionUpdate,
 } from "./schemas";
 import * as service from "./service";
 import * as suites from "./suites";
@@ -80,10 +79,8 @@ router.get("/contracts/meta", async (ctx) => {
     statuses: CONTRACT_STATUSES, types: CONTRACT_TYPES, party_roles: PARTY_ROLES,
     term_keys: service.TERM_KEYS, term_defaults: service.TERM_DEFAULTS, rule_anchors: service.RULE_ANCHORS,
     date_types: DATE_TYPES, date_statuses: CRITICAL_DATE_STATUSES, date_sources: CRITICAL_DATE_SOURCES,
-    dd_statuses: DD_STATUSES, severities: SEVERITIES, report_types: REPORT_TYPES,
-    report_statuses: REPORT_STATUSES, exception_kinds: EXCEPTION_KINDS, exception_sources: EXCEPTION_SOURCES,
+    dd_statuses: DD_STATUSES, severities: SEVERITIES, exception_kinds: EXCEPTION_KINDS, exception_sources: EXCEPTION_SOURCES,
     exception_statuses: EXCEPTION_STATUSES, estoppel_kinds: ESTOPPEL_KINDS, estoppel_statuses: ESTOPPEL_STATUSES,
-    risk_categories: RISK_CATEGORIES, risk_statuses: RISK_STATUSES, risk_decisions: RISK_DECISIONS,
     decision_kinds: DECISION_KINDS,
   };
 });
@@ -232,40 +229,6 @@ router.delete("/dd-items/{item_id}", async (ctx) => {
   return noContent();
 });
 
-// --------------------------------------------------------------------------- third-party reports
-
-router.get("/contracts/{contract_id}/reports", async (ctx) => {
-  await ctx.require("contracts", "view");
-  const t = thirdPartyReports;
-  const rows = await ctx.db
-    .select()
-    .from(t)
-    .where(and(eq(t.contract_id, ctx.uuid("contract_id")), isNull(t.deleted_at)))
-    .orderBy(sql`${t.expected_on} asc nulls last`, asc(t.created_at));
-  return service.reportOuts(ctx.db, rows);
-});
-
-router.post("/contracts/{contract_id}/reports", async (ctx) => {
-  const user = await ctx.require("contracts", "edit");
-  const body = await ctx.body(reportCreate);
-  const r = await service.createReport(ctx.db, await service.getContract(ctx.db, ctx.uuid("contract_id")), body, user);
-  return created((await service.reportOuts(ctx.db, [r]))[0]);
-});
-
-router.patch("/third-party-reports/{report_id}", async (ctx) => {
-  const user = await ctx.require("contracts", "edit");
-  const body = await ctx.body(reportUpdate);
-  const r = await service.child(ctx.db, thirdPartyReports, ctx.uuid("report_id"), "Report");
-  return (await service.reportOuts(ctx.db, [await service.updateReport(ctx.db, r, body, user)]))[0];
-});
-
-router.delete("/third-party-reports/{report_id}", async (ctx) => {
-  const user = await ctx.require("contracts", "edit");
-  const r = await service.child(ctx.db, thirdPartyReports, ctx.uuid("report_id"), "Report");
-  await service.softDelete(ctx.db, thirdPartyReports, r, "third_party_report", r.report_type, user);
-  return noContent();
-});
-
 // --------------------------------------------------------------------------- title & survey
 
 router.get("/contracts/{contract_id}/title-exceptions", async (ctx) => {
@@ -341,50 +304,7 @@ router.delete("/estoppels/{estoppel_id}", async (ctx) => {
   return noContent();
 });
 
-// --------------------------------------------------------------------------- risks & decisions
-
-router.get("/contracts/{contract_id}/risks", async (ctx) => {
-  await ctx.require("contracts", "view");
-  const rows = await ctx.db
-    .select()
-    .from(riskItems)
-    .where(and(eq(riskItems.contract_id, ctx.uuid("contract_id")), isNull(riskItems.deleted_at)))
-    .orderBy(asc(riskItems.created_at));
-  const order: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
-  rows.sort(
-    (a, b) => Number(a.status === "closed") - Number(b.status === "closed") || (order[a.severity] ?? 4) - (order[b.severity] ?? 4),
-  );
-  return service.riskOuts(ctx.db, rows);
-});
-
-router.post("/contracts/{contract_id}/risks", async (ctx) => {
-  const user = await ctx.require("contracts", "edit");
-  const body = await ctx.body(riskCreate);
-  const r = await service.createRisk(ctx.db, await service.getContract(ctx.db, ctx.uuid("contract_id")), body, user);
-  return created((await service.riskOuts(ctx.db, [r]))[0]);
-});
-
-router.patch("/risks/{risk_id}", async (ctx) => {
-  const user = await ctx.require("contracts", "edit");
-  const body = await ctx.body(riskUpdate);
-  const r = await service.child(ctx.db, riskItems, ctx.uuid("risk_id"), "Risk");
-  return (await service.riskOuts(ctx.db, [await service.updateRisk(ctx.db, r, body, user)]))[0];
-});
-
-router.post("/risks/{risk_id}/decide", async (ctx) => {
-  const user = await ctx.require("contracts", "approve");
-  const body = await ctx.body(riskDecideIn);
-  const r = await service.child(ctx.db, riskItems, ctx.uuid("risk_id"), "Risk");
-  return (await service.riskOuts(ctx.db, [await service.decideRisk(ctx.db, r, body, user)]))[0];
-});
-
-router.delete("/risks/{risk_id}", async (ctx) => {
-  const user = await ctx.require("contracts", "edit");
-  const r = await service.child(ctx.db, riskItems, ctx.uuid("risk_id"), "Risk");
-  if (r.decision) throw new HttpError(409, "Decided risks are retained; close the risk instead");
-  await service.softDelete(ctx.db, riskItems, r, "risk_item", r.title, user);
-  return noContent();
-});
+// --------------------------------------------------------------------------- decisions
 
 router.get("/contracts/{contract_id}/decisions", async (ctx) => {
   await ctx.require("contracts", "view");
