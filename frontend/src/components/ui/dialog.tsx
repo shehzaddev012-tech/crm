@@ -21,10 +21,10 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-50 bg-ink/25 animate-fade-in" />
+        <D.Overlay className="fixed inset-0 z-50 bg-navy/40 backdrop-blur-[2px] animate-fade-in" />
         <D.Content
           className={cn(
-            "fixed left-1/2 top-[5vh] z-50 w-[calc(100vw-24px)] max-w-lg sm:top-[12vh] sm:w-[calc(100vw-32px)] -translate-x-1/2 rounded-xl border border-line bg-surface shadow-pop animate-pop-in focus:outline-none",
+            "fixed left-1/2 top-[5vh] z-50 w-[calc(100vw-24px)] max-w-lg sm:top-[12vh] sm:w-[calc(100vw-32px)] -translate-x-1/2 rounded-2xl border border-line bg-surface shadow-pop animate-pop-in focus:outline-none",
             className,
           )}
         >
@@ -44,7 +44,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
             </D.Close>
           </div>
           {children && <div className="max-h-[70dvh] overflow-y-auto overflow-x-auto px-4 pb-4 sm:max-h-[65vh] sm:px-5 scrollbar-thin">{children}</div>}
-          {footer && <div className="flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-line bg-subtle/60 px-4 py-3 sm:px-5">{footer}</div>}
+          {footer && <div className="flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-line bg-subtle/60 px-4 py-3 sm:px-5">{footer}</div>}
         </D.Content>
       </D.Portal>
     </D.Root>
@@ -55,7 +55,7 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-50 bg-ink/20 animate-fade-in" />
+        <D.Overlay className="fixed inset-0 z-50 bg-navy/30 backdrop-blur-[2px] animate-fade-in" />
         <D.Content
           className={cn(
             "fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col border-l border-line bg-surface shadow-sheet animate-slide-in focus:outline-none",

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-const panel = "z-50 rounded-lg border border-line bg-surface p-1 shadow-pop animate-pop-in";
+const panel = "z-50 rounded-xl border border-line bg-surface/95 p-1 shadow-pop backdrop-blur-sm animate-pop-in";
 
 export const Menu = DM.Root;
 export const MenuTrigger = DM.Trigger;
@@ -62,7 +62,7 @@ export function MenuCheckItem({ checked, onChange, children }: { checked: boolea
       onSelect={(e) => e.preventDefault()}
       className="flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-sm text-ink outline-none data-[highlighted]:bg-muted"
     >
-      <span className={cn("flex size-4 items-center justify-center rounded border", checked ? "border-ink bg-ink text-white" : "border-line-strong")}>
+      <span className={cn("flex size-4 items-center justify-center rounded border", checked ? "border-accent bg-accent text-white" : "border-line-strong")}>
         {checked && <Check className="size-3" strokeWidth={3} />}
       </span>
       {children}

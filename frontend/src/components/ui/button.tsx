@@ -7,9 +7,9 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "accent";
 type Size = "xs" | "sm" | "md" | "icon" | "icon-sm";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-ink text-white hover:bg-ink/90 border border-ink shadow-card",
-  accent: "bg-accent text-white hover:bg-accent/90 border border-accent shadow-card",
-  secondary: "bg-surface text-ink border border-line-strong/80 hover:bg-subtle shadow-card",
+  primary: "border border-accent-ink/80 bg-gradient-to-b from-[rgb(59_130_246)] to-accent-ink text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(29_78_216/0.25)] hover:brightness-110 active:brightness-95",
+  accent: "border border-accent bg-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_1px_2px_rgb(29_78_216/0.2)] hover:bg-accent-ink",
+  secondary: "bg-surface text-ink border border-line-strong/80 shadow-card hover:border-line-strong hover:bg-subtle",
   ghost: "text-ink-2 hover:bg-muted hover:text-ink border border-transparent",
   danger: "bg-negative text-white hover:bg-negative/90 border border-negative shadow-card",
 };
@@ -35,7 +35,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       type={type}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition-colors",
+        "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition-[color,background-color,border-color,box-shadow,filter,transform] duration-150 active:translate-y-px",
         "disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
         variants[variant],
         sizes[size],

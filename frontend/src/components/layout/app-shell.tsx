@@ -10,7 +10,8 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { CommandMenu } from "@/components/layout/command-menu";
 import { Logo } from "@/components/layout/logo";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { Kbd, Spinner } from "@/components/ui/misc";
+import { Kbd } from "@/components/ui/misc";
+import { FolderAnimation } from "@/features/auth/folder-animation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ADMIN_ITEMS, SECTIONS, isActivePath, sectionFor, type NavItem } from "@/lib/nav";
@@ -25,7 +26,7 @@ function AccountMenu() {
         <button
           aria-label="Account"
           title={user?.full_name}
-          className="grid size-[34px] place-items-center rounded-full bg-[#34302d] text-[12px] font-semibold text-[#f7eadd] hover:bg-[#443f3b]"
+          className="grid size-[34px] place-items-center rounded-full bg-gradient-to-br from-[rgb(59_130_246)] to-accent-ink text-[12px] font-semibold text-white shadow-[0_0_0_1px_rgb(255_255_255/0.15),0_4px_12px_-4px_rgb(37_99_235/0.6)] transition-[filter] hover:brightness-110"
         >
           {initials(user?.full_name)}
         </button>
@@ -49,7 +50,7 @@ function AccountMenu() {
 function SubNav({ label, items, pathname }: { label: string; items: NavItem[]; pathname: string }) {
   const search = useSearchParams().toString();
   return (
-    <div className="border-t border-[#27221e] bg-[#1b1916]">
+    <div className="border-t border-white/[0.06] bg-white/[0.02]">
       <nav aria-label={`${label} sections`} className="mx-auto flex w-full max-w-[1512px] gap-1 overflow-x-auto px-3 sm:px-5 lg:px-9 scrollbar-thin">
         {items.map((i) => {
           const active = isActivePath(pathname, i.href, search);
@@ -58,7 +59,7 @@ function SubNav({ label, items, pathname }: { label: string; items: NavItem[]; p
               key={i.href}
               href={i.href}
               aria-current={active ? "page" : undefined}
-              className={cn("whitespace-nowrap px-2.5 py-2.5 text-[13px] transition-colors", active ? "font-medium text-white" : "text-[#a8a29e] hover:text-white")}
+              className={cn("my-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[13px] transition-colors", active ? "bg-white/10 font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]" : "text-slate-400 hover:bg-white/[0.05] hover:text-white")}
             >
               {i.label}
             </Link>
@@ -81,8 +82,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (!mounted || loading || !user) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <Spinner />
+      <div className="flex h-screen flex-col items-center justify-center gap-1" aria-busy="true" aria-label="Loading">
+        <FolderAnimation className="h-[130px] w-[160px]" />
+        <p className="text-sm text-ink-3 motion-safe:animate-pulse">Loading your workspace…</p>
       </div>
     );
   }
@@ -95,9 +97,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b border-[#27221e] bg-side text-[#fbfbfb]">
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-side bg-[radial-gradient(900px_200px_at_85%_-60%,rgb(37_99_235/0.28),transparent),radial-gradient(600px_160px_at_10%_-80%,rgb(96_165_250/0.12),transparent)] text-white shadow-[0_8px_24px_-16px_rgb(7_12_24/0.6)]">
         <div className="mx-auto flex h-[60px] w-full max-w-[1512px] items-center gap-5 px-4 sm:px-6 lg:h-[68px] lg:gap-10 lg:px-10">
-          <button onClick={() => setNavOpen(true)} className="-ml-2 rounded-md p-2 text-[#d4d0ce] hover:text-white lg:hidden" aria-label="Open menu">
+          <button onClick={() => setNavOpen(true)} className="-ml-2 rounded-md p-2 text-slate-300 hover:text-white lg:hidden" aria-label="Open menu">
             <MenuIcon className="size-5" />
           </button>
           <Link href="/" aria-label="EquitiFy Assets home" className="shrink-0">
@@ -112,8 +114,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   href={tabHref(s)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center border-b-[3px] px-0.5 pt-[3px] text-[15px] font-medium transition-colors",
-                    active ? "border-brass text-white" : "border-transparent text-[#d4d0ce] hover:text-white",
+                    "flex items-center border-b-[3px] px-0.5 pt-[3px] text-[15px] font-medium transition-colors duration-200",
+                    active ? "border-brass text-white" : "border-transparent text-slate-300 hover:text-white",
                   )}
                 >
                   {s.label}
@@ -124,14 +126,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <button
               onClick={() => setSearchOpen(true)}
-              className="flex h-9 items-center gap-2 rounded-md border border-[#3a3531] px-2.5 text-sm text-[#d4d0ce] hover:border-[#5a544f] hover:text-white sm:w-56"
+              className="flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-sm text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.06] hover:text-white sm:w-56"
               aria-label="Search"
             >
               <Search className="size-4 shrink-0" />
               <span className="hidden flex-1 truncate text-left sm:inline">Search</span>
-              <Kbd className="hidden border-[#3a3531] bg-transparent text-[#a8a29e] sm:inline-flex">Ctrl K</Kbd>
+              <Kbd className="hidden border-white/10 bg-transparent text-slate-400 sm:inline-flex">Ctrl K</Kbd>
             </button>
-            <Link href="/guide" className="hidden items-center gap-2 px-2 text-sm text-[#f3efeb] hover:text-[#ffaf8d] md:flex">
+            <Link href="/guide" className="hidden items-center gap-2 px-2 text-sm text-slate-200 transition-colors hover:text-[rgb(147_197_253)] md:flex">
               <BookOpen className="size-[17px]" /> Guide
             </Link>
             <AccountMenu />
@@ -146,12 +148,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <D.Root open={navOpen} onOpenChange={setNavOpen}>
         <D.Portal>
-          <D.Overlay className="fixed inset-0 z-50 bg-black/40 animate-fade-in lg:hidden" />
-          <D.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 flex w-[min(300px,86vw)] flex-col bg-side text-white focus:outline-none lg:hidden">
+          <D.Overlay className="fixed inset-0 z-50 bg-navy/50 backdrop-blur-[2px] animate-fade-in lg:hidden" />
+          <D.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 flex w-[min(300px,86vw)] flex-col bg-side bg-[radial-gradient(500px_300px_at_0%_0%,rgb(37_99_235/0.22),transparent)] text-white animate-slide-in focus:outline-none lg:hidden">
             <D.Title className="sr-only">Navigation</D.Title>
-            <div className="flex h-[60px] items-center justify-between border-b border-[#27221e] px-4">
+            <div className="flex h-[60px] items-center justify-between border-b border-white/[0.06] px-4">
               <Logo />
-              <button onClick={() => setNavOpen(false)} className="rounded-md p-2 text-[#d4d0ce] hover:text-white" aria-label="Close menu">
+              <button onClick={() => setNavOpen(false)} className="rounded-md p-2 text-slate-300 hover:text-white" aria-label="Close menu">
                 <X className="size-5" />
               </button>
             </div>
@@ -160,7 +162,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <div key={s.key} className="mb-3">
                   <Link
                     href={tabHref(s)}
-                    className={cn("block rounded-md px-3 py-2.5 text-[15px] font-medium", current?.key === s.key ? "text-white" : "text-[#d4d0ce]")}
+                    className={cn("block rounded-md px-3 py-2.5 text-[15px] font-medium transition-colors", current?.key === s.key ? "bg-white/[0.06] text-white" : "text-slate-300 hover:text-white")}
                   >
                     {s.label}
                   </Link>
@@ -173,7 +175,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                           href={i.href}
                           className={cn(
                             "block rounded-md py-2 pl-6 pr-3 text-sm",
-                            isActivePath(pathname, i.href) ? "bg-white/10 text-white" : "text-[#a8a29e] hover:text-white",
+                            isActivePath(pathname, i.href) ? "bg-white/10 text-white" : "text-slate-400 hover:text-white",
                           )}
                         >
                           {i.label}

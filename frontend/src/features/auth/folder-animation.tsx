@@ -1,56 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-
-import { cn } from "@/lib/utils";
+import { Lottie } from "@/components/ui/lottie";
 
 /** Original Lottie asset (public/animations/folder-docs.json): a folder, three documents rising and floating, a success badge. 60fps, 6s loop. */
 const SRC = "/animations/folder-docs.json";
 /** A frame with the documents raised and the check showing, used when motion is reduced. */
 const STILL_FRAME = 180;
 
-/**
- * Folder-and-documents animation for the sign-in card. The light Lottie player loads in the background;
- * a static drawing stands in while it loads or if it fails, and reduced-motion users get a still frame.
- */
+/** Folder-and-documents animation (sign-in card, workspace loading). A static drawing stands in while it loads or if it fails. */
 export function FolderAnimation({ className }: { className?: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
-
-  useEffect(() => {
-    let alive = true;
-    let anim: { destroy: () => void } | null = null;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    (async () => {
-      try {
-        const [{ default: lottie }, res] = await Promise.all([import("lottie-web/build/player/lottie_light"), fetch(SRC)]);
-        if (!res.ok) throw new Error(`Animation ${res.status}`);
-        const animationData = await res.json();
-        if (!alive || !box.current) return;
-        const a = lottie.loadAnimation({
-          container: box.current, renderer: "svg", loop: !reduce, autoplay: !reduce, animationData,
-          rendererSettings: { preserveAspectRatio: "xMidYMid meet" },
-        });
-        anim = a;
-        if (reduce) a.goToAndStop(STILL_FRAME, true);
-        a.addEventListener("DOMLoaded", () => alive && setState("ready"));
-        a.addEventListener("data_failed", () => alive && setState("failed"));
-      } catch {
-        if (alive) setState("failed");
-      }
-    })();
-    return () => {
-      alive = false;
-      anim?.destroy();
-    };
-  }, []);
-
-  return (
-    <div className={cn("relative", className)} aria-hidden>
-      <div ref={box} className={cn("absolute inset-0 transition-opacity duration-500", state === "ready" ? "opacity-100" : "opacity-0")} />
-      {state !== "ready" && <StaticFolder className={cn("absolute inset-0 transition-opacity", state === "loading" && "opacity-70")} />}
-    </div>
-  );
+  return <Lottie src={SRC} still={STILL_FRAME} className={className} fallback={<StaticFolder className="size-full" />} />;
 }
 
 /** Same drawing as the animation's still frame, in plain SVG: shown while the player loads or if it fails. */

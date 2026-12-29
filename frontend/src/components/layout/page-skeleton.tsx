@@ -14,7 +14,7 @@ export function PageSkeleton() {
           <Skeleton className="h-10 w-28 rounded-lg" />
         </div>
       </div>
-      <div className="mt-8 overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+      <div className="mt-8 overflow-hidden rounded-xl border border-line bg-surface shadow-card">
         <div className="flex gap-3 border-b border-line px-4 py-3">
           <Skeleton className="h-8 w-20" />
           <Skeleton className="h-8 w-20" />

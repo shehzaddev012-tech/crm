@@ -73,43 +73,43 @@ function PriorityCard({ task, scope }: { task: Task; scope: "mine" | "team" }) {
   const due = dueInfo(task.due_at);
   const kind = task.task_type === "approval" ? "Priority decision" : "Priority follow-up";
   return (
-    <section className="grid gap-8 rounded-2xl bg-[#201d1b] p-6 text-white sm:p-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-0">
+    <section className="relative grid gap-8 overflow-hidden rounded-2xl bg-navy bg-[radial-gradient(700px_320px_at_100%_0%,rgb(37_99_235/0.35),transparent_70%),radial-gradient(500px_260px_at_0%_100%,rgb(96_165_250/0.12),transparent_70%)] p-6 text-white shadow-lift ring-1 ring-white/5 motion-safe:animate-page-in sm:p-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-0">
       <div className="min-w-0 lg:pr-8">
-        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#d8d2cc]">
+        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-300">
           <span className="size-1.5 rounded-full bg-brass" /> {kind}
         </p>
         <h2 className="mt-4 text-[30px] font-semibold leading-[1.1] tracking-tight sm:text-[38px]">{task.title}</h2>
-        <p className="mt-2 text-sm text-[#d8d2cc]">
+        <p className="mt-2 text-sm text-slate-300">
           {[task.related_label, scope === "team" ? `Assigned to ${task.assignee_name ?? "no one"}` : null].filter(Boolean).join(" · ") || "General"}
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-4">
           {href && (
-            <Link href={href} className="rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#d84a0d]">
+            <Link href={href} className="rounded-lg bg-gradient-to-b from-[rgb(59_130_246)] to-accent-ink px-5 py-2.5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_8px_20px_-8px_rgb(37_99_235/0.8)] transition-[filter] hover:brightness-110">
               Open {task.related_type === "opportunity" ? "deal" : "record"}
             </Link>
           )}
           <button
             onClick={() => action.mutate({ id: task.id, action: "complete" })}
-            className="rounded-md border border-white/25 px-4 py-2.5 text-sm font-medium text-white hover:bg-white/10"
+            className="rounded-lg border border-white/20 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/10"
           >
             Mark done
           </button>
-          <span className="flex items-center gap-1.5 text-sm text-[#d8d2cc]">
+          <span className="flex items-center gap-1.5 text-sm text-slate-300">
             <Clock className="size-4" />
             {[TYPE_LABEL[task.task_type] ?? "Task", due.today ? "Due today" : due.text].join(" · ")}
           </span>
         </div>
       </div>
       <div className="border-t border-white/15 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#d8d2cc]">Next deadline</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-300">Next deadline</p>
         <p className="mt-3 text-[34px] font-semibold leading-none tracking-tight sm:text-[40px]">{due.today ? "Today" : (task.due_at ? formatDate(task.due_at, "MMM d, yyyy") : "No date")}</p>
         <dl className="mt-5 space-y-2 border-t border-white/15 pt-4 text-sm">
           <div className="flex justify-between gap-4">
-            <dt className="text-[#d8d2cc]">Priority</dt>
+            <dt className="text-slate-300">Priority</dt>
             <dd className="font-medium capitalize">{task.priority}</dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-[#d8d2cc]">Owner</dt>
+            <dt className="text-slate-300">Owner</dt>
             <dd className="font-medium">{task.assignee_name ?? "Unassigned"}</dd>
           </div>
         </dl>

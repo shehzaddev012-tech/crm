@@ -101,7 +101,7 @@ export function DataTable<T extends { id: string }>({
           <thead>
             <tr>
               {selectable && (
-                <th className="sticky top-0 z-10 w-10 border-b border-line bg-subtle px-3 py-2">
+                <th className="sticky top-0 z-10 w-10 border-b border-line bg-subtle/95 px-3 py-2.5 backdrop-blur-sm">
                   <Checkbox checked={allSelected} indeterminate={someSelected} onChange={toggleAll} label="Select all" />
                 </th>
               )}
@@ -113,7 +113,7 @@ export function DataTable<T extends { id: string }>({
                     key={col.id}
                     style={{ width: col.width, minWidth: col.width }}
                     className={cn(
-                      "sticky top-0 z-10 whitespace-nowrap border-b border-line bg-subtle px-3 py-2 text-left text-xs font-medium text-ink-3",
+                      "sticky top-0 z-10 whitespace-nowrap border-b border-line bg-subtle/95 px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-3 backdrop-blur-sm",
                       col.align === "right" && "text-right",
                       col.align === "center" && "text-center",
                     )}
@@ -163,7 +163,7 @@ export function DataTable<T extends { id: string }>({
                       className={cn(
                         "group transition-colors",
                         clickable && "cursor-pointer",
-                        isSelected ? "bg-accent-soft/60" : "hover:bg-subtle/80",
+                        isSelected ? "bg-accent-soft/70" : "hover:bg-accent-soft/40",
                         rowClassName?.(row),
                       )}
                     >

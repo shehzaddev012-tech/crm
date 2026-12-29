@@ -6,7 +6,7 @@ const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
-      borderRadius: { sm: "2px", DEFAULT: "3px", md: "4px", lg: "6px", xl: "8px", "2xl": "10px" },
+      borderRadius: { sm: "3px", DEFAULT: "5px", md: "7px", lg: "10px", xl: "12px", "2xl": "16px" },
       colors: {
         canvas: v("canvas"),
         surface: v("surface"),
@@ -24,7 +24,7 @@ const config: Config = {
         brass: v("brass"),
         side: v("side"),
         info: { DEFAULT: v("info"), soft: v("info-soft") },
-        // Sign-in page only: electric blue on deep navy.
+        // Brand blues (the accent token is the same electric blue) and the deep navy of the header and sign-in panel.
         electric: { DEFAULT: "rgb(37 99 235 / <alpha-value>)", deep: "rgb(29 78 216 / <alpha-value>)", light: "rgb(96 165 250 / <alpha-value>)" },
         navy: { DEFAULT: "rgb(7 12 24 / <alpha-value>)", 2: "rgb(13 22 42 / <alpha-value>)" },
       },
@@ -40,7 +40,8 @@ const config: Config = {
         base: ["14px", "22px"],
       },
       boxShadow: {
-        card: "none",
+        card: "0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px -1px rgb(15 23 42 / 0.04)",
+        lift: "0 1px 2px rgb(15 23 42 / 0.04), 0 12px 28px -12px rgb(30 58 138 / 0.18)",
         pop: "0 8px 24px -6px rgb(16 24 40 / 0.16), 0 2px 6px -2px rgb(16 24 40 / 0.08)",
         sheet: "-12px 0 32px -12px rgb(16 24 40 / 0.18)",
       },
@@ -53,6 +54,7 @@ const config: Config = {
         rise: { from: { opacity: "0", transform: "translateY(14px)" }, to: { opacity: "1", transform: "none" } },
         drift: { "0%, 100%": { transform: "translate3d(0, 0, 0) scale(1)" }, "50%": { transform: "translate3d(3%, -4%, 0) scale(1.08)" } },
         shake: { "0%, 100%": { transform: "none" }, "25%": { transform: "translateX(-4px)" }, "75%": { transform: "translateX(4px)" } },
+        "page-in": { from: { opacity: "0", transform: "translateY(8px)" }, to: { opacity: "1", transform: "none" } },
       },
       animation: {
         "fade-in": "fade-in 120ms ease-out",
@@ -63,6 +65,7 @@ const config: Config = {
         rise: "rise 640ms cubic-bezier(0.16, 1, 0.3, 1) both",
         drift: "drift 18s ease-in-out infinite",
         shake: "shake 280ms ease-in-out",
+        "page-in": "page-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both",
       },
     },
   },

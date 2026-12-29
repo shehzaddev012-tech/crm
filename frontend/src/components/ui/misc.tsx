@@ -30,7 +30,7 @@ export function Checkbox({
       onClick={(e) => e.stopPropagation()}
       className={cn(
         "flex size-4 shrink-0 items-center justify-center rounded border border-line-strong bg-surface transition-colors",
-        "data-[state=checked]:border-ink data-[state=checked]:bg-ink data-[state=indeterminate]:border-ink data-[state=indeterminate]:bg-ink",
+        "data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=indeterminate]:border-accent data-[state=indeterminate]:bg-accent",
         className,
       )}
     >
@@ -73,12 +73,12 @@ export function TabList({ tabs, className }: { tabs: { value: string; label: Rea
           key={t.value}
           value={t.value}
           className={cn(
-            "relative -mb-px flex h-10 items-center gap-1.5 border-b-2 border-transparent text-sm font-medium text-ink-3 transition-colors",
-            "hover:text-ink data-[state=active]:border-ink data-[state=active]:text-ink",
+            "group relative -mb-px flex h-10 items-center gap-1.5 border-b-2 border-transparent text-sm font-medium text-ink-3 transition-colors",
+            "hover:text-ink data-[state=active]:border-accent data-[state=active]:text-ink",
           )}
         >
           {t.label}
-          {t.count !== undefined && <span className="rounded bg-muted px-1.5 text-2xs font-medium text-ink-2 tabular">{t.count}</span>}
+          {t.count !== undefined && <span className="rounded-full bg-muted px-1.5 text-2xs font-medium text-ink-2 tabular transition-colors group-data-[state=active]:bg-accent-soft group-data-[state=active]:text-accent-ink">{t.count}</span>}
         </T.Trigger>
       ))}
     </T.List>
@@ -115,7 +115,7 @@ export function Avatar({ name, size = 24, className }: { name?: string | null; s
 }
 
 export function Spinner({ className }: { className?: string }) {
-  return <span className={cn("inline-block size-4 animate-spin rounded-full border-2 border-line-strong border-t-ink", className)} />;
+  return <span className={cn("inline-block size-4 animate-spin rounded-full border-2 border-line-strong border-t-accent", className)} />;
 }
 
 export function Progress({ value, className, tone }: { value: number; className?: string; tone?: "auto" | "accent" }) {
