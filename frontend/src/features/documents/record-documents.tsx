@@ -138,7 +138,6 @@ export function RecordDocuments({ entityType, entityId }: { entityType: string; 
       cell: (d) => (
         <span className="flex items-center gap-1">
           <DocFlags doc={d} />
-          {d.pending_values > 0 && <Badge tone="amber">{d.pending_values} to review</Badge>}
         </span>
       ),
     },

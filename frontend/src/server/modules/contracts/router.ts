@@ -139,11 +139,6 @@ router.post("/contracts/{contract_id}/generate-dates", async (ctx) => {
   return service.dateOuts(ctx.db, rows);
 });
 
-router.post("/contracts/{contract_id}/propose-from-extracted", async (ctx) => {
-  const user = await ctx.require("contracts", "edit");
-  return service.proposeFromExtracted(ctx.db, await service.getContract(ctx.db, ctx.uuid("contract_id")), user);
-});
-
 router.get("/contracts/{contract_id}/activity", async (ctx) => {
   await ctx.require("contracts", "view");
   const limit = ctx.query.int("limit", { ge: 1, le: 500 }) ?? 200;

@@ -26,7 +26,7 @@ import { formatRelative, titleCase } from "@/lib/utils";
 import { DOC_CLASSES, DOC_CLASS_LABELS, LINK_TYPE_LABELS, docClassLabel, downloadDocument, formatBytes, useDeleteDocument, type DocumentFacets, type DocumentListItem } from "@/features/documents/api";
 import { LinkRecordDialog } from "@/features/documents/link-dialog";
 import { ImportEmailDialog } from "@/features/outreach/import-eml";
-import { DocFlags, ExtractionBadge, LinkChips } from "@/features/documents/parts";
+import { DocFlags, LinkChips } from "@/features/documents/parts";
 import { UploadDocumentSheet, VersionUploadDialog } from "@/features/documents/upload-sheet";
 
 const MORE: MoreFilterField[] = [
@@ -94,17 +94,6 @@ function LibraryView() {
       },
       { id: "links", header: "Linked to", hideable: true, cell: (d) => <LinkChips links={d.links} /> },
       { id: "flags", header: "Controls", hideable: true, cell: (d) => <DocFlags doc={d} /> },
-      {
-        id: "extraction",
-        header: "Extraction",
-        hideable: true,
-        cell: (d) => (
-          <span className="flex items-center gap-1.5">
-            <ExtractionBadge status={d.extraction_status} />
-            {d.pending_values > 0 && <Badge tone="amber">{d.pending_values} to review</Badge>}
-          </span>
-        ),
-      },
       { id: "size", header: "Size", sortKey: "size_bytes", align: "right", hideable: true, cell: (d) => <span className="text-ink-2">{formatBytes(d.size_bytes)}</span> },
       {
         id: "uploaded_by",

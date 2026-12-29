@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { API_URL, api, type Page, type Params } from "@/lib/api";
+import { API_URL, api, type Page } from "@/lib/api";
 
 export const DOC_CLASSES = [
   "acquisition", "lease", "amendment", "estoppel", "snda", "debt", "loan_agreement", "tax", "insurance",
@@ -76,13 +76,6 @@ export function recordHref(entityType: string, entityId: string): string | null 
 }
 
 export const VALUE_STATUSES = ["pending", "confirmed", "edited", "rejected"] as const;
-export const VALUE_STATUS_LABELS: Record<string, string> = {
-  pending: "Pending review",
-  confirmed: "Confirmed",
-  edited: "Edited & confirmed",
-  rejected: "Rejected",
-};
-
 export interface DocumentLink {
   id: string;
   document_id: string;
@@ -104,7 +97,6 @@ export interface DocumentListItem {
   id: string;
   title: string;
   doc_class: string;
-  classification_source: string;
   filename: string;
   mime_type: string;
   size_bytes: number;
@@ -112,10 +104,8 @@ export interface DocumentListItem {
   is_sensitive: boolean;
   legal_hold: boolean;
   retention_until: string | null;
-  extraction_status: string;
   uploaded_by_id: string | null;
   uploaded_by_name: string | null;
-  pending_values: number;
   links: DocumentLink[];
   tags: string[];
   created_at: string;
@@ -124,7 +114,6 @@ export interface DocumentListItem {
 
 export interface DocumentDetail extends DocumentListItem {
   description: string | null;
-  classification_confidence: number | null;
   sha256: string;
   parent_document_id: string | null;
   is_latest: boolean;
@@ -140,60 +129,6 @@ export interface DocumentFacets {
   doc_class: Record<string, number>;
   sensitivity: Record<string, number>;
   linked_type: Record<string, number>;
-  extraction_status: Record<string, number>;
-}
-
-export interface ExtractedValue {
-  id: string;
-  document_id: string;
-  document_title: string | null;
-  job_id: string | null;
-  origin: "ai" | "manual";
-  target_entity_type: string | null;
-  target_entity_id: string | null;
-  target_label: string | null;
-  field: string;
-  value_type: "text" | "number" | "money" | "date" | "percent";
-  value: unknown;
-  original_value: unknown;
-  page: number | null;
-  clause: string | null;
-  citation_text: string | null;
-  confidence: number;
-  status: "pending" | "confirmed" | "rejected" | "edited";
-  reviewer_id: string | null;
-  reviewer_name: string | null;
-  reviewed_at: string | null;
-  review_note: string | null;
-  ai_model: string | null;
-  applied_observation_id: string | null;
-  is_date: boolean;
-  applicable: boolean;
-  current_value: unknown;
-  conflict: boolean | null;
-  created_at: string;
-}
-
-export interface ValueFacets {
-  status: Record<string, number>;
-  field: Record<string, number>;
-  target_entity_type: Record<string, number>;
-}
-
-export interface ExtractionJob {
-  id: string;
-  document_id: string;
-  status: string;
-  target_entity_type: string | null;
-  target_entity_id: string | null;
-  fields: string[];
-  provider: string | null;
-  model: string | null;
-  values_count: number;
-  message: string | null;
-  started_at: string | null;
-  finished_at: string | null;
-  created_at: string;
 }
 
 export interface AccessLogEntry {
@@ -205,13 +140,6 @@ export interface AccessLogEntry {
   ip_address: string | null;
 }
 
-export interface Citation {
-  document_id: string | null;
-  page: number | null;
-  clause: string | null;
-  text: string | null;
-}
-
 export interface SearchHit {
   document_id: string;
   title: string;
@@ -220,30 +148,7 @@ export interface SearchHit {
   is_sensitive: boolean;
   matched_in: string[];
   snippet: string | null;
-  citations: Citation[];
   links: DocumentLink[];
-}
-
-export interface AICallEntry {
-  id: string;
-  provider: string;
-  model: string | null;
-  purpose: string;
-  prompt_hash: string;
-  input_tokens: number | null;
-  output_tokens: number | null;
-  latency_ms: number;
-  status: string;
-  error: string | null;
-  document_id: string | null;
-  created_by_id: string | null;
-  created_at: string;
-}
-
-export interface SchemaField {
-  field: string;
-  label: string;
-  type: ExtractedValue["value_type"];
 }
 
 export interface DocumentsMeta {
@@ -251,25 +156,6 @@ export interface DocumentsMeta {
   link_types: string[];
   max_upload_mb: number;
   inline_types: string[];
-  schemas: Record<string, SchemaField[]>;
-  property_fields: string[];
-  ai: { name: string; model: string; available: boolean };
-}
-
-export interface SummaryResult {
-  ai_used: boolean;
-  provider: string;
-  summary: string | null;
-  citations: Citation[];
-  document_ids: string[];
-  message: string | null;
-}
-
-export interface DraftResult {
-  ai_used: boolean;
-  provider: string;
-  draft: string;
-  sources: { field: string; value: unknown; source: string }[];
 }
 
 export function docClassLabel(c?: string | null) {
@@ -280,13 +166,6 @@ export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function formatValue(v: unknown): string {
-  if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "number") return new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }).format(v);
-  if (typeof v === "object") return JSON.stringify(v);
-  return String(v);
 }
 
 /** Signed URLs are API-relative (`/api/v1/documents/download?token=…`); resolve against the API origin.
@@ -336,35 +215,11 @@ export function useDocumentAccessLog(id: string, enabled = true) {
   return useQuery({ queryKey: ["documents", id, "access-log"], queryFn: () => api.get<AccessLogEntry[]>(`/documents/${id}/access-log`), enabled });
 }
 
-export function useDocumentJobs(id: string) {
-  return useQuery({
-    queryKey: ["documents", id, "jobs"],
-    queryFn: () => api.get<ExtractionJob[]>(`/documents/${id}/jobs`),
-    refetchInterval: (q) => (q.state.data?.some((j) => j.status === "queued" || j.status === "running") ? 3000 : false),
-  });
-}
-
-export function useDocumentAICalls(id: string, enabled = true) {
-  return useQuery({
-    queryKey: ["documents", id, "ai-calls"],
-    queryFn: () => api.get<Page<AICallEntry>>("/documents/ai-calls", { document_id: id, page_size: 50 }),
-    enabled,
-  });
-}
-
 export function useRecordDocuments(entityType: string, entityId: string) {
   const params = { entity_type: entityType, entity_id: entityId, page_size: 100, sort: "-updated_at" };
   return useQuery({
     queryKey: ["documents", "list", "record", params],
     queryFn: () => api.get<Page<DocumentListItem>>("/documents", params),
-  });
-}
-
-export function useExtractedValues(params: Params, enabled = true) {
-  return useQuery({
-    queryKey: ["documents", "values", params],
-    queryFn: () => api.get<Page<ExtractedValue>>("/documents/extracted-values", params),
-    enabled,
   });
 }
 
@@ -458,64 +313,3 @@ export function useRemoveLink() {
   });
 }
 
-export function useRequestExtraction(id: string) {
-  const invalidate = useInvalidateDocs();
-  return useMutation({
-    mutationFn: (body: { target_entity_type?: string; target_entity_id?: string; fields?: string[] }) =>
-      api.post<ExtractionJob>(`/documents/${id}/extract`, body),
-    onSuccess: () => invalidate(id),
-  });
-}
-
-export function useAddManualValue(id: string) {
-  const invalidate = useInvalidateDocs();
-  return useMutation({
-    mutationFn: (body: {
-      field: string;
-      value: unknown;
-      value_type: ExtractedValue["value_type"];
-      page?: number | null;
-      clause?: string | null;
-      citation_text?: string | null;
-      target_entity_type?: string | null;
-      target_entity_id?: string | null;
-    }) => api.post<ExtractedValue>(`/documents/${id}/values`, body),
-    onSuccess: () => invalidate(id),
-  });
-}
-
-export type ReviewAction =
-  | { kind: "confirm"; id: string; accept_conflict?: boolean; note?: string }
-  | { kind: "edit"; id: string; value: unknown; accept_conflict?: boolean; note?: string }
-  | { kind: "reject"; id: string; note?: string };
-
-export function useReviewValue() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (a: ReviewAction) => {
-      const { kind, id, ...body } = a;
-      return api.post<ExtractedValue>(`/documents/extracted-values/${id}/${kind}`, body);
-    },
-    onSuccess: (v) => {
-      qc.invalidateQueries({ queryKey: ["documents"] });
-      if (v.target_entity_type === "property" && v.target_entity_id) {
-        qc.invalidateQueries({ queryKey: ["properties", v.target_entity_id] });
-        qc.invalidateQueries({ queryKey: ["timeline", "property", v.target_entity_id] });
-      }
-    },
-  });
-}
-
-export function useSummarize() {
-  return useMutation({
-    mutationFn: (body: { document_ids?: string[]; entity_type?: string; entity_id?: string; purpose?: string }) =>
-      api.post<SummaryResult>("/documents/summarize", body),
-  });
-}
-
-export function useDraft() {
-  return useMutation({
-    mutationFn: (body: { kind: "outreach" | "offer" | "proposal" | "report"; entity_type: "property"; entity_id: string; instructions?: string }) =>
-      api.post<DraftResult>("/documents/draft", body),
-  });
-}

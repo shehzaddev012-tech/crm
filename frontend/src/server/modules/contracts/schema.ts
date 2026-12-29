@@ -14,7 +14,7 @@ export const PARTY_ROLES = ["buyer", "seller", "escrow_agent", "title_company", 
 
 export const CRITICAL_DATE_STATUSES = ["proposed", "confirmed", "completed", "waived", "missed"] as const;
 export const OPEN_DATE_STATUSES = ["proposed", "confirmed", "missed"] as const;
-export const CRITICAL_DATE_SOURCES = ["manual", "rule", "ai"] as const;
+export const CRITICAL_DATE_SOURCES = ["manual", "rule"] as const;
 export const DATE_TYPES = [
   "effective", "deposit", "additional_deposit", "feasibility_expiry", "title_objection", "title_cure", "survey",
   "financing", "estoppel", "snda", "closing", "extension", "post_close", "offer_response", "other",
@@ -24,7 +24,7 @@ export const DD_STATUSES = ["not_started", "in_progress", "blocked", "complete",
 export const DD_DONE = ["complete", "waived"] as const;
 export const SEVERITIES = ["low", "medium", "high", "critical"] as const;
 export const HIGH_SEVERITIES = ["high", "critical"] as const;
-export const DD_SOURCES = ["template", "manual", "third_party_report", "title", "estoppel", "ai"] as const;
+export const DD_SOURCES = ["template", "manual", "workbook", "title", "estoppel"] as const;
 
 export const REPORT_TYPES = ["survey", "phase_i", "phase_ii", "pca", "zoning", "appraisal", "title", "lease_audit"] as const;
 

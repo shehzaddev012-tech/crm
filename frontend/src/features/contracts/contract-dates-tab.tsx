@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CalendarClock, Lock, Plus, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertTriangle, CalendarClock, Lock, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -13,7 +13,7 @@ import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDate, formatRelative } from "@/lib/utils";
 
-import { describeRule, isOverdueDate, useContractDates, useGenerateDates, useProposeFromExtracted, type Contract, type CriticalDate } from "./api";
+import { describeRule, isOverdueDate, useContractDates, useGenerateDates, type Contract, type CriticalDate } from "./api";
 import { AddDateDialog, DateActionDialog, DateRowActions, DateStatusBadge, DueText, SourceBadge, type DateDialogKind } from "./critical-date-actions";
 
 function DateRow({ d, onAction }: { d: CriticalDate; onAction: (kind: DateDialogKind) => void }) {
@@ -69,7 +69,6 @@ export function ContractDatesTab({ contract }: { contract: Contract }) {
   const { can } = useAuth();
   const { data, isLoading } = useContractDates(contract.id);
   const generate = useGenerateDates(contract.id);
-  const propose = useProposeFromExtracted(contract.id);
   const [adding, setAdding] = useState(false);
   const [active, setActive] = useState<{ d: CriticalDate; kind: DateDialogKind } | null>(null);
   const editable = can("contracts", "edit") && !["closed", "terminated"].includes(contract.status);
@@ -81,15 +80,6 @@ export function ContractDatesTab({ contract }: { contract: Contract }) {
   const runGenerate = () =>
     generate.mutate(undefined, {
       onSuccess: (r) => toast.success(`${r.length} dates computed from the key terms`),
-      onError: (e) => toast.error(errorMessage(e)),
-    });
-  const runPropose = () =>
-    propose.mutate(undefined, {
-      onSuccess: (r) => {
-        if (r.proposed.length) toast.success(`${r.proposed.length} dates proposed from confirmed extraction`);
-        else toast.message(r.message ?? "Nothing to propose");
-        if (r.skipped.length) toast.warning(`Skipped: ${r.skipped.join("; ")}`);
-      },
       onError: (e) => toast.error(errorMessage(e)),
     });
 
@@ -104,9 +94,6 @@ export function ContractDatesTab({ contract }: { contract: Contract }) {
               <RefreshCw /> Recompute from terms
             </Button>
           )}
-          <Button size="sm" onClick={runPropose} loading={propose.isPending} disabled={!contract.effective_on}>
-            <Sparkles /> Propose from document extraction
-          </Button>
           <Button size="sm" onClick={() => setAdding(true)}>
             <Plus /> Add date
           </Button>
@@ -121,7 +108,7 @@ export function ContractDatesTab({ contract }: { contract: Contract }) {
                 Awaiting confirmation <Badge tone="amber">{proposed.length}</Badge>
               </span>
             }
-            description="Generated and AI-proposed dates are candidates only. Verify each one against the signed agreement before it is relied on."
+            description="Generated dates are candidates only. Verify each one against the signed agreement before it is relied on."
           />
           <ul className="divide-y divide-line">
             {proposed.map((d) => (

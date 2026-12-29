@@ -163,9 +163,9 @@ export async function save(
   let emlDoc = await existingBySha(db, sha);
   if (!emlDoc) {
     const safe = subject.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 120) || "email";
-    [emlDoc] = await docs.upload(db, {
+    emlDoc = await docs.upload(db, {
       file: new File([bytes], `${safe}.eml`, { type: "message/rfc822" }), actor, title: subject.slice(0, 200), doc_class: "correspondence",
-      description: `Original email from ${acc.email}. Source: ${link}`.slice(0, 1000), auto_extract: false, ...linkTo,
+      description: `Original email from ${acc.email}. Source: ${link}`.slice(0, 1000), ...linkTo,
     });
     if (body) await docs.setText(db, emlDoc, `From: ${from}\nTo: ${to}\nSubject: ${subject}\n\n${body}`.slice(0, 200_000), actor);
   } else if (linkTo.entity_type) {
@@ -184,7 +184,7 @@ export async function save(
     if (d) {
       if (linkTo.entity_type) await docs.link(db, d.id, linkTo.entity_type, linkTo.entity_id!, actor).catch(() => undefined);
     } else {
-      [d] = await docs.upload(db, {
+      d = await docs.upload(db, {
         file: new File([buf], a.name, { type: a.mime }), actor, title: a.name.replace(/\.[^.]+$/, "").slice(0, 200) || a.name, doc_class: docClassFor(a.name),
         description: `Attachment from "${source}". Source: ${link}`.slice(0, 1000), ...linkTo,
       });

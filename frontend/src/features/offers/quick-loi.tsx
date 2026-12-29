@@ -71,7 +71,6 @@ export function QuickLoiDialog({ open, onOpenChange, deal, seller }: Props) {
     fd.append("doc_class", "loi");
     fd.append("entity_type", "opportunity");
     fd.append("entity_id", deal.id);
-    fd.append("auto_extract", "false");
     try {
       await api.post("/documents", fd);
       qc.invalidateQueries({ queryKey: ["documents"] });

@@ -41,7 +41,7 @@ export function DateStatusBadge({ status }: { status: string }) {
 export function SourceBadge({ d }: { d: Pick<CriticalDate, "source" | "rule"> }) {
   const assumed = d.source === "rule" && d.rule?.assumed;
   return (
-    <Badge tone={d.source === "ai" ? "sky" : "outline"}>
+    <Badge tone="outline">
       {DATE_SOURCE_LABELS[d.source] ?? d.source}
       {assumed ? " · default" : ""}
     </Badge>

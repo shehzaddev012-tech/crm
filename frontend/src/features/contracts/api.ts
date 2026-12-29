@@ -22,7 +22,7 @@ export const PARTY_ROLES = ["buyer", "seller", "escrow_agent", "title_company", 
 export const DATE_STATUSES = ["proposed", "confirmed", "missed", "completed", "waived"] as const;
 export const DATE_STATUS_TONES: Record<string, Tone> = { proposed: "amber", confirmed: "blue", missed: "red", completed: "green", waived: "neutral" };
 export const DATE_STATUS_LABELS: Record<string, string> = { proposed: "Proposed", confirmed: "Confirmed", missed: "Missed", completed: "Completed", waived: "Waived" };
-export const DATE_SOURCE_LABELS: Record<string, string> = { manual: "Manual", rule: "Rule", ai: "AI extraction" };
+export const DATE_SOURCE_LABELS: Record<string, string> = { manual: "Manual", rule: "Rule" };
 
 export const DATE_TYPE_LABELS: Record<string, string> = {
   effective: "Effective date",
@@ -501,14 +501,6 @@ export function useContractDates(id: string) {
 export function useGenerateDates(id: string) {
   const invalidate = useInvalidate();
   return useMutation({ mutationFn: () => api.post<CriticalDate[]>(`/contracts/${id}/generate-dates`), onSuccess: invalidate });
-}
-
-export function useProposeFromExtracted(id: string) {
-  const invalidate = useInvalidate();
-  return useMutation({
-    mutationFn: () => api.post<{ proposed: CriticalDate[]; skipped: string[]; message: string | null }>(`/contracts/${id}/propose-from-extracted`),
-    onSuccess: invalidate,
-  });
 }
 
 export function useRecordDates(relatedType: string, relatedId: string) {

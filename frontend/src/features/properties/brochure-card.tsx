@@ -43,7 +43,7 @@ export function BrochureCard({ p }: { p: Property }) {
   const onFile = (file?: File) => {
     if (!file) return;
     upload.mutate(
-      { file, title: `${p.name || p.address_line} brochure`, doc_class: "brochure", entity_type: "property", entity_id: p.id, auto_extract: false } as never,
+      { file, title: `${p.name || p.address_line} brochure`, doc_class: "brochure", entity_type: "property", entity_id: p.id } as never,
       {
         onSuccess: (d) => act.mutate({ kind: "set", id: d.id }, { onSuccess: () => toast.success("Brochure uploaded. It needs approval before it goes out.") }),
         onError: (e) => toast.error(errorMessage(e)),

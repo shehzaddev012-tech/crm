@@ -155,7 +155,7 @@ function DDItemSheet({ open, onOpenChange, contractId, item, items }: { open: bo
           <Select
             value={(v.source as string) ?? "manual"}
             onChange={(e) => set("source", e.target.value)}
-            options={["manual", "template", "third_party_report", "title", "estoppel", "ai"].map((s) => ({ value: s, label: titleCase(s) }))}
+            options={["manual", "template", "workbook", "title", "estoppel"].map((s) => ({ value: s, label: titleCase(s) }))}
           />
         </Field>
         <Field label="Description" className="col-span-2">

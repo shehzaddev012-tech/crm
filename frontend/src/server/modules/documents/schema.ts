@@ -12,9 +12,6 @@ export const DOC_CLASSES = [
   "closing", "settlement_statement", "survey", "title", "environmental", "pca", "appraisal", "bov", "entity",
   "correspondence", "contract", "loi", "brochure", "other",
 ];
-export const EXTRACTION_STATUSES = ["none", "queued", "running", "completed", "skipped", "failed"];
-export const JOB_STATUSES = ["queued", "running", "completed", "skipped", "failed"];
-export const VALUE_STATUSES = ["pending", "confirmed", "rejected", "edited"];
 export const ACCESS_ACTIONS = ["view", "download", "preview"];
 // Record types a document can be linked to (polymorphic). Any lower_snake type is accepted; these are offered in the UI.
 export const LINK_TYPES = [
@@ -108,95 +105,3 @@ export const documentAccessLog = pgTable(
   ],
 );
 export type DocumentAccessLog = typeof documentAccessLog.$inferSelect;
-
-/** Non-blocking AI extraction run. `skipped` when no provider (or no text) is available. */
-export const extractionJobs = pgTable(
-  "extraction_jobs",
-  {
-    ...entity(),
-    document_id: uuid("document_id").notNull().references(() => documents.id, { onDelete: "cascade" }),
-    status: varchar("status", { length: 20 }).notNull().$defaultFn(() => "queued"),
-    target_entity_type: varchar("target_entity_type", { length: 40 }),
-    target_entity_id: uuid("target_entity_id"),
-    fields: jsonb("fields").$type<any[]>().notNull().$defaultFn(() => []),
-    provider: varchar("provider", { length: 60 }),
-    model: varchar("model", { length: 120 }),
-    values_count: integer("values_count").notNull().$defaultFn(() => 0),
-    message: text("message"),
-    started_at: tz("started_at"),
-    finished_at: tz("finished_at"),
-  },
-  (t) => [
-    index("ix_extraction_jobs_deleted_at").on(t.deleted_at),
-    index("ix_extraction_jobs_document_id").on(t.document_id),
-    index("ix_extraction_jobs_status").on(t.status),
-  ],
-);
-export type ExtractionJob = typeof extractionJobs.$inferSelect;
-
-/** A candidate value with page/clause citation and confidence. Never authoritative until a named human confirms. */
-export const extractedValues = pgTable(
-  "extracted_values",
-  {
-    ...entity(),
-    document_id: uuid("document_id").notNull().references(() => documents.id, { onDelete: "cascade" }),
-    job_id: fk("job_id", () => extractionJobs.id),
-    origin: varchar("origin", { length: 20 }).notNull().$defaultFn(() => "ai"), // ai | manual
-    target_entity_type: varchar("target_entity_type", { length: 40 }),
-    target_entity_id: uuid("target_entity_id"),
-    field: varchar("field", { length: 80 }).notNull(),
-    value_type: varchar("value_type", { length: 20 }).notNull().$defaultFn(() => "text"), // text | number | money | date | percent
-    value: jsonb("value").$type<any>(),
-    original_value: jsonb("original_value").$type<any>(),
-    page: integer("page"),
-    clause: varchar("clause", { length: 200 }),
-    citation_text: text("citation_text"),
-    confidence: doublePrecision("confidence").notNull().$defaultFn(() => 0),
-    status: varchar("status", { length: 20 }).notNull().$defaultFn(() => "pending"),
-    reviewer_id: fk("reviewer_id", () => users.id),
-    reviewed_at: tz("reviewed_at"),
-    review_note: text("review_note"),
-    ai_model: varchar("ai_model", { length: 120 }),
-    applied_observation_id: uuid("applied_observation_id"),
-  },
-  (t) => [
-    index("ix_extracted_values_deleted_at").on(t.deleted_at),
-    index("ix_extracted_values_document_id").on(t.document_id),
-    index("ix_extracted_values_job_id").on(t.job_id),
-    index("ix_extracted_values_target_entity_type").on(t.target_entity_type),
-    index("ix_extracted_values_target_entity_id").on(t.target_entity_id),
-    index("ix_extracted_values_field").on(t.field),
-    index("ix_extracted_values_status").on(t.status),
-    index("ix_extracted_values_reviewer_id").on(t.reviewer_id),
-  ],
-);
-export type ExtractedValue = typeof extractedValues.$inferSelect;
-
-/** Prompt/model/output logging for AI provenance. Prompts are stored as hashes only. */
-export const aiCalls = pgTable(
-  "ai_calls",
-  {
-    id: pk(),
-    provider: varchar("provider", { length: 60 }).notNull(),
-    model: varchar("model", { length: 120 }),
-    purpose: varchar("purpose", { length: 60 }).notNull(),
-    prompt_hash: varchar("prompt_hash", { length: 64 }).notNull(),
-    input_tokens: integer("input_tokens"),
-    output_tokens: integer("output_tokens"),
-    latency_ms: integer("latency_ms").notNull().$defaultFn(() => 0),
-    status: varchar("status", { length: 20 }).notNull().$defaultFn(() => "ok"), // ok | error
-    error: text("error"),
-    output_summary: jsonb("output_summary").$type<Record<string, any> | null>(),
-    document_id: fk("document_id", () => documents.id),
-    created_by_id: fk("created_by_id", () => users.id),
-    created_at: tz("created_at").notNull().$defaultFn(() => new Date()),
-  },
-  (t) => [
-    index("ix_ai_calls_provider").on(t.provider),
-    index("ix_ai_calls_purpose").on(t.purpose),
-    index("ix_ai_calls_document_id").on(t.document_id),
-    index("ix_ai_calls_created_by_id").on(t.created_by_id),
-    index("ix_ai_calls_created_at").on(t.created_at),
-  ],
-);
-export type AICall = typeof aiCalls.$inferSelect;

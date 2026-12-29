@@ -1,62 +1,13 @@
 "use client";
 
-import { Lock, ShieldAlert, Sparkles } from "lucide-react";
+import { Lock, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 
-import { Badge, type Tone } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Tooltip } from "@/components/ui/misc";
 import { formatDate } from "@/lib/utils";
 
-import { LINK_TYPE_LABELS, VALUE_STATUS_LABELS, recordHref, type DocumentLink, type DocumentListItem } from "./api";
-
-const EXTRACTION_TONES: Record<string, Tone> = {
-  none: "outline",
-  queued: "sky",
-  running: "blue",
-  completed: "green",
-  skipped: "neutral",
-  failed: "red",
-};
-
-const EXTRACTION_LABELS: Record<string, string> = {
-  none: "Not extracted",
-  queued: "Queued",
-  running: "Extracting",
-  completed: "Extracted",
-  skipped: "Skipped",
-  failed: "Failed",
-};
-
-export function ExtractionBadge({ status }: { status: string }) {
-  return (
-    <Badge tone={EXTRACTION_TONES[status] ?? "neutral"} dot>
-      {EXTRACTION_LABELS[status] ?? status}
-    </Badge>
-  );
-}
-
-const VALUE_TONES: Record<string, Tone> = { pending: "amber", confirmed: "green", edited: "green", rejected: "red" };
-
-export function ValueStatusBadge({ status }: { status: string }) {
-  return (
-    <Badge tone={VALUE_TONES[status] ?? "neutral"} dot>
-      {VALUE_STATUS_LABELS[status] ?? status}
-    </Badge>
-  );
-}
-
-export function OriginBadge({ origin, model }: { origin: string; model?: string | null }) {
-  if (origin !== "ai") return <Badge tone="outline">Manual</Badge>;
-  return (
-    <Tooltip content={model ? `Model: ${model}` : "AI-derived"}>
-      <span>
-        <Badge tone="sky">
-          <Sparkles className="size-3" /> AI
-        </Badge>
-      </span>
-    </Tooltip>
-  );
-}
+import { LINK_TYPE_LABELS, recordHref, type DocumentLink, type DocumentListItem } from "./api";
 
 /** Sensitivity, legal hold and retention markers for a document. */
 export function DocFlags({ doc }: { doc: Pick<DocumentListItem, "is_sensitive" | "legal_hold" | "retention_until"> }) {

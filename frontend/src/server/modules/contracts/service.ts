@@ -397,7 +397,6 @@ export async function upsertCriticalDate(db: Db, o: UpsertOpts): Promise<Critica
   if (!(CRITICAL_DATE_STATUSES as readonly string[]).includes(status)) {
     throw new Error(`Invalid critical date status '${status}'`);
   }
-  if (source === "ai") status = "proposed";
   const k = (o.key || date_type).slice(0, 80);
   const now = utcnow();
   const actor_id = actor?.id ?? null;
@@ -1472,28 +1471,6 @@ export async function contractStatus(db: Db, c: Contract): Promise<Row> {
   };
 }
 
-// Extracted field name -> contract date key (direct dates) or term (day counts).
-const EXTRACTED_DATE_FIELDS: Record<string, string> = {
-  effective_date: "effective", effective_on: "effective", deposit_due_date: "deposit", deposit_date: "deposit",
-  earnest_money_due: "deposit", feasibility_expiration: "feasibility_expiry", feasibility_expiry: "feasibility_expiry",
-  due_diligence_expiration: "feasibility_expiry", dd_expiration: "feasibility_expiry",
-  additional_deposit_due: "additional_deposit", title_objection_deadline: "title_objection",
-  title_cure_deadline: "title_cure", survey_deadline: "survey", financing_deadline: "financing",
-  financing_contingency_expiration: "financing", estoppel_deadline: "estoppel", snda_deadline: "snda",
-  closing_date: "closing", outside_closing_date: "extension_1", post_closing_deadline: "post_close",
-};
-const EXTRACTED_TERM_FIELDS = new Set(TERM_KEYS.filter((k) => k !== "extension_count" && k !== "extension_days"));
-
-const normField = (name: string) => name.trim().toLowerCase().replace(/ /g, "_").replace(/-/g, "_");
-
-function extractedScalar(value: any): any {
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    for (const k of ["value", "date", "days", "normalized"]) if (k in value) return value[k];
-    return null;
-  }
-  return value;
-}
-
 /** Python repr() of a scalar JSON value (for skip messages). */
 function pyRepr(v: any): string {
   if (v === null || v === undefined) return "None";
@@ -1505,80 +1482,6 @@ function pyRepr(v: any): string {
   }
   if (typeof v === "number") return Number.isInteger(v) ? String(v) : String(v);
   return JSON.stringify(v);
-}
-
-/** Reviewer-confirmed extracted values (documents module) recorded as *proposed* dates only. */
-export async function proposeFromExtracted(db: Db, c: Contract, actor: CurrentUser): Promise<Row> {
-  let extractedValues: any;
-  try {
-    extractedValues = (await import("../documents/schema")).extractedValues;
-  } catch {
-    return { proposed: [], skipped: [], message: "Document extraction is not available" };
-  }
-  const conds: SQL[] = [
-    and(eq(extractedValues.target_entity_type, "contract"), eq(extractedValues.target_entity_id, c.id)) as SQL,
-  ];
-  if (c.document_id) conds.push(eq(extractedValues.document_id, c.document_id));
-  const rows: Row[] = await db
-    .select()
-    .from(extractedValues)
-    .where(and(or(...conds), inArray(extractedValues.status, ["confirmed", "edited"])))
-    .orderBy(sql`${extractedValues.reviewed_at} asc nulls first`);
-  if (!c.effective_on) {
-    return { proposed: [], skipped: [], message: "Set the contract's effective date (verified against the document) first" };
-  }
-
-  const rules = new Map(contractRules(c).map((r) => [r.key, r]));
-  const direct = new Map<string, [string, Row]>();
-  const terms: Record<string, number> = {};
-  const citations: Record<string, Row> = {};
-  const skipped: string[] = [];
-  for (const ev of rows) {
-    const field = normField(ev.field);
-    const cite = {
-      document_id: ev.document_id, page: ev.page, clause: ev.clause, text: ev.citation_text, confidence: ev.confidence,
-      extracted_value_id: ev.id, ai_model: ev.ai_model ?? null,
-    };
-    const raw = extractedScalar(ev.value);
-    if (field in EXTRACTED_DATE_FIELDS) {
-      const s = String(raw).slice(0, 10);
-      if (raw !== null && raw !== undefined && isIsoDate(s)) direct.set(EXTRACTED_DATE_FIELDS[field], [s, cite]);
-      else skipped.push(`${ev.field}: not a date (${pyRepr(raw)})`);
-    } else if (EXTRACTED_TERM_FIELDS.has(field)) {
-      try {
-        terms[field] = pyInt(raw);
-        citations[field] = cite;
-      } catch {
-        skipped.push(`${ev.field}: not a number of days (${pyRepr(raw)})`);
-      }
-    }
-  }
-  const out: CriticalDate[] = [];
-  if (truthy(terms)) out.push(...(await generateDates(db, c, actor, { source: "ai", overrides: terms, citations })));
-  for (const [key, [due, cite]] of direct) {
-    const r = rules.get(key) ?? {
-      date_type: key.startsWith("extension") ? "extension" : key, label: cap(key.replace(/_/g, " ")),
-      is_blocking: false, lead_days: 7,
-    };
-    out.push(
-      await upsertCriticalDate(db, {
-        related_type: "contract", related_id: c.id, date_type: r.date_type, label: r.label, due_on: due,
-        property_id: c.property_id, owner_id: c.owner_id, lead_days: Math.trunc(Number(r.lead_days || 7)),
-        is_blocking: Boolean(r.is_blocking), source: "ai", status: "proposed", key, actor, related_label: c.title,
-        citation: cite,
-      }),
-    );
-  }
-  await audit.record(db, {
-    actor, action: "contract.dates_proposed", entity_type: ENTITY, entity_id: c.id,
-    summary: `${out.length} proposed from confirmed extraction`, ip_address: actor.ip_address,
-  });
-  await db.commit();
-  const seen = new Map(out.map((d) => [d.id, d]));
-  return {
-    proposed: await dateOuts(db, [...seen.values()]), skipped,
-    message: out.length ? null : "No confirmed date fields were found in extraction",
-  };
 }
 
 export async function contractActivity(db: Db, c: Contract, limit = 200) {

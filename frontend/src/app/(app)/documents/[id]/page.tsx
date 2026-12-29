@@ -1,10 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Download, ExternalLink, FileText, Link2, Lock, LockOpen, MoreHorizontal, Pencil, Plus, Sparkles, Trash2, Unlink, Upload } from "lucide-react";
+import { Download, ExternalLink, FileText, Link2, Lock, LockOpen, MoreHorizontal, Pencil, Plus, Trash2, Unlink, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { DataTable, type Column } from "@/components/data/data-table";
@@ -34,29 +34,21 @@ import {
   getSignedUrl,
   openDocumentInTab,
   recordHref,
-  useAddManualValue,
   useDeleteDocument,
   useDocument,
   useDocumentAccessLog,
-  useDocumentAICalls,
-  useDocumentJobs,
   useDocumentsMeta,
   useDocumentVersions,
   useRemoveLink,
-  useRequestExtraction,
   useSetDocumentText,
   useUpdateDocument,
   type AccessLogEntry,
-  type AICallEntry,
   type DocumentDetail,
   type DocumentListItem,
-  type ExtractedValue,
-  type ExtractionJob,
 } from "@/features/documents/api";
-import { LinkRecordDialog, RecordPicker, isValidRecordId } from "@/features/documents/link-dialog";
-import { DocFlags, ExtractionBadge, linkLabel } from "@/features/documents/parts";
+import { LinkRecordDialog } from "@/features/documents/link-dialog";
+import { DocFlags, linkLabel } from "@/features/documents/parts";
 import { VersionUploadDialog } from "@/features/documents/upload-sheet";
-import { DocumentValues } from "@/features/documents/verification-queue";
 
 /* ------------------------------------------------------------------ preview */
 
@@ -163,7 +155,7 @@ function MetadataSheet({ doc, open, onOpenChange }: { doc: DocumentDetail; open:
         <Field label="Title" required>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} />
         </Field>
-        <Field label="Document class" hint={doc.classification_source === "ai" ? "Currently set by AI. Saving a different class marks it as manual." : undefined}>
+        <Field label="Document class">
           <Select value={docClass} onChange={(e) => setDocClass(e.target.value)} options={DOC_CLASSES.map((c) => ({ value: c, label: DOC_CLASS_LABELS[c] }))} />
         </Field>
         <Field label="Description">
@@ -203,8 +195,8 @@ function TextCard({ doc }: { doc: DocumentDetail }) {
         title="Document text"
         description={
           doc.has_text
-            ? `Source: ${doc.text_source === "file" ? "read from the file" : doc.text_source === "manual" ? "entered manually" : doc.text_source ?? "unknown"}. Used for search and extraction.`
-            : "No text stored. Paste the document text to enable content search and extraction."
+            ? `Source: ${doc.text_source === "file" ? "read from the file" : doc.text_source === "manual" ? "entered manually" : doc.text_source ?? "unknown"}. Used for search and for matching the file to a deal.`
+            : "No text stored. Paste the document text to enable content search."
         }
         actions={
           can("documents", "edit") && (
@@ -229,7 +221,7 @@ function TextCard({ doc }: { doc: DocumentDetail }) {
         open={editing}
         onOpenChange={setEditing}
         title="Document text"
-        description="Paste the text of the document. A text extractor can supply this automatically in a later release."
+        description="Paste the text of the document so it can be searched."
         className="max-w-3xl"
         footer={
           <>
@@ -254,222 +246,6 @@ function TextCard({ doc }: { doc: DocumentDetail }) {
       >
         <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={18} className="font-mono text-xs" />
       </Dialog>
-    </Card>
-  );
-}
-
-/* ------------------------------------------------------------------ extraction */
-
-function ExtractDialog({ doc, open, onOpenChange }: { doc: DocumentDetail; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { data: meta } = useDocumentsMeta();
-  const run = useRequestExtraction(doc.id);
-  const first = doc.links.find((l) => l.entity_type === "property") ?? doc.links[0];
-  const [targetType, setTargetType] = useState(first?.entity_type ?? "property");
-  const [targetId, setTargetId] = useState<string | null>(first?.entity_id ?? null);
-
-  useEffect(() => {
-    if (open) {
-      setTargetType(first?.entity_type ?? "property");
-      setTargetId(first?.entity_id ?? null);
-    }
-  }, [open, first?.entity_type, first?.entity_id]);
-
-  const submit = () =>
-    run.mutate(isValidRecordId(targetId) ? { target_entity_type: targetType, target_entity_id: targetId } : {}, {
-      onSuccess: (job) => {
-        toast.success(job.status === "queued" ? "Extraction queued" : `Extraction ${job.status}`);
-        onOpenChange(false);
-      },
-      onError: (e) => toast.error(errorMessage(e)),
-    });
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Run extraction"
-      description="Runs in the background. Extracted values land in the verification queue with page and clause citations."
-      footer={
-        <>
-          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button variant="primary" loading={run.isPending} onClick={submit}>
-            <Sparkles /> Run extraction
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        {meta && !meta.ai.available && (
-          <p className="rounded-md border border-line bg-subtle/60 p-3 text-xs text-ink-2">
-            No AI provider is configured, so the job will be recorded as skipped. You can still add values manually with citations.
-          </p>
-        )}
-        {!doc.has_text && <p className="rounded-md border border-line bg-subtle/60 p-3 text-xs text-ink-2">This document has no stored text yet. Add the text first for extraction to find anything.</p>}
-        <Field label="Compare against and apply to" hint="Values are compared with this record. Property fields can be applied after confirmation.">
-          <RecordPicker entityType={targetType} entityId={targetId} onChange={(t, id) => { setTargetType(t); setTargetId(id); }} />
-        </Field>
-      </div>
-    </Dialog>
-  );
-}
-
-function ManualValueDialog({ doc, open, onOpenChange }: { doc: DocumentDetail; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { data: meta } = useDocumentsMeta();
-  const add = useAddManualValue(doc.id);
-  const first = doc.links.find((l) => l.entity_type === "property") ?? doc.links[0];
-  const [field, setField] = useState("");
-  const [valueType, setValueType] = useState<ExtractedValue["value_type"]>("text");
-  const [value, setValue] = useState("");
-  const [page, setPage] = useState("");
-  const [clause, setClause] = useState("");
-  const [citation, setCitation] = useState("");
-  const [targetType, setTargetType] = useState(first?.entity_type ?? "property");
-  const [targetId, setTargetId] = useState<string | null>(first?.entity_id ?? null);
-
-  const schema = useMemo(() => {
-    const own = meta?.schemas[doc.doc_class] ?? [];
-    const prop = targetType === "property" ? meta?.schemas._property ?? [] : [];
-    const seen = new Set<string>();
-    return [...own, ...prop].filter((f) => {
-      if (seen.has(f.field)) return false;
-      seen.add(f.field);
-      return true;
-    });
-  }, [meta, doc.doc_class, targetType]);
-
-  useEffect(() => {
-    if (open) {
-      setField("");
-      setValue("");
-      setPage("");
-      setClause("");
-      setCitation("");
-      setValueType("text");
-      setTargetType(first?.entity_type ?? "property");
-      setTargetId(first?.entity_id ?? null);
-    }
-  }, [open, first?.entity_type, first?.entity_id]);
-
-  const pickField = (f: string) => {
-    setField(f);
-    const def = schema.find((s) => s.field === f);
-    if (def) setValueType(def.type);
-  };
-
-  const submit = () => {
-    const numeric = ["number", "money", "percent"].includes(valueType);
-    const parsed = numeric && !Number.isNaN(Number(value.replace(/,/g, ""))) ? Number(value.replace(/,/g, "")) : value.trim();
-    add.mutate(
-      {
-        field: field.trim(),
-        value: parsed,
-        value_type: valueType,
-        page: page ? Number(page) : null,
-        clause: clause.trim() || null,
-        citation_text: citation.trim() || null,
-        ...(isValidRecordId(targetId) ? { target_entity_type: targetType, target_entity_id: targetId } : {}),
-      },
-      {
-        onSuccess: () => {
-          toast.success("Value added for review");
-          onOpenChange(false);
-        },
-        onError: (e) => toast.error(errorMessage(e)),
-      },
-    );
-  };
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Add a cited value"
-      description="Abstract a value by hand with its page and clause. It goes through the same review as AI output."
-      className="max-w-xl"
-      footer={
-        <>
-          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button variant="primary" disabled={!field.trim() || !value.trim()} loading={add.isPending} onClick={submit}>
-            Add value
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <Field label="Record" hint="Optional. Property fields can be applied after confirmation.">
-          <RecordPicker entityType={targetType} entityId={targetId} onChange={(t, id) => { setTargetType(t); setTargetId(id); }} />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Field" required>
-            {schema.length ? (
-              <Select value={field} onChange={(e) => pickField(e.target.value)} placeholder="Select field" options={schema.map((s) => ({ value: s.field, label: s.label }))} />
-            ) : (
-              <Input value={field} onChange={(e) => setField(e.target.value.toLowerCase().replace(/\s+/g, "_"))} placeholder="e.g. base_rent_annual" />
-            )}
-          </Field>
-          <Field label="Type">
-            <Select
-              value={valueType}
-              onChange={(e) => setValueType(e.target.value as ExtractedValue["value_type"])}
-              options={["text", "number", "money", "percent", "date"].map((t) => ({ value: t, label: titleCase(t) }))}
-            />
-          </Field>
-        </div>
-        <Field label="Value" required>
-          <Input type={valueType === "date" ? "date" : "text"} value={value} onChange={(e) => setValue(e.target.value)} />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Page">
-            <Input inputMode="numeric" value={page} onChange={(e) => setPage(e.target.value.replace(/\D/g, ""))} />
-          </Field>
-          <Field label="Clause / section">
-            <Input value={clause} onChange={(e) => setClause(e.target.value)} placeholder="e.g. 4.2(b)" />
-          </Field>
-        </div>
-        <Field label="Quoted text">
-          <Textarea value={citation} onChange={(e) => setCitation(e.target.value)} rows={3} />
-        </Field>
-      </div>
-    </Dialog>
-  );
-}
-
-const JOB_TONES: Record<string, "green" | "red" | "neutral" | "sky" | "blue"> = { completed: "green", failed: "red", skipped: "neutral", queued: "sky", running: "blue" };
-
-function JobsCard({ id }: { id: string }) {
-  const { data } = useDocumentJobs(id);
-  if (!data?.length) return null;
-  const columns: Column<ExtractionJob>[] = [
-    { id: "status", header: "Status", cell: (j) => <Badge tone={JOB_TONES[j.status] ?? "neutral"} dot>{titleCase(j.status)}</Badge> },
-    { id: "message", header: "Result", cell: (j) => <span className="text-xs text-ink-2">{j.message ?? "—"}</span> },
-    { id: "provider", header: "Provider", cell: (j) => <span className="text-xs text-ink-3">{j.provider ? `${j.provider}${j.model && j.model !== j.provider ? ` · ${j.model}` : ""}` : "—"}</span> },
-    { id: "values", header: "Values", align: "right", cell: (j) => j.values_count },
-    { id: "created", header: "Requested", cell: (j) => <span className="whitespace-nowrap text-xs text-ink-3">{formatRelative(j.created_at)}</span> },
-  ];
-  return (
-    <Card className="overflow-hidden">
-      <CardHeader title="Extraction runs" description="AI calls never block the document workflow; unavailable providers mark runs as skipped." />
-      <DataTable columns={columns} data={data} dense />
-    </Card>
-  );
-}
-
-function AICallsCard({ id }: { id: string }) {
-  const { data } = useDocumentAICalls(id);
-  if (!data?.items.length) return null;
-  const columns: Column<AICallEntry>[] = [
-    { id: "purpose", header: "Purpose", cell: (c) => <span className="text-ink">{titleCase(c.purpose.replace(":", " "))}</span> },
-    { id: "model", header: "Model", cell: (c) => <span className="text-xs text-ink-2">{c.provider}{c.model ? ` · ${c.model}` : ""}</span> },
-    { id: "tokens", header: "Tokens in / out", align: "right", cell: (c) => `${c.input_tokens ?? "—"} / ${c.output_tokens ?? "—"}` },
-    { id: "latency", header: "Latency", align: "right", cell: (c) => `${c.latency_ms} ms` },
-    { id: "status", header: "Status", cell: (c) => <Badge tone={c.status === "ok" ? "green" : "red"}>{c.status === "ok" ? "OK" : "Error"}</Badge> },
-    { id: "hash", header: "Prompt hash", cell: (c) => <span className="font-mono text-2xs text-ink-3">{c.prompt_hash.slice(0, 12)}</span> },
-    { id: "at", header: "When", cell: (c) => <span className="whitespace-nowrap text-xs text-ink-3">{formatDateTime(c.created_at)}</span> },
-  ];
-  return (
-    <Card className="overflow-hidden">
-      <CardHeader title="AI call log" description="Prompt, model and output logging for AI provenance." />
-      <DataTable columns={columns} data={data.items} dense />
     </Card>
   );
 }
@@ -618,8 +394,6 @@ function DocumentDetailView({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [versioning, setVersioning] = useState(false);
   const [linking, setLinking] = useState(false);
-  const [extracting, setExtracting] = useState(false);
-  const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [holdOpen, setHoldOpen] = useState(false);
   const tab = url.get("tab") ?? "overview";
@@ -671,11 +445,9 @@ function DocumentDetailView({ id }: { id: string }) {
           <>
             <Badge tone="outline">
               {docClassLabel(doc.doc_class)}
-              {doc.classification_source === "ai" && <Sparkles className="size-3 text-info" />}
             </Badge>
             <Badge tone={doc.is_latest ? "neutral" : "amber"}>v{doc.version}{doc.is_latest ? "" : " · superseded"}</Badge>
             <DocFlags doc={doc} />
-            <ExtractionBadge status={doc.extraction_status} />
             {!doc.is_latest && (
               <Link href={`/documents/${doc.parent_document_id ?? doc.id}?tab=versions`} className="text-xs text-accent hover:underline">
                 View versions
@@ -711,12 +483,6 @@ function DocumentDetailView({ id }: { id: string }) {
                       </MenuItem>
                       <MenuItem icon={<Link2 />} onSelect={() => setLinking(true)}>
                         Link to record
-                      </MenuItem>
-                      <MenuItem icon={<Sparkles />} onSelect={() => setExtracting(true)}>
-                        Run extraction
-                      </MenuItem>
-                      <MenuItem icon={<Plus />} onSelect={() => setAdding(true)}>
-                        Add cited value
                       </MenuItem>
                       <MenuSeparator />
                       {doc.legal_hold ? (
@@ -765,7 +531,6 @@ function DocumentDetailView({ id }: { id: string }) {
           className="mb-5"
           tabs={[
             { value: "overview", label: "Overview" },
-            { value: "values", label: "Extracted values", count: doc.pending_values || undefined },
             { value: "versions", label: "Versions" },
             { value: "links", label: "Links", count: doc.links.length },
             { value: "access", label: "Access log" },
@@ -789,9 +554,6 @@ function DocumentDetailView({ id }: { id: string }) {
                   <FieldGrid cols={1}>
                     <FieldItem label="Class">
                       {docClassLabel(doc.doc_class)}
-                      {doc.classification_source === "ai" && doc.classification_confidence != null
-                        ? ` · AI ${Math.round(doc.classification_confidence * 100)}%`
-                        : ""}
                     </FieldItem>
                     <FieldItem label="Description">{doc.description}</FieldItem>
                     <FieldItem label="Tags">
@@ -859,23 +621,6 @@ function DocumentDetailView({ id }: { id: string }) {
             </div>
           </div>
         </TabPanel>
-        <TabPanel value="values">
-          <div className="space-y-5">
-            {canEdit && (
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button size="sm" onClick={() => setAdding(true)}>
-                  <Plus /> Add cited value
-                </Button>
-                <Button size="sm" variant="primary" onClick={() => setExtracting(true)}>
-                  <Sparkles /> Run extraction
-                </Button>
-              </div>
-            )}
-            <DocumentValues documentId={doc.id} />
-            <JobsCard id={doc.id} />
-            <AICallsCard id={doc.id} />
-          </div>
-        </TabPanel>
         <TabPanel value="versions">
           <div className="space-y-3">
             {canEdit && (
@@ -906,8 +651,6 @@ function DocumentDetailView({ id }: { id: string }) {
       <MetadataSheet doc={doc} open={editing} onOpenChange={setEditing} />
       <VersionUploadDialog documentId={doc.id} open={versioning} onOpenChange={setVersioning} onUploaded={(d) => router.push(`/documents/${d.id}`)} />
       <LinkRecordDialog documentId={doc.id} open={linking} onOpenChange={setLinking} />
-      <ExtractDialog doc={doc} open={extracting} onOpenChange={setExtracting} />
-      <ManualValueDialog doc={doc} open={adding} onOpenChange={setAdding} />
       <ConfirmDialog
         open={holdOpen}
         onOpenChange={setHoldOpen}

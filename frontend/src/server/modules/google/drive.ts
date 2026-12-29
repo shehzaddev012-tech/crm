@@ -79,7 +79,7 @@ export async function save(
     documentId = same.id;
     if (linkTo.entity_type) await docs.link(db, same.id, linkTo.entity_type, linkTo.entity_id!, actor).catch(() => undefined);
   } else {
-    const [d] = await docs.upload(db, {
+    const d = await docs.upload(db, {
       file: new File([buf], name, { type: exp ? exp[0] : f.mimeType }), actor, title: f.name.replace(/\.[^.]+$/, "").slice(0, 200) || f.name,
       doc_class: target.doc_class || docClassFor(f.name), description: `Original from Google Drive (${acc.email}). Source: ${f.webViewLink ?? fileId}`.slice(0, 1000), ...linkTo,
     });

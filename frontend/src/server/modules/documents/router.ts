@@ -6,18 +6,13 @@ import { desc } from "drizzle-orm";
 import { z } from "zod";
 
 import { applySort, page, paginate } from "../../common/query";
-import { created, HttpError, noContent, status } from "../../core/http";
+import { created, HttpError, noContent } from "../../core/http";
 import { Ctx, Router } from "../../core/router";
 import * as matching from "./matching";
-import {
-  ACCESS_ACTIONS, DOC_CLASSES, EXTRACTION_STATUSES, LINK_TYPES, VALUE_STATUSES, aiCalls, documents, extractedValues,
-} from "./schema";
-import {
-  confirmIn, documentUpdate, draftIn, editIn, extractIn, linkIn, manualValueIn, rejectIn, summarizeIn, textIn,
-} from "./schemas";
+import { ACCESS_ACTIONS, DOC_CLASSES, LINK_TYPES, documents } from "./schema";
+import { documentUpdate, linkIn, textIn } from "./schemas";
 import * as service from "./service";
-import type { DocFilters, ValueFilters } from "./service";
-
+import type { DocFilters } from "./service";
 
 const matchIn = z.object({
   property_id: z.string().uuid().nullish(),
@@ -33,11 +28,6 @@ const SORTS = {
   created_at: documents.created_at, updated_at: documents.updated_at, version: documents.version,
   retention_until: documents.retention_until, filename: documents.filename,
 };
-const VALUE_SORTS = {
-  created_at: extractedValues.created_at, confidence: extractedValues.confidence, field: extractedValues.field,
-  status: extractedValues.status, reviewed_at: extractedValues.reviewed_at, page: extractedValues.page,
-};
-
 function filters(ctx: Ctx): DocFilters {
   const q = ctx.query;
   return {
@@ -45,28 +35,12 @@ function filters(ctx: Ctx): DocFilters {
     doc_class: q.strs("doc_class"),
     sensitivity: q.strs("sensitivity"),
     linked_type: q.strs("linked_type"),
-    extraction_status: q.strs("extraction_status"),
     entity_type: q.str("entity_type", { max: 40 }),
     entity_id: q.uuid("entity_id"),
     legal_hold: q.bool("legal_hold"),
     uploaded_by_id: q.uuid("uploaded_by_id"),
     created_from: q.date("created_from"),
     created_to: q.date("created_to"),
-  };
-}
-
-function valueFilters(ctx: Ctx): ValueFilters {
-  const q = ctx.query;
-  return {
-    q: q.str("q", { max: 200 }),
-    status: q.strs("status"),
-    field: q.strs("field"),
-    document_id: q.uuid("document_id"),
-    target_entity_type: q.strs("target_entity_type"),
-    target_entity_id: q.uuid("target_entity_id"),
-    origin: q.strs("origin"),
-    min_confidence: q.num("min_confidence", { ge: 0, le: 1 }),
-    max_confidence: q.num("max_confidence", { ge: 0, le: 1 }),
   };
 }
 
@@ -128,10 +102,8 @@ router.get("/documents/facets", async (ctx) => {
 router.get("/documents/meta", async (ctx) => {
   await ctx.require("documents", "view");
   return {
-    doc_classes: DOC_CLASSES, link_types: LINK_TYPES, extraction_statuses: EXTRACTION_STATUSES,
-    value_statuses: VALUE_STATUSES, access_actions: ACCESS_ACTIONS,
+    doc_classes: DOC_CLASSES, link_types: LINK_TYPES, access_actions: ACCESS_ACTIONS,
     max_upload_mb: Math.floor(service.MAX_UPLOAD_BYTES / (1024 * 1024)), inline_types: [...service.INLINE_MIME].sort(),
-    schemas: service.allSchemas(), property_fields: [...service.PROPERTY_APPLICABLE].sort(), ai: service.aiStatus(),
   };
 });
 
@@ -166,83 +138,18 @@ router.get("/documents/download", async (ctx) => {
   });
 });
 
-router.post("/documents/summarize", async (ctx) => {
-  const user = await ctx.require("documents", "view");
-  return service.summarize(ctx.db, await ctx.body(summarizeIn), user);
-});
-
-router.post("/documents/draft", async (ctx) => {
-  const user = await ctx.require("documents", "view");
-  return service.draft(ctx.db, await ctx.body(draftIn), user);
-});
-
-router.get("/documents/ai-calls", async (ctx) => {
-  const user = await ctx.require("documents", "view");
-  const p = ctx.listParams();
-  const documentId = ctx.query.uuid("document_id");
-  const purpose = ctx.query.strs("purpose");
-  if (documentId) await service.get(ctx.db, documentId, user);
-  else if (!user.can("audit", "view")) throw new HttpError(403, "Viewing all AI calls requires audit:view");
-  const order = applySort(p.sort, { created_at: aiCalls.created_at, latency_ms: aiCalls.latency_ms }, desc(aiCalls.created_at));
-  const [items, total] = await paginate(ctx.db, aiCalls, service.aiCallsWhere(documentId, purpose), order, p);
-  return page(items.map(service.aiCallOut), total, p);
-});
-
-// --- Verification queue ------------------------------------------------------------------------
-
-router.get("/documents/extracted-values", async (ctx) => {
-  const user = await ctx.require("documents", "view");
-  const p = ctx.listParams();
-  const f = valueFilters(ctx);
-  const order = applySort(p.sort, VALUE_SORTS, desc(extractedValues.created_at));
-  const [items, total] = await service.listValueRows(ctx.db, service.valueQuery(f, user), order, p);
-  return page(await service.valuesOut(ctx.db, items), total, p);
-});
-
-router.get("/documents/extracted-values/facets", async (ctx) => {
-  const user = await ctx.require("documents", "view");
-  return service.valueFacets(ctx.db, valueFilters(ctx), user);
-});
-
-router.post("/documents/extracted-values/{value_id}/confirm", async (ctx) => {
-  const user = await ctx.require("documents", "edit");
-  const body = await ctx.body(confirmIn);
-  const [ev0, d] = await service.getValue(ctx.db, ctx.uuid("value_id"), user);
-  const ev = await service.confirmValue(ctx.db, ev0, d, user, { accept_conflict: body.accept_conflict, note: body.note });
-  return (await service.valuesOut(ctx.db, [ev]))[0];
-});
-
-router.post("/documents/extracted-values/{value_id}/edit", async (ctx) => {
-  const user = await ctx.require("documents", "edit");
-  const body = await ctx.body(editIn);
-  const [ev0, d] = await service.getValue(ctx.db, ctx.uuid("value_id"), user);
-  const ev = await service.confirmValue(ctx.db, ev0, d, user, {
-    accept_conflict: body.accept_conflict, note: body.note, edited: true, new_value: body.value,
-  });
-  return (await service.valuesOut(ctx.db, [ev]))[0];
-});
-
-router.post("/documents/extracted-values/{value_id}/reject", async (ctx) => {
-  const user = await ctx.require("documents", "edit");
-  const body = await ctx.body(rejectIn);
-  const [ev0, d] = await service.getValue(ctx.db, ctx.uuid("value_id"), user);
-  const ev = await service.rejectValue(ctx.db, ev0, d, user, body.note);
-  return (await service.valuesOut(ctx.db, [ev]))[0];
-});
-
 // --- Upload ------------------------------------------------------------------------------------
 
 router.post("/documents", async (ctx) => {
   const user = await ctx.require("documents", "create");
   const form = await ctx.form();
   const file = fFile(form);
-  const [d, job] = await service.upload(ctx.db, {
+  const d = await service.upload(ctx.db, {
     file, actor: user, title: fStr(form, "title", 300), doc_class: fStr(form, "doc_class"),
     description: fStr(form, "description"), is_sensitive: fBool(form, "is_sensitive", false),
     retention_until: fDate(form, "retention_until"), tags: fStr(form, "tags"), entity_type: fStr(form, "entity_type"),
-    entity_id: fUuid(form, "entity_id"), auto_extract: fBool(form, "auto_extract", true),
+    entity_id: fUuid(form, "entity_id"),
   });
-  if (job) ctx.background(() => service.runExtraction(job.id));
   return created(await service.toOut(ctx.db, d, user));
 });
 
@@ -291,10 +198,8 @@ router.post("/documents/{document_id}/versions", async (ctx) => {
   const documentId = ctx.uuid("document_id");
   const form = await ctx.form();
   const file = fFile(form);
-  const autoExtract = fBool(form, "auto_extract", true);
   const base = await service.get(ctx.db, documentId, user);
-  const [d, job] = await service.newVersion(ctx.db, base, { file, actor: user, auto_extract: autoExtract });
-  if (job) ctx.background(() => service.runExtraction(job.id));
+  const d = await service.newVersion(ctx.db, base, { file, actor: user });
   return created(await service.toOut(ctx.db, d, user));
 });
 
@@ -339,26 +244,4 @@ router.get("/documents/{document_id}/signed-url", async (ctx) => {
 router.get("/documents/{document_id}/access-log", async (ctx) => {
   const user = await ctx.require("documents", "view");
   return service.accessLog(ctx.db, await service.get(ctx.db, ctx.uuid("document_id"), user));
-});
-
-router.post("/documents/{document_id}/extract", async (ctx) => {
-  const user = await ctx.require("documents", "edit");
-  const body = await ctx.body(extractIn);
-  const d = await service.get(ctx.db, ctx.uuid("document_id"), user);
-  const [job, createdJob] = await service.requestExtraction(ctx.db, d, body, user);
-  if (createdJob) ctx.background(() => service.runExtraction(job.id));
-  return status(202, service.jobOut(job));
-});
-
-router.get("/documents/{document_id}/jobs", async (ctx) => {
-  const user = await ctx.require("documents", "view");
-  const jobs = await service.listJobs(ctx.db, await service.get(ctx.db, ctx.uuid("document_id"), user));
-  return jobs.map(service.jobOut);
-});
-
-router.post("/documents/{document_id}/values", async (ctx) => {
-  const user = await ctx.require("documents", "edit");
-  const body = await ctx.body(manualValueIn);
-  const ev = await service.addManualValue(ctx.db, await service.get(ctx.db, ctx.uuid("document_id"), user), body, user);
-  return created((await service.valuesOut(ctx.db, [ev]))[0]);
 });

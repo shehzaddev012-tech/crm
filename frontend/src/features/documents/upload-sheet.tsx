@@ -198,7 +198,7 @@ export function UploadDocumentSheet({
             <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} />
           </Field>
         )}
-        <Field label="Document class" hint={meta?.ai.available ? "Leave unset to let AI suggest a class." : undefined}>
+        <Field label="Document class">
           <Select
             value={docClass}
             onChange={(e) => setDocClass(e.target.value)}

@@ -28,6 +28,4 @@ export const settings = {
   ENCRYPTION_KEY: env.ENCRYPTION_KEY ?? "", // Fernet key (urlsafe base64, 32 bytes). Derived from JWT_SECRET when empty (dev only).
 
   // Optional AI provider. Without a key every AI feature degrades gracefully.
-  ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY ?? "",
-  AI_MODEL: env.AI_MODEL ?? "claude-opus-5-5",
 };
